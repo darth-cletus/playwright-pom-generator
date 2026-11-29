@@ -470,7 +470,7 @@ def prepare(candidate):
         shutil.copyfile(ROOT / "CHANGELOG.md", staging / "RELEASE_NOTES.md")
         artifacts = [
             {"name": path.name, "bytes": path.stat().st_size, "sha256": digest(path)}
-            for path in sorted(staging.iterdir())
+            for path in sorted(staging.iterdir(), key=lambda item: item.name)
         ]
         write_json(
             staging / MANIFEST,
@@ -495,7 +495,8 @@ def prepare(candidate):
         )
         (staging / SUMS).write_bytes(
             "".join(
-                f"{digest(path)}  {path.name}\n" for path in sorted(staging.iterdir())
+                f"{digest(path)}  {path.name}\n"
+                for path in sorted(staging.iterdir(), key=lambda item: item.name)
             ).encode()
         )
         verify(staging, commit)
