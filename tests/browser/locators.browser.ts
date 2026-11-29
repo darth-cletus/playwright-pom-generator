@@ -9,6 +9,7 @@ import {generate, generateIntegrationSnippet, generatePackage} from '../../src/c
 import type {PageModel} from '../../src/core/model';
 import type * as helpers from './helpers';
 import {generationProfiles} from '../../src/core/generation-profile';
+import {defaultTestCase, generatePytest, type TestSuite} from '../../src/core/pytest';
 
 declare global {
   interface Window {
@@ -19,6 +20,69 @@ declare global {
 }
 
 let browser: Browser;
+
+it('collects and executes trusted generated sync and async pytest projects', () => {
+  const workflow = {schemaVersion: 1 as const, name: 'enter_email', steps: [
+    {action: 'fill' as const, tag: 'input', locator: {strategy: 'css' as const, selector: 'input:nth-child(1)'},
+      parameter: 'email', approved: true},
+    {action: 'assert' as const, tag: 'button', locator: {strategy: 'css' as const, selector: 'button:nth-child(2)'}, approved: true},
+    {action: 'download' as const, tag: 'a', locator: {strategy: 'css' as const, selector: 'a:nth-child(3)'}},
+  ]};
+  const suite: TestSuite = {schemaVersion: 1, name: 'workflow_suite', baseUrlVariable: 'POM_BASE_URL',
+    mode: 'standalone', fixture: 'workflow_page', cases: [{...defaultTestCase(workflow, true), markers: ['smoke'],
+      variants: [{id: 'primary', variables: {email: 'POM_EMAIL'}}, {id: 'alternate', variables: {email: 'POM_ALT_EMAIL'}}],
+      download: {maxBytes: 100, sha256Variable: 'POM_FILE_SHA'},
+      checks: [{kind: 'title', variable: 'POM_TITLE'}, {kind: 'count', step: 1, count: 1}]}]};
+  const python = process.env.POM_PYTHON || (process.platform === 'win32' ? 'py' : 'python3');
+  const result = spawnSync(python, ['-c', [
+    'import hashlib, http.server, json, os, pathlib, subprocess, sys, tempfile, threading',
+    'class Fixture(http.server.BaseHTTPRequestHandler):',
+    '    def do_GET(self):',
+    '        self.send_response(200)',
+    '        if self.path == "/file":',
+    '            self.send_header("Content-Type", "application/octet-stream")',
+    '            self.send_header("Content-Disposition", "attachment; filename=fixture.bin")',
+    '            self.end_headers()',
+    '            self.wfile.write(b"fixture-download")',
+    '            return',
+    '        self.send_header("Content-Type", "text/html")',
+    '        self.end_headers()',
+    '        self.wfile.write(b"<title>Workflow</title><input><button>Submit</button><a href=/file download>Download</a>")',
+    '    def log_message(self, *args):',
+    '        pass',
+    'with http.server.ThreadingHTTPServer(("127.0.0.1", 0), Fixture) as server:',
+    '    worker = threading.Thread(target=server.serve_forever, daemon=True)',
+    '    worker.start()',
+    '    try:',
+    '        for files in json.load(sys.stdin):',
+    '            with tempfile.TemporaryDirectory() as directory:',
+    '                for name, body in files.items():',
+    '                    path = pathlib.Path(directory) / name',
+    '                    path.parent.mkdir(parents=True, exist_ok=True)',
+    '                    path.write_bytes(body.encode("utf-8"))',
+    '                env = dict(os.environ, PYTEST_DISABLE_PLUGIN_AUTOLOAD="1", PYTEST_ADDOPTS="",',
+    '                           POM_BASE_URL=f"http://127.0.0.1:{server.server_port}",',
+    '                           POM_TITLE="Workflow", POM_EMAIL="fixture-only@example.test",',
+    '                           POM_ALT_EMAIL="alternate-fixture@example.test",',
+    '                           POM_FILE_SHA=hashlib.sha256(b"fixture-download").hexdigest())',
+    '                command = [sys.executable, "-m", "pytest", "-q"]',
+    '                subprocess.run([*command, "--collect-only"], cwd=directory, env=env, check=True, timeout=15)',
+    '                artifacts = pathlib.Path(directory) / "artifacts"',
+    '                subprocess.run([*command, "--basetemp", str(artifacts)], cwd=directory, env=env, check=True, timeout=15)',
+    '                assert not list(artifacts.rglob("workflow-download.bin"))',
+    '                invalid = dict(env, POM_FILE_SHA="private-digest-sentinel")',
+    '                failure = subprocess.run(command, cwd=directory, env=invalid, capture_output=True, text=True, timeout=15)',
+    '                assert failure.returncode == 1 and "expected digest" in failure.stdout',
+    '                assert "private-digest-sentinel" not in failure.stdout + failure.stderr',
+    '    finally:',
+    '        server.shutdown()',
+    '        worker.join()',
+  ].join('\n')], {input: JSON.stringify([generatePytest(suite, generationProfiles[0]), generatePytest(suite, generationProfiles[2])]),
+    encoding: 'utf8', timeout: 45_000});
+  expect(result.status, result.error?.message ?? result.stdout + result.stderr).toBe(0);
+  expect(result.stdout.match(/2 passed/g)).toHaveLength(2);
+  expect(result.stdout.match(/test_enter_email\[alternate\]/g)).toHaveLength(2);
+}, 50_000);
 let page: Page;
 let content: string;
 let engine: string;
