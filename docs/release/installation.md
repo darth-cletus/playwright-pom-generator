@@ -8,7 +8,7 @@ Obtain the candidate directory from the repository's Actions artifact for the ex
 
 1. Extract the extension ZIP into a dedicated local directory. The manifest should be in that directory's root.
 2. In Chrome 116 or newer, open `chrome://extensions`, enable Developer mode and choose **Load unpacked**. Select the extracted directory. The browser version floor reflects API use. Release QA still needs installed Chrome and Edge verification.
-3. Open an authorized HTTP(S) page. Click the extension action to grant temporary access and choose **Scan page**. Review a locator and preview Python before exporting it.
+3. Open an authorized HTTP(S) page. Click the extension action to grant temporary access and choose **Scan active page**. Review a locator and preview Python before exporting it.
 
 If access fails, use the toolbar action again on the same tab. Internal browser pages are restricted. Optional access for an embedded document or the companion is prompted separately. An ordinary browser tab containing the side panel URL also cannot substitute for the installed extension context.
 

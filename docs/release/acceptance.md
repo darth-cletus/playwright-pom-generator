@@ -46,7 +46,7 @@ PASS records evidence for the stated scope. OPEN marks an incomplete or unverifi
 | RG-38 | User documentation is complete and verified. | OPEN | Release evidence outstanding or scope requires disposition. |
 | RG-39 | Developer documentation is complete and verified. | OPEN | Release evidence outstanding or scope requires disposition. |
 | RG-40 | Troubleshooting documentation is complete. | PASS | Baseline and regression record. |
-| RG-41 | CI quality gates are operational. | OPEN | Release evidence outstanding or scope requires disposition. |
+| RG-41 | CI quality gates are operational. | PASS | Windows and Linux pull request jobs and the candidate workflow passed. |
 | RG-42 | Release workflow security is reviewed. | OPEN | Release evidence outstanding or scope requires disposition. |
 | RG-43 | Release artifacts have consistent versions. | PASS | Baseline and regression record. |
 | RG-44 | Release artifacts have verified checksums. | PASS | Candidate verifier accepted original files and rejected a modified copy. |
@@ -165,7 +165,7 @@ PASS records evidence for the stated scope. OPEN marks an incomplete or unverifi
 | AC-012.102.01 | Defect triage and release blockers | No-go blockers are documented without waived gates. | Run or inspect regression scenarios | Node, Python and Chromium | PASS | Regression results | Candidate |
 | AC-012.103.01 | Continuous integration consolidation | Unit, Python and production browser checks run in CI. | Inspect CI and verify retained bytes | GitHub Actions and candidate tooling | PASS | Workflow and release manifest | Candidate |
 | AC-012.104.01 | Pull request quality gates | Pull requests run quality checks without publishing artifacts publicly. | Inspect CI and verify retained bytes | GitHub Actions and candidate tooling | PASS | Workflow and release manifest | Candidate |
-| AC-012.105.01 | Cross-platform CI | CI verifies Windows and Linux and records remaining platform limits. | Inspect CI and verify retained bytes | GitHub Actions and candidate tooling | OPEN | Windows rerun after canonical-path correction pending. | Review before public release |
+| AC-012.105.01 | Cross-platform CI | CI verifies Windows and Linux and records remaining platform limits. | Inspect CI and verify retained bytes | GitHub Actions and candidate tooling | PASS | Both jobs passed after the Windows canonical-path correction. | Candidate |
 | AC-012.106.01 | Browser CI verification | Chromium verifies generated code and installed package contents. | Inspect CI and verify retained bytes | GitHub Actions and candidate tooling | PASS | Workflow and release manifest | Candidate |
 | AC-012.107.01 | CI security hardening | Pinned action SHAs and minimal permissions secure CI. | Inspect CI and verify retained bytes | GitHub Actions and candidate tooling | PASS | Workflow and release manifest | Candidate |
 | AC-012.108.01 | Version management | Extension, package and companion versions are checked for consistency. | Inspect CI and verify retained bytes | GitHub Actions and candidate tooling | PASS | Workflow and release manifest | Candidate |

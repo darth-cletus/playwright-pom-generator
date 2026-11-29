@@ -26,7 +26,11 @@ The npm audit found critical test-toolchain advisories on the baseline. Updating
 
 The local production build, 63 Vitest tests, 23 companion tests and Ruff check and format checks passed. All 40 Chromium tests passed in 105 seconds against the extracted `b10ff0b` ZIP. The suite covers the DEF-001 startup guard, SPA and context behavior, recording interruption, live companion evidence, and execution of generated sync and async Python and pytest projects. The package checks also cover wrong-commit and checksum rejection.
 
-The hosted candidate workflow built and verified the merge revision of the draft PR and uploaded the exact tested package. The first hosted Windows run revealed a temporary-directory path alias mismatch in the component ZIP test helper. The helper now canonicalizes the temporary root before checking extracted file paths. [Candidate workflow](https://github.com/darth-cletus/playwright-pom-generator/actions/runs/46230073356) [Initial Windows and Linux CI](https://github.com/darth-cletus/playwright-pom-generator/actions/runs/46230073300)
+The hosted candidate workflow built and verified the merge revision of the draft PR and uploaded the exact tested package. The first hosted Windows run revealed a temporary-directory path alias mismatch in the component ZIP test helper. The helper now canonicalizes the temporary root before checking extracted file paths. [Candidate workflow](https://github.com/darth-cletus/playwright-pom-generator/actions/runs/46230425056) [Initial Windows and Linux CI](https://github.com/darth-cletus/playwright-pom-generator/actions/runs/46230073300)
+
+The pull request rerun after the Windows correction passed both Windows and Linux test jobs. The candidate workflow also passed and retained the artifact for merge revision `8c6c162`. [Windows and Linux CI](https://github.com/darth-cletus/playwright-pom-generator/actions/runs/46230425047) [Verified candidate artifact](https://github.com/darth-cletus/playwright-pom-generator/actions/runs/46230425056/artifacts/15297707561)
+
+Installed Windows Chrome 158.0.8127.37 and Edge 158.0.4370.45 each passed a headless DevTools smoke against the local candidate ZIP using separate disposable profiles. Each installed the unpacked archive, rendered the panel's scan control, and uninstalled the extension. Native toolbar interactions, permission dialogs and full installed-browser workflows still require manual testing. [DevTools Extensions domain](https://chromedevtools.github.io/devtools-protocol/tot/Extensions/)
 
 | Release scenarios | Evidence |
 | --- | --- |
@@ -46,7 +50,7 @@ The hosted candidate workflow built and verified the merge revision of the draft
 
 ## Remaining verification and approvals
 
-Installed Chrome and Edge fresh installation, upgrade, recovery, uninstall, native permission prompts and store review are open. Linux CI and local Windows Playwright Chromium results do not cover macOS. A keyboard, zoom, theme and screen-reader pass is required before claiming accessibility readiness. [WCAG 2.2](https://www.w3.org/TR/WCAG22/)
+Installed Chrome and Edge interactive installation and removal, upgrade, recovery, native permission prompts and store review are open. Linux CI and local Windows browser results leave macOS unverified. A keyboard, zoom, theme and screen-reader pass is required before claiming accessibility readiness. [WCAG 2.2](https://www.w3.org/TR/WCAG22/)
 
 Resolve or obtain explicit dispositions for the mandatory prior milestones. Obtain project licensing approval and verify the third-party notices and policy disclosures. Then verify supported platforms, exercise migration failures and restore, perform a long-session soak, and rerun the release gates on the exact candidate. Public release tags, package publication and store submission each require separate authorization.
 
