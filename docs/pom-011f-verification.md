@@ -19,19 +19,19 @@ POM-011F is partial. It delivers reporting from completed JUnit XML and local ru
 | Comparisons | Match unique suite, class and testcase identities, including parameter suffixes. Baseline choices use the same project label. Use explicit labels to distinguish projects. Unmatched tests are absent from the selected report. Matched failure/error transitions count as newly failing, newly passing only when a failure/error becomes passed, and persistent when both fail or error. A duration delta is current seconds minus baseline seconds when both exist. |
 | Mixed outcomes | Identifies tests with at least three comparable pass/fail observations across saved runs in a labeled project, with both outcomes observed. Ambiguous identities, errors, skips and duplicate imports do not count. Changes in code, data or environment can also explain mixed outcomes. |
 | Artifacts | SHA-256 registration and checked retrieval of local copies. Protected records survive age-based cleanup. Expiration retains metadata. Explicit deletion removes the selected copy, and removing a run transactionally removes its remaining attachments. |
-| Exports | JSON v1 with counts and artifact metadata, normalized XML with a completeness property, and plain text. Ordinary report exports include no binary attachments. |
+| Exports | JSON v1 with counts and artifact metadata, normalized XML with a completeness property, and plain text. A separate bundle includes the report and explicitly selected attachments, up to 16 MiB of attachment data. |
 
 Suite, test and parameter labels may themselves contain sensitive identifiers. Keep them free of secrets before importing or sharing. JUnit timing is the reported per-case duration and cannot reconstruct elapsed wall-clock time. XFAIL, XPASS, collection and individual fixture phases cannot be inferred reliably, so imported outcomes reflect only the visible JUnit tags. Output and diagnostics are intentionally excluded. Trace ZIP and XLSX share a ZIP signature, and registration verifies format prefix and byte integrity without validating their contents. Downloads use generated names. Browser-origin storage is local and may be removed with extension data.
 
 Reports are limited to 1 MiB of UTF-8 input, 2,000 cases, depth 20, 240-character labels and 20 saved runs. The UI renders results in pages of 50. Attachments allow 8 MiB per file, 32 MiB and 40 available files across all runs, and up to 120 metadata records. Cleanup rechecks run ownership, eligibility and protection in the write transaction.
 
-The browser test runs actual pytest with mixed outcomes, imports the JUnit XML, checks suppression of private diagnostics, compares a baseline, rejects unsafe input, and attaches a real Playwright screenshot. It checks persistence across panel reload, safe naming, integrity-checked download, expiration, metadata retention and cleanup. [Architecture decision](decisions/0010-offline-run-reporting.md)
+The browser test runs actual pytest with mixed outcomes, imports the JUnit XML, checks suppression of private diagnostics, compares a baseline, rejects unsafe input, and attaches a real Playwright screenshot. It checks persistence across panel reload, safe naming, integrity-checked download, selected bundle contents, expiration, metadata retention and cleanup. [Architecture decision](decisions/0010-offline-run-reporting.md)
 
 A local Chromium benchmark imported 2,000 synthetic cases in about 10 ms, seeded 20 maximum-case runs in 336 ms, read all 20 in 15 ms and compared two runs in about 2 ms. This measures parsing and IndexedDB on one machine and excludes rendering and network activity.
 
 ## Release readiness
 
-Live progress, reconnect and interruption recovery, phase events, parallel report reconciliation, authorized reruns, document validation results, automatic browser capture and bundle export remain open. This work adds no host permissions, external infrastructure, companion endpoints or package dependencies. The candidate version remains unchanged and the public release decision remains no-go.
+Live progress, reconnect and interruption recovery, phase events, parallel report reconciliation, authorized reruns, document validation results and automatic browser capture remain open. This work adds no host permissions, external infrastructure, companion endpoints or package dependencies. The candidate version remains unchanged and the public release decision remains no-go.
 
 ## Acceptance matrix
 
@@ -121,7 +121,7 @@ PASS applies to verified behavior in the imported-report scope. PARTIAL records 
 | AC-011F.080 | Human-readable report export is supported. | PASS | JUnit and export checks. |
 | AC-011F.081 | Untrusted report content is escaped. | PASS | JUnit and export checks. |
 | AC-011F.082 | Selected artifacts can be exported. | PASS | JUnit and export checks. |
-| AC-011F.083 | Export archive paths are safe. | PARTIAL | JUnit and export checks. |
+| AC-011F.083 | Export archive paths are safe. | PASS | The bundle allowlists report files and digest-based attachment paths. |
 | AC-011F.084 | Incomplete runs are not exported as successful complete runs. | PASS | JUnit and export checks. |
 | AC-011F.085 | Reporting endpoints require authorization. | BLOCKED | Requires the POM-011E lifecycle. |
 | AC-011F.086 | Artifact retrieval requires authorization. | PASS | Threat model and limits. |

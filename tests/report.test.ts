@@ -1,6 +1,7 @@
 import {expect, it} from 'vitest';
 import {compareReports, exportJUnit, exportReportText, reportCounts, suspectedFlakyTests,
   type RunReport, type ReportTest} from '../src/core/report';
+import {reportBundleZip} from '../src/core/python-package';
 
 const test: ReportTest = {suite: 'suite', className: 'example', name: 'case[standard]', outcome: 'passed', seconds: 0.25};
 const makeReport = (...tests: ReportTest[]): RunReport => ({
@@ -38,4 +39,9 @@ it('uses three unambiguous pass or fail results from the same labeled project fo
   expect(suspectedFlakyTests(pass, [pass, fail, unrelated, ambiguous])).toEqual([]);
   expect(suspectedFlakyTests(pass, [pass, fail, repeat, unrelated, ambiguous])).toEqual([{test, passed: 2, failed: 1}]);
   expect(suspectedFlakyTests(makeReport(test), [pass, fail, repeat])).toEqual([]);
+});
+
+it('rejects archive entries with unsafe or original attachment paths', () => {
+  expect(() => reportBundleZip({'artifacts/../unsafe.png': new ArrayBuffer(0)})).toThrow('Invalid package path');
+  expect(() => reportBundleZip({'artifacts/original.png': new ArrayBuffer(0)})).toThrow('Invalid package path');
 });

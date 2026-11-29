@@ -137,7 +137,7 @@ function History({download}: {download: (name: string, data: Blob) => void}) {
       })}>Export run JSON</button>
       <button onClick={() => saveFile('xml', exportJUnit(report), 'application/xml')}>Export run JUnit XML</button>
       <button onClick={() => saveFile('txt', exportReportText(report), 'text/plain')}>Export run summary</button>
-      <ArtifactControls runId={report.id} key={report.id} download={download}/>
+      <ArtifactControls report={report} key={report.id} download={download}/>
       {pendingDelete === report.id ? <>
         <button disabled={busy} onClick={() => void update(async () => {
           const saved = await reportHistory({kind: 'delete', id: report.id});

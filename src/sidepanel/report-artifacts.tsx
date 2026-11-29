@@ -1,17 +1,21 @@
 import {useEffect, useState} from 'react';
-import {artifactCountLimit, artifactStorageLimit, artifacts, expirationCandidates, registerArtifact, retrieveArtifact,
+import {artifactCountLimit, artifactStorageLimit, artifacts, expirationCandidates, exportRunBundle, registerArtifact, retrieveArtifact,
   type ArtifactMetadata} from '../core/report-artifacts';
+import type {RunReport} from '../core/report';
 
-export function ArtifactControls({runId, download}: {
-  runId: string;
+export function ArtifactControls({report, download}: {
+  report: RunReport;
   download: (name: string, data: Blob) => void;
 }) {
+  const runId = report.id;
   const [inventory, setInventory] = useState<{items: ArtifactMetadata[]; count: number; bytes: number}>();
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState('');
   const [remove, setRemove] = useState('');
   const [age, setAge] = useState(30);
   const [cleanup, setCleanup] = useState<{cutoff: string; ids: string[]; bytes: number}>();
+  const [bundle, setBundle] = useState<string[]>([]);
+  const availableSelection = bundle.filter(id => inventory?.items.some(item => item.id === id && item.state === 'available'));
   useEffect(() => {
     let active = true;
     void artifacts({kind: 'list', runId}).then(result => {
@@ -57,6 +61,7 @@ export function ArtifactControls({runId, download}: {
         <p>{cleanup.ids.length} attachments eligible · {cleanup.bytes} bytes</p>
         <button disabled={busy || !cleanup.ids.length} onClick={() => void update(async () => {
           setInventory(await artifacts({kind: 'expire', runId, ids: cleanup.ids, cutoff: cleanup.cutoff}));
+          setBundle(current => current.filter(id => !cleanup.ids.includes(id)));
           setCleanup(undefined);
           setStatus('Cleanup finished. Expired attachments retain metadata.');
         })}>Confirm attachment cleanup</button>
@@ -67,6 +72,9 @@ export function ArtifactControls({runId, download}: {
       <p>{item.kind} · {item.format.toUpperCase()} · {item.bytes} bytes · SHA-256 {item.sha256.slice(0, 12)}…</p>
       <p>{item.state}{item.protected ? ' · protected from cleanup' : ''}</p>
       {item.state === 'available' && <>
+      <label><input type="checkbox" checked={availableSelection.includes(item.id)} disabled={busy}
+        onChange={event => setBundle(event.target.checked ? [...availableSelection, item.id] : availableSelection.filter(id => id !== item.id))}/>
+        Include {item.format.toUpperCase()} {item.sha256.slice(0, 12)} in bundle</label>
       <button disabled={busy} onClick={() => void update(async () => {
         const file = await retrieveArtifact(item);
         download(`artifact-${item.sha256.slice(0, 12)}.${item.format}`, file);
@@ -80,6 +88,7 @@ export function ArtifactControls({runId, download}: {
       {remove === item.id ? <>
         <button disabled={busy} onClick={() => void update(async () => {
           setInventory(await artifacts({kind: 'delete', runId, id: item.id}));
+          setBundle(current => current.filter(id => id !== item.id));
           setRemove('');
           setCleanup(undefined);
           setStatus('Attachment deleted.');
@@ -87,5 +96,12 @@ export function ArtifactControls({runId, download}: {
         <button onClick={() => setRemove('')}>Cancel attachment deletion</button>
       </> : <button disabled={busy} onClick={() => setRemove(item.id)}>Delete attachment</button>}
     </li>)}</ul>
+    {!!availableSelection.length && <>
+      <p>The bundle includes the run report and the selected files. Review sensitive content before sharing it.</p>
+      <button disabled={busy} onClick={() => void update(async () => {
+        download(`run-${runId.slice(0, 12)}-artifacts.zip`, await exportRunBundle(report, availableSelection));
+        setStatus('Report and selected attachments exported.');
+      })}>Export selected attachment bundle</button>
+    </>}
   </details>;
 }

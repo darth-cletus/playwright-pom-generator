@@ -159,6 +159,20 @@ it('imports actual pytest results, compares history and checks attachment persis
   const downloaded = panel.waitForEvent('download');
   await clickPanel('Download attachment');
   expect((await downloaded).suggestedFilename()).toMatch(/^artifact-[a-f0-9]{12}\.png$/);
+  await report.getByRole('checkbox', {name: /in bundle/}).check();
+  const bundle = panel.waitForEvent('download');
+  await clickPanel('Export selected attachment bundle');
+  const inspected = spawnSync(python, ['-c', [
+    'import hashlib, json, sys, zipfile',
+    'with zipfile.ZipFile(sys.argv[1]) as archive:',
+    '    manifest = json.loads(archive.read("artifact-manifest.json"))',
+    '    item, = manifest["artifacts"]',
+    '    assert set(archive.namelist()) == {item["path"], "artifact-manifest.json", "report.json", "report.xml", "summary.txt"}',
+    '    image = archive.read(item["path"])',
+    '    assert len(image) == item["bytes"] and hashlib.sha256(image).hexdigest() == item["sha256"]',
+    '    assert b"private-diagnostic-sentinel" not in archive.read("report.json")',
+  ].join('\n'), await (await bundle).path()], {encoding: 'utf8', timeout: 5_000});
+  expect(inspected.status, inspected.error?.message ?? inspected.stderr).toBe(0);
   await clickPanel('Protect attachment');
   await report.getByText('available · protected from cleanup').waitFor();
   await clickPanel('Preview attachment cleanup');

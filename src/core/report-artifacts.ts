@@ -1,9 +1,12 @@
 import {openReportDatabase, reportStore, artifactStore} from './report-history';
+import {exportJUnit, exportReportText, reportCounts, type RunReport} from './report';
+import {reportBundleZip} from './python-package';
 
 export const artifactFileLimit = 8 * 1024 * 1024;
 export const artifactStorageLimit = 32 * 1024 * 1024;
 export const artifactCountLimit = 40;
 const artifactRecordLimit = 120;
+const bundleByteLimit = 16 * 1024 * 1024;
 
 const formats = {
   png: {kind: 'screenshot', magic: [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]},
@@ -143,4 +146,27 @@ export async function retrieveArtifact(metadata: ArtifactMetadata) {
     throw Error('The attachment is missing or its integrity check failed.');
   }
   return file;
+}
+
+export async function exportRunBundle(report: RunReport, ids: string[]) {
+  const selected = new Set(ids);
+  const {items} = await artifacts({kind: 'list', runId: report.id});
+  const attachments = items.filter(item => selected.has(item.id) && item.state === 'available');
+  if (!attachments.length || attachments.length !== selected.size) throw Error('Select available attachments for this run.');
+  if (attachments.reduce((sum, item) => sum + item.bytes, 0) > bundleByteLimit) {
+    throw Error('Select up to 16 MiB of attachments per bundle.');
+  }
+  const files: Record<string, string | ArrayBuffer> = {
+    'report.json': JSON.stringify({...report, counts: reportCounts(report), artifacts: attachments}, null, 2),
+    'report.xml': exportJUnit(report),
+    'summary.txt': exportReportText(report),
+  };
+  const manifest = [];
+  for (const item of attachments) {
+    const path = `artifacts/${item.sha256}.${item.format}`;
+    files[path] = await (await retrieveArtifact(item)).arrayBuffer();
+    manifest.push({path, kind: item.kind, bytes: item.bytes, sha256: item.sha256});
+  }
+  files['artifact-manifest.json'] = JSON.stringify({schemaVersion: 1, runId: report.id, artifacts: manifest}, null, 2);
+  return reportBundleZip(files);
 }
