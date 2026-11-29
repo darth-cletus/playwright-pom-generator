@@ -99,6 +99,86 @@ async function start() {
   await expect.poll(() => section().getByRole('status').textContent()).toContain('Inspector active');
 }
 
+it('imports actual pytest results, compares history and checks attachment persistence', async () => {
+  const directory = await mkdtemp(join(temp, 'report-'));
+  await writeFile(join(directory, 'test_reporting.py'), [
+    'import pytest',
+    '@pytest.mark.parametrize("number", [1, 2], ids=["first", "second"])',
+    'def test_case(number):',
+    '    assert number == 1, "private-diagnostic-sentinel"',
+    '@pytest.fixture',
+    'def broken_fixture():',
+    '    raise RuntimeError("private-setup-sentinel")',
+    'def test_setup(broken_fixture):',
+    '    pass',
+    '@pytest.mark.skip',
+    'def test_skip():',
+    '    pass',
+  ].join('\n'));
+  const xml = join(directory, 'results.xml');
+  const result = spawnSync(python, ['-m', 'pytest', '-q', '--junitxml', xml], {
+    cwd: directory, encoding: 'utf8', timeout: 15_000,
+    env: {...process.env, PYTEST_DISABLE_PLUGIN_AUTOLOAD: '1', PYTEST_ADDOPTS: ''},
+  });
+  expect(result.status, result.error?.message ?? result.stderr).toBe(1);
+  const report = panel.locator('details').filter({has: panel.getByText('Test run history', {exact: true})});
+  await panel.getByText('Test run history', {exact: true}).click();
+  const importer = report.getByLabel('Import JUnit XML');
+  const input = (name: string, text: string) => ({name, mimeType: 'application/xml', buffer: Buffer.from(text)});
+  await importer.setInputFiles(input('unsafe.xml', '<!DOCTYPE testsuite SYSTEM "https://invalid.example/secret"><testsuite/>'));
+  await expect.poll(() => report.getByText(/entity declarations are disabled/).count()).toBe(1);
+  await importer.setInputFiles(input('too-many.xml', '<testsuite>' + '<testcase name="case"/>'.repeat(2001) + '</testsuite>'));
+  await expect.poll(() => report.getByText(/up to 2,000 tests/).count()).toBe(1);
+  await importer.setInputFiles(input('baseline.xml', '<testsuite name="pytest"><testcase classname="test_reporting" name="test_case[second]" time="0"/></testsuite>'));
+  await expect.poll(() => report.getByText('1 passed · 0 failed · 0 error · 0 skipped').count()).toBe(1);
+  await importer.setInputFiles(xml);
+  await expect.poll(() => report.getByText('1 passed · 1 failed · 1 error · 1 skipped').count()).toBe(1);
+  const selected = await report.getByLabel('Saved run').inputValue();
+  await importer.setInputFiles(xml);
+  await expect.poll(() => report.getByLabel('Saved run').locator('option').count()).toBe(3);
+  await report.getByLabel('Compare with baseline').selectOption({index: 1});
+  await expect.poll(() => report.getByText(/1 changed · 3 added/).count()).toBe(1);
+  await report.getByLabel('Filter by outcome').selectOption('failed');
+  await expect.poll(() => report.getByText('1 matching tests').count()).toBe(1);
+  expect(await report.textContent()).not.toContain('private-diagnostic-sentinel');
+  expect(await report.textContent()).not.toContain('private-setup-sentinel');
+  await report.getByText('Run attachments', {exact: true}).click();
+  const attach = report.getByLabel('Attach run artifact');
+  await attach.setInputFiles({name: 'fake.pdf', mimeType: 'application/pdf', buffer: Buffer.from('not a PDF')});
+  await expect.poll(() => report.getByText(/header does not match/).count()).toBe(1);
+  const screenshot = await app.screenshot();
+  await panel.clock.setFixedTime(new Date('2020-01-01T00:00:00Z'));
+  await attach.setInputFiles({name: 'private-filename.png', mimeType: 'image/png', buffer: screenshot});
+  await expect.poll(() => report.getByText('Attachment registered.').count()).toBe(1);
+  expect(await report.textContent()).not.toContain('private-filename');
+  await panel.clock.setFixedTime(new Date());
+  await panel.reload();
+  await panel.getByText('Test run history', {exact: true}).click();
+  await expect.poll(() => report.getByLabel('Saved run').inputValue()).toBe(selected);
+  await report.getByText('Run attachments', {exact: true}).click();
+  const downloaded = panel.waitForEvent('download');
+  await clickPanel('Download attachment');
+  expect((await downloaded).suggestedFilename()).toMatch(/^artifact-[a-f0-9]{12}\.png$/);
+  await clickPanel('Protect attachment');
+  await report.getByText('available · protected from cleanup').waitFor();
+  await clickPanel('Preview attachment cleanup');
+  await report.getByText('0 attachments eligible · 0 bytes').waitFor();
+  await clickPanel('Remove attachment protection');
+  await panelButton('Protect attachment').waitFor();
+  await clickPanel('Preview attachment cleanup');
+  await report.getByText(`1 attachments eligible · ${screenshot.length} bytes`).waitFor();
+  await clickPanel('Confirm attachment cleanup');
+  await report.getByText('expired', {exact: true}).waitFor();
+  expect(await report.getByRole('button', {name: 'Download attachment'}).count()).toBe(0);
+  await attach.setInputFiles({name: 'restored.png', mimeType: 'image/png', buffer: screenshot});
+  await panelButton('Download attachment').waitFor();
+  await clickPanel('Delete saved run');
+  await clickPanel('Confirm delete saved run and attachments');
+  await expect.poll(() => report.getByText('Saved run deleted.').count()).toBe(1);
+  await report.getByText('Run attachments', {exact: true}).click();
+  await expect.poll(() => report.getByText(/All runs use 0\/40 attachments/).count()).toBe(1);
+}, 35_000);
+
 it('preserves live edits across replacement, navigation and a pause', async () => {
   await app.goto(fixtureUrl + '/dynamic');
   await clickPanel('Enable live discovery');
