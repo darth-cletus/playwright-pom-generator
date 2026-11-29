@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.11.0 (unreleased)
+
+- Added pytest suite authoring, draft storage, JSON portability and deterministic project exports for reviewed workflows.
+- Added sync and async standalone projects, named parameter variants, markers, Playwright checks and terminal download integrity checks.
+
 ## v0.10.0 (unreleased)
 
 - Added consent-based workflow recording, target review, draft recovery, and workflow JSON import and export.
