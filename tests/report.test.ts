@@ -1,5 +1,6 @@
 import {expect, it} from 'vitest';
-import {compareReports, exportJUnit, exportReportText, reportCounts, type RunReport, type ReportTest} from '../src/core/report';
+import {compareReports, exportJUnit, exportReportText, reportCounts, suspectedFlakyTests,
+  type RunReport, type ReportTest} from '../src/core/report';
 
 const test: ReportTest = {suite: 'suite', className: 'example', name: 'case[standard]', outcome: 'passed', seconds: 0.25};
 const makeReport = (...tests: ReportTest[]): RunReport => ({
@@ -26,4 +27,15 @@ it('exports an escaped JUnit subset and preserves unknown duration', () => {
   expect(output).toContain('time="0.25"><skipped/>');
   expect(reportCounts(report)).toEqual({passed: 0, failed: 0, error: 1, skipped: 1});
   expect(exportReportText(report)).toContain('Original run completeness is unknown.');
+});
+
+it('uses three unambiguous pass or fail results from the same labeled project for flaky evidence', () => {
+  const pass = {...makeReport(test), project: 'example'};
+  const fail = {...makeReport({...test, outcome: 'failed'}), project: 'example'};
+  const repeat = {...makeReport({...test, seconds: 1}), project: 'example'};
+  const unrelated = {...fail, project: 'other'};
+  const ambiguous = {...makeReport(test, test), project: 'example'};
+  expect(suspectedFlakyTests(pass, [pass, fail, unrelated, ambiguous])).toEqual([]);
+  expect(suspectedFlakyTests(pass, [pass, fail, repeat, unrelated, ambiguous])).toEqual([{test, passed: 2, failed: 1}]);
+  expect(suspectedFlakyTests(makeReport(test), [pass, fail, repeat])).toEqual([]);
 });

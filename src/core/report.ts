@@ -17,13 +17,14 @@ export interface RunReport {
   source: 'junit';
   completeness: 'unknown';
   id: string;
+  project?: string;
   importedAt: string;
   tests: ReportTest[];
 }
 
 const label = (value: string | null) => (value ?? '').replace(/[\x00-\x1F\x7F]/g, ' ').trim().slice(0, 240);
 
-export async function importJUnit(xml: string): Promise<RunReport> {
+export async function importJUnit(xml: string, projectName = ''): Promise<RunReport> {
   if (new TextEncoder().encode(xml).length > reportByteLimit) throw Error('Use a JUnit XML file up to 1 MiB.');
   if (/<!\s*(?:doctype|entity)\b/i.test(xml)) throw Error('Document types and entity declarations are disabled.');
   if (/<\?(?!xml\s)/i.test(xml)) throw Error('XML processing instructions are disabled.');
@@ -55,10 +56,12 @@ export async function importJUnit(xml: string): Promise<RunReport> {
   };
   visit(root, '', 0);
   if (!tests.length) throw Error('The report contains no supported testcases.');
+  const project = label(projectName).slice(0, 80);
   const normalized = tests.map(test => JSON.stringify(test)).sort();
-  const fingerprint = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(normalized)));
+  const fingerprint = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([project, normalized])));
   const id = Array.from(new Uint8Array(fingerprint), byte => byte.toString(16).padStart(2, '0')).join('');
-  return {schemaVersion: 1, source: 'junit', completeness: 'unknown', id, importedAt: new Date().toISOString(), tests};
+  return {schemaVersion: 1, source: 'junit', completeness: 'unknown', id, ...(project ? {project} : {}),
+    importedAt: new Date().toISOString(), tests};
 }
 
 export function reportCounts(report: RunReport) {
@@ -99,6 +102,24 @@ export function compareReports(baseline: RunReport, current: RunReport) {
   return {added, removed, ambiguous, changes, newlyFailing, newlyPassing, persistentFailures};
 }
 
+export function suspectedFlakyTests(report: RunReport, history: RunReport[]) {
+  if (!report.project) return [];
+  const results = history.filter(run => run.project === report.project).map(run => uniqueTests(run.tests));
+  if (results.length < 3) return [];
+  const suspected: {test: ReportTest; passed: number; failed: number}[] = [];
+  for (const [id, test] of uniqueTests(report.tests)) {
+    if (!test) continue;
+    let passed = 0, failed = 0;
+    for (const result of results) {
+      const outcome = result.get(id)?.outcome;
+      if (outcome === 'passed') passed++;
+      else if (outcome === 'failed') failed++;
+    }
+    if (passed + failed >= 3 && passed && failed) suspected.push({test, passed, failed});
+  }
+  return suspected;
+}
+
 export function exportJUnit(report: RunReport) {
   const escape = (value: string) => value.replace(/[&<>"']/g, character =>
     ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;'})[character]!);
@@ -121,7 +142,8 @@ export function exportJUnit(report: RunReport) {
 
 export function exportReportText(report: RunReport) {
   const counts = reportCounts(report);
-  return ['Imported JUnit test results', `Imported ${report.importedAt}`, 'Original run completeness is unknown.',
+  return ['Imported JUnit test results', `Imported ${report.importedAt}`, ...(report.project ? [`Project ${report.project}`] : []),
+    'Original run completeness is unknown.',
     outcomes.map(outcome => `${counts[outcome]} ${outcome}`).join(', '), '',
     ...report.tests.map(test => `${test.outcome}  ${[test.suite, test.className, test.name].filter(Boolean).join(' / ')}${test.seconds === null ? '' : `  ${test.seconds}s`}`), ''].join('\n');
 }

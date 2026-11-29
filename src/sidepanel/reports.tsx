@@ -1,5 +1,5 @@
-import {useEffect, useState} from 'react';
-import {compareReports, exportJUnit, exportReportText, importJUnit, outcomes, reportByteLimit, reportCounts,
+import {useEffect, useMemo, useState} from 'react';
+import {compareReports, exportJUnit, exportReportText, importJUnit, outcomes, reportByteLimit, reportCounts, suspectedFlakyTests,
   type Outcome, type RunReport} from '../core/report';
 import {reportHistory} from '../core/report-history';
 import {ArtifactControls} from './report-artifacts';
@@ -20,6 +20,7 @@ function History({download}: {download: (name: string, data: Blob) => void}) {
   const [selected, setSelected] = useState('');
   const [baseline, setBaseline] = useState('');
   const [query, setQuery] = useState('');
+  const [project, setProject] = useState('');
   const [outcome, setOutcome] = useState<Outcome | ''>('');
   const [page, setPage] = useState(0);
   const [pendingDelete, setPendingDelete] = useState('');
@@ -41,12 +42,13 @@ function History({download}: {download: (name: string, data: Blob) => void}) {
   }, []);
   const report = runs.find(run => run.id === selected);
   const previous = runs.find(run => run.id === baseline);
-  const comparison = report && previous ? compareReports(previous, report) : undefined;
+  const comparison = report && previous && report.project === previous.project ? compareReports(previous, report) : undefined;
+  const suspected = useMemo(() => report ? suspectedFlakyTests(report, runs) : [], [report, runs]);
   const counts = report && reportCounts(report);
   const term = query.trim().toLowerCase();
   const tests = report?.tests.filter(test => (!outcome || test.outcome === outcome) &&
     [test.suite, test.className, test.name].some(value => value.toLowerCase().includes(term))) ?? [];
-  const runLabel = (run: RunReport) => `${new Date(run.importedAt).toLocaleString()} · ${run.tests.length} tests · ${run.id.slice(0, 8)}`;
+  const runLabel = (run: RunReport) => `${run.project ? run.project + ' · ' : ''}${new Date(run.importedAt).toLocaleString()} · ${run.tests.length} tests · ${run.id.slice(0, 8)}`;
 
   async function update(operation: () => Promise<void>) {
     setBusy(true);
@@ -59,13 +61,14 @@ function History({download}: {download: (name: string, data: Blob) => void}) {
   }
   return <>
     <p>Import pytest JUnit XML from a run you already completed. Test and parameter names are saved locally and may contain sensitive labels.</p>
+    <label>Project label for new imports <input value={project} maxLength={80} onChange={event => setProject(event.target.value)}/></label>
     <label>Import JUnit XML <input type="file" accept=".xml,application/xml,text/xml" disabled={busy} onChange={event => {
       const file = event.currentTarget.files?.[0];
       event.currentTarget.value = '';
       if (!file) return;
       void update(async () => {
         if (file.size > reportByteLimit) throw Error('Use a JUnit XML file up to 1 MiB.');
-        const imported = await importJUnit(await file.text());
+        const imported = await importJUnit(await file.text(), project);
         setRuns(await reportHistory({kind: 'save', report: imported}));
         setSelected(imported.id);
         setBaseline('');
@@ -109,7 +112,8 @@ function History({download}: {download: (name: string, data: Blob) => void}) {
       </>}
       <label>Compare with baseline <select value={baseline} onChange={event => setBaseline(event.target.value)}>
         <option value="">Select baseline</option>
-        {runs.filter(run => run.id !== selected).map(run => <option value={run.id} key={run.id}>{runLabel(run)}</option>)}
+        {runs.filter(run => run.id !== selected && run.project === report.project).map(run =>
+          <option value={run.id} key={run.id}>{runLabel(run)}</option>)}
       </select></label>
       {comparison && <>
         <p>{comparison.changes.length} changed · {comparison.added} added · {comparison.removed} absent from this report · {comparison.ambiguous} ambiguous identities</p>
@@ -119,6 +123,13 @@ function History({download}: {download: (name: string, data: Blob) => void}) {
           {secondsDelta === null ? '' : ` · ${secondsDelta.toFixed(3)}s change`}
         </li>)}</ul>
         {comparison.changes.length > pageSize && <p>Showing the first {pageSize} changes.</p>}
+      </>}
+      {!!suspected.length && <>
+        <p>{suspected.length} tests have both passed and failed in this project’s saved reports. Review the evidence before treating them as flaky.</p>
+        <ul>{suspected.slice(0, pageSize).map(({test, passed, failed}, index) => <li key={index}>
+          {[test.suite, test.className, test.name].filter(Boolean).join(' / ')} · {passed} passed · {failed} failed
+        </li>)}</ul>
+        {suspected.length > pageSize && <p>Showing the first {pageSize} tests with mixed outcomes.</p>}
       </>}
       <button disabled={busy} onClick={() => void update(async () => {
         const {items} = await artifacts({kind: 'list', runId: report.id});
