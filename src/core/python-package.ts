@@ -1,13 +1,23 @@
 // ZIP store format. The generator supplies safe, ASCII relative filenames.
 // Store avoids a compression dependency for the small generated text files.
 export function pythonPackageZip(files: Readonly<Record<string, string>>): Blob {
+  return packageZip(files, path => /^(?:[a-z_][a-z0-9_]*\/)*[a-z_][a-z0-9_]*\.py$/.test(path));
+}
+
+export function pytestPackageZip(files: Readonly<Record<string, string>>): Blob {
+  const metadata = new Set(['pytest.ini', 'requirements.txt', 'README.md', 'test-manifest.json',
+    '.github/workflows/pytest-collection.yml']);
+  return packageZip(files, path => metadata.has(path) || /^(?:tests|pom_pages)\/[a-z_][a-z0-9_]*\.py$/.test(path));
+}
+
+function packageZip(files: Readonly<Record<string, string>>, allowed: (path: string) => boolean): Blob {
   const encoder = new TextEncoder();
   const parts: ArrayBuffer[] = [];
   const directory: ArrayBuffer[] = [];
   let offset = 0;
   let centralSize = 0;
   for (const [path, source] of Object.entries(files).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)) {
-    if (!/^(?:[a-z_][a-z0-9_]*\/)*[a-z_][a-z0-9_]*\.py$/.test(path)) throw Error('Invalid Python package path.');
+    if (!allowed(path)) throw Error('Invalid Python package path.');
     const name = encoder.encode(path);
     const bytes = encoder.encode(source);
     let crc = 0xffffffff;
