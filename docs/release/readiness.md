@@ -6,6 +6,8 @@
 
 The baseline is POM-011 commit `ae922cc` with 63 Vitest tests, 40 Chromium tests and 23 companion tests. POM-001 is represented by the initial Manifest V3 scan and export, and the roadmap inventories POM-002 through POM-012. Prior milestones document both delivered and outstanding scope. POM-011 still lacks structured PDF and XLSX extraction, framework discovery and controlled test execution. [Roadmap](../roadmap.md) [POM-011 evidence](../pom-011-verification.md)
 
+POM-011F adds offline reporting from completed JUnit files. The controlled runner, structured document-validation reporting, and active-run attachment capture remain open. [POM-011F evidence](../pom-011f-verification.md)
+
 The locator schema is shared by scan, inspection and generation. Python validation is a separate language implementation of the structured locator dispatch. The shared Python generator feeds page, workflow and suite exports. Portable models, generation profiles, workflows and suites have independent schema boundaries. The panel owns transient review state, extension storage owns selected local drafts, and the optional companion owns the live browser connection. See the architecture and security documents for boundary details. [Architecture](../architecture.md) [Security and privacy](security.md)
 
 Technical debt includes multiple independent draft stores, partial imported source reconciliation, version declarations in separate ecosystem formats, and a large side-panel coordinator. Preserve compatibility with workflow v1, pytest suite v1 and companion protocol v1. The release packager checks the npm, extension and Python version representations. New schema migrations and major state refactors need their own regression and backup evidence.

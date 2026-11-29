@@ -5,6 +5,7 @@
 - Added a production Chromium package and Python companion wheel and source distribution.
 - Added candidate packaging and verification with SHA-256 inventories, dependency SBOMs, and a source revision manifest.
 - The candidate targets release verification. See the current release gates before distributing it.
+- Added local history for imported pytest JUnit results, baseline comparison, report export, and verified manual attachments with retention controls.
 
 ## v0.11.0 (unreleased)
 

@@ -1,5 +1,7 @@
 # Current state
 
+POM-011F adds an offline reporting workflow for completed JUnit XML files, local run history, baseline comparison and explicitly attached artifacts. Live reporting still depends on the POM-011E runner. [Reporting verification](pom-011f-verification.md)
+
 POM-012 targets v1.0.0-rc1. Candidate preparation packages a Chrome-targeted extension and Python companion for evaluation. The public release decision is no-go until the open gates are resolved. [Release readiness](release/readiness.md)
 
 POM-011 adds workflow-based pytest suite generation for extension v0.11.0. The side panel previews standalone sync and async projects or test modules for an existing sync fixture. The acceptance report tracks scope, evidence and release gaps. [POM-011 verification](pom-011-verification.md)
