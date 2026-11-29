@@ -56,7 +56,11 @@ Suite input is bounded to 30 cases, 20 variants per case, 20 postconditions per 
 
 ## Representative acceptance and release readiness
 
-The production build, 63 Vitest tests, 23 companion pytest tests and both Ruff checks passed locally.
+The POM-010 baseline had 58 Vitest, 39 Chromium and 23 companion tests. POM-011 adds five Vitest cases and one Chromium case and extends the recorder scenario. The production build, 63 Vitest tests, 40 Chromium tests, 23 companion pytest tests and both Ruff checks passed locally. The Chromium suite covered the DEF-001 startup guard, saved suite draft recovery, real sync and async pytest collection and execution, and digest mismatch diagnostics.
+
+The execution fixture collected two named variants per project. All four generated test cases passed with the correct digest. Both projects failed with a deliberately incorrect digest and the captured output excluded the supplied sentinel. Each successful run removed the test-owned file copy.
+
+The repository push workflow passed on commit `1068bb7`. The milestone adds an optional collection workflow to generated projects and keeps the repository workflow intact. [Hosted CI](https://github.com/darth-cletus/playwright-pom-generator/actions/runs/46228567729)
 
 Automated synthetic coverage exercises recorded workflow conversion, portability through local drafts, native variants, sync and async execution, and download integrity success and failure. Manual checks remain open for live specialty plans, production authentication, installed Chrome and Edge, and the complete PDF and spreadsheet scenarios. POM-012 release packaging should use the acceptance matrix to establish what qualifies for release and record support for the actual installed browsers.
 
@@ -64,241 +68,241 @@ Companion process authorization, reporting and artifact retention require design
 
 ## Acceptance criteria
 
-**Pass** means the capability is implemented or a boundary is enforced. **Partial** means the criterion is only supported within the scope documented above. **Open** means implementation is outstanding. **Unverified** marks checks requiring more evidence. Passing one criterion does not imply completion of the related implementation task.
+PASS indicates implemented and supported. FAIL indicates unmet or partially implemented. NOT VERIFIED indicates missing evidence. BLOCKED is reserved for checks with a specific external blocker.
 
-| ID | Criterion | Status |
-| --- | --- | --- |
-| AC-011.01 | Existing architecture is reviewed. | Pass |
-| AC-011.02 | Test generation alternatives are evaluated. | Pass |
-| AC-011.03 | Significant architecture decisions are documented. | Pass |
-| AC-011.04 | Existing workflow models are reused. | Pass |
-| AC-011.05 | Existing generation infrastructure is reused. | Pass |
-| AC-011.06 | Existing assertion models are reused. | Pass |
-| AC-011.07 | A versioned test domain model exists. | Pass |
-| AC-011.08 | Test cases have stable identifiers. | Partial |
-| AC-011.09 | Test suites are supported. | Pass |
-| AC-011.10 | Test cases can belong to multiple suites. | Open |
-| AC-011.11 | Recorded workflows can become test cases. | Pass |
-| AC-011.12 | Manual test case authoring is supported. | Pass |
-| AC-011.13 | Multiple workflows can be combined. | Open |
-| AC-011.14 | Explicit positive scenarios are supported. | Partial |
-| AC-011.15 | Explicit negative scenarios are supported. | Partial |
-| AC-011.16 | Test naming follows generation profiles. | Partial |
-| AC-011.17 | Naming collisions are detected. | Pass |
-| AC-011.18 | Test intent remains independent of Python source. | Pass |
-| AC-011.19 | A structured fixture model exists. | Partial |
-| AC-011.20 | Fixture dependencies are resolved. | Open |
-| AC-011.21 | Missing fixtures are detected. | Open |
-| AC-011.22 | Circular dependencies are detected. | Open |
-| AC-011.23 | Invalid fixture scope relationships are detected. | Open |
-| AC-011.24 | Duplicate fixtures are avoided. | Open |
-| AC-011.25 | Existing fixtures can be reused. | Pass |
-| AC-011.26 | Browser fixtures are supported. | Pass |
-| AC-011.27 | Browser context fixtures are supported. | Pass |
-| AC-011.28 | Page object fixtures are generated. | Partial |
-| AC-011.29 | Workflow fixtures are supported. | Open |
-| AC-011.30 | Explicit authentication fixtures are supported. | Open |
-| AC-011.31 | Setup requirements are modeled. | Partial |
-| AC-011.32 | Teardown requirements are modeled. | Partial |
-| AC-011.33 | Cleanup is verified after representative failures. | Pass |
-| AC-011.34 | Independent browser contexts are the default. | Pass |
-| AC-011.35 | Tests can execute independently. | Pass |
-| AC-011.36 | Temporary directories are isolated. | Pass |
-| AC-011.37 | Mutable test data is isolated. | Pass |
-| AC-011.38 | Externally owned browsers are not closed. | Pass |
-| AC-011.39 | Native pytest parameterization is generated. | Pass |
-| AC-011.40 | Multiple parameters are supported. | Pass |
-| AC-011.41 | Named parameter sets are supported. | Pass |
-| AC-011.42 | Stable parameterized test IDs are generated. | Pass |
-| AC-011.43 | Parameterized expected results are supported. | Partial |
-| AC-011.44 | Accidental combinatorial expansion is avoided. | Pass |
-| AC-011.45 | Structured test data sets are supported. | Partial |
-| AC-011.46 | JSON test data is supported. | Partial |
-| AC-011.47 | CSV test data is supported. | Open |
-| AC-011.48 | Test data schemas are validated. | Pass |
-| AC-011.49 | Missing required values are detected. | Pass |
-| AC-011.50 | Duplicate test identifiers are detected. | Pass |
-| AC-011.51 | Environment profiles are supported. | Open |
-| AC-011.52 | Base URLs are configurable. | Pass |
-| AC-011.53 | Required environment variables are validated. | Pass |
-| AC-011.54 | Secret references are supported. | Pass |
-| AC-011.55 | Resolved secrets are not embedded in generated source. | Pass |
-| AC-011.56 | Production execution is not implicitly authorized. | Pass |
-| AC-011.57 | Native Playwright assertions are generated. | Pass |
-| AC-011.58 | Browser visibility assertions are supported. | Pass |
-| AC-011.59 | Browser text assertions are supported. | Pass |
-| AC-011.60 | Browser state assertions are supported. | Partial |
-| AC-011.61 | Locator count assertions are supported. | Pass |
-| AC-011.62 | Page URL assertions are supported. | Open |
-| AC-011.63 | Page title assertions are supported. | Pass |
-| AC-011.64 | Non-browser Python assertions are supported. | Open |
-| AC-011.65 | Expected results can reference test data. | Partial |
-| AC-011.66 | Expected business outcomes require explicit input. | Pass |
-| AC-011.67 | Tautological assertions are not generated automatically. | Pass |
-| AC-011.68 | Negative tests distinguish rejection from automation failure. | Open |
-| AC-011.69 | Assertion failures provide useful diagnostics. | Partial |
-| AC-011.70 | Custom pytest markers are supported. | Pass |
-| AC-011.71 | Custom markers are registered. | Partial |
-| AC-011.72 | Test selection by marker is supported. | Pass |
-| AC-011.73 | Test selection by suite is supported. | Partial |
-| AC-011.74 | Test selection by identifier is supported. | Pass |
-| AC-011.75 | Downloaded artifacts have structured references. | Pass |
-| AC-011.76 | Downloads use isolated temporary directories. | Pass |
-| AC-011.77 | Unsafe filenames are rejected or sanitized. | Pass |
-| AC-011.78 | Download existence can be asserted. | Pass |
-| AC-011.79 | Download file type can be asserted. | Open |
-| AC-011.80 | Nonempty file content can be asserted. | Pass |
-| AC-011.81 | An extensible artifact validation interface exists. | Open |
-| AC-011.82 | Text-based PDF validation is supported. | Open |
-| AC-011.83 | PDF page counts can be asserted. | Open |
-| AC-011.84 | Required PDF text can be asserted. | Open |
-| AC-011.85 | PDF label-value extraction is supported through configured rules. | Open |
-| AC-011.86 | PDF extraction failures are distinguished from assertion failures. | Open |
-| AC-011.87 | Image-only PDF limitations are reported. | Open |
-| AC-011.88 | XLSX validation is supported. | Open |
-| AC-011.89 | Worksheet existence can be asserted. | Open |
-| AC-011.90 | Spreadsheet headers can be asserted. | Open |
-| AC-011.91 | Spreadsheet cell values can be asserted. | Open |
-| AC-011.92 | Spreadsheet records can be validated. | Open |
-| AC-011.93 | Spreadsheet dates and numeric values can be compared. | Open |
-| AC-011.94 | Formula and cached value limitations are documented. | Open |
-| AC-011.95 | Structured document extraction rules are supported. | Open |
-| AC-011.96 | PDF and spreadsheet field mappings are supported. | Open |
-| AC-011.97 | Cross-artifact comparisons are supported. | Open |
-| AC-011.98 | Monetary comparisons use appropriate decimal handling. | Open |
-| AC-011.99 | Missing and unmatched records are reported. | Open |
-| AC-011.100 | Artifact validation failures provide field-level diagnostics. | Open |
-| AC-011.101 | Malformed documents are handled safely. | Open |
-| AC-011.102 | Embedded document content is not executed. | Pass |
-| AC-011.103 | Artifact validation resource limits are enforced. | Partial |
-| AC-011.104 | Generated validation helpers execute successfully. | Pass |
-| AC-011.105 | Existing pytest framework structure can be analyzed. | Open |
-| AC-011.106 | Existing fixture definitions can be identified where statically supported. | Open |
-| AC-011.107 | Existing fixture mappings are supported. | Pass |
-| AC-011.108 | Existing conftest.py files are preserved. | Pass |
-| AC-011.109 | Existing tests are preserved. | Pass |
-| AC-011.110 | Existing configuration is preserved. | Pass |
-| AC-011.111 | Proposed source changes are reviewable. | Pass |
-| AC-011.112 | Existing source modifications require approval. | Pass |
-| AC-011.113 | Existing generation profiles are extended. | Partial |
-| AC-011.114 | Synchronous pytest generation is supported. | Pass |
-| AC-011.115 | Asynchronous pytest generation is supported. | Pass |
-| AC-011.116 | Sync and async fixture compatibility is validated. | Partial |
-| AC-011.117 | Correct Playwright imports are generated. | Pass |
-| AC-011.118 | Correct async await behavior is generated. | Pass |
-| AC-011.119 | Standalone test projects can be generated. | Pass |
-| AC-011.120 | Existing framework generation mode is supported. | Pass |
-| AC-011.121 | Required dependencies are declared. | Pass |
-| AC-011.122 | Unnecessary optional dependencies are excluded. | Pass |
-| AC-011.123 | Pytest configuration can be generated. | Pass |
-| AC-011.124 | Generated Python syntax is validated. | Partial |
-| AC-011.125 | Generated package structure is validated. | Pass |
-| AC-011.126 | Generated artifacts are deterministic. | Pass |
-| AC-011.127 | Preview and export use the same artifacts. | Pass |
-| AC-011.128 | Unresolved test requirements are not silently omitted. | Partial |
-| AC-011.129 | Execution profiles are supported. | Open |
-| AC-011.130 | Execution requires explicit authorization. | Partial |
-| AC-011.131 | Trusted project restrictions are enforced. | Open |
-| AC-011.132 | Execution plans are reviewable. | Open |
-| AC-011.133 | Execution arguments are structured. | Open |
-| AC-011.134 | Arbitrary shell commands are rejected. | Pass |
-| AC-011.135 | Unauthorized working directories are rejected. | Open |
-| AC-011.136 | Untrusted imported source is not automatically executed. | Pass |
-| AC-011.137 | Execution lifecycle states are explicit. | Open |
-| AC-011.138 | Execution can be started when authorized. | Open |
-| AC-011.139 | Execution can be cancelled. | Open |
-| AC-011.140 | Execution timeouts are supported. | Open |
-| AC-011.141 | Execution output is bounded. | Open |
-| AC-011.142 | Relevant process trees are cleaned up. | Open |
-| AC-011.143 | Unrelated processes are not terminated. | Partial |
-| AC-011.144 | Browser resources are cleaned up. | Pass |
-| AC-011.145 | Execution isolation limitations are documented. | Pass |
-| AC-011.146 | Optional parallel execution is supported. | Open |
-| AC-011.147 | Parallel worker counts are bounded. | Open |
-| AC-011.148 | Parallel artifact paths remain isolated. | Open |
-| AC-011.149 | Pytest collection requires appropriate authorization. | Partial |
-| AC-011.150 | Collection success is distinguished from execution success. | Pass |
-| AC-011.151 | Structured execution results are supported. | Open |
-| AC-011.152 | Passing tests are represented accurately. | Open |
-| AC-011.153 | Failing tests are represented accurately. | Open |
-| AC-011.154 | Skipped tests are represented accurately. | Open |
-| AC-011.155 | Expected failures are represented accurately. | Open |
-| AC-011.156 | Unexpected passes are represented accurately. | Open |
-| AC-011.157 | Collection failures are represented accurately. | Open |
-| AC-011.158 | Setup failures are represented accurately. | Open |
-| AC-011.159 | Teardown failures are represented accurately. | Open |
-| AC-011.160 | Cancelled runs are represented accurately. | Open |
-| AC-011.161 | Interrupted runs are represented accurately. | Open |
-| AC-011.162 | JUnit XML reporting is supported. | Pass |
-| AC-011.163 | Execution progress is available. | Open |
-| AC-011.164 | Failure diagnostics are available. | Partial |
-| AC-011.165 | Configurable screenshot capture is supported. | Open |
-| AC-011.166 | Configurable trace capture is supported. | Open |
-| AC-011.167 | Configurable video capture is supported where available. | Open |
-| AC-011.168 | Artifacts are associated with the correct test. | Open |
-| AC-011.169 | Artifact retention is configurable and bounded. | Open |
-| AC-011.170 | Test execution history is supported. | Open |
-| AC-011.171 | Execution history can be deleted. | Open |
-| AC-011.172 | Test-to-workflow traceability is maintained. | Pass |
-| AC-011.173 | Test-to-page-object traceability is maintained. | Partial |
-| AC-011.174 | Test-to-component traceability is maintained. | Open |
-| AC-011.175 | Changed model dependencies identify affected tests. | Open |
-| AC-011.176 | Regeneration proposals require review. | Open |
-| AC-011.177 | Test cases can be authored through the user interface. | Pass |
-| AC-011.178 | Test suites can be managed. | Partial |
-| AC-011.179 | Fixture requirements can be reviewed. | Partial |
-| AC-011.180 | Test parameters can be edited. | Pass |
-| AC-011.181 | Test data can be associated with tests. | Partial |
-| AC-011.182 | Assertions can be reviewed and edited. | Pass |
-| AC-011.183 | Artifact validation rules can be configured. | Partial |
-| AC-011.184 | Generated test previews are available. | Pass |
-| AC-011.185 | Execution plans can be reviewed. | Open |
-| AC-011.186 | Test results can be filtered. | Open |
-| AC-011.187 | Versioned test suite serialization is supported. | Pass |
-| AC-011.188 | Test suite JSON export is supported. | Pass |
-| AC-011.189 | Test suite JSON import is supported. | Pass |
-| AC-011.190 | Generated project export is supported. | Pass |
-| AC-011.191 | Missing model dependencies are reported. | Open |
-| AC-011.192 | Supported schema migrations are tested. | Open |
-| AC-011.193 | Malformed imports are rejected safely. | Pass |
-| AC-011.194 | GitHub Actions configuration can be generated. | Pass |
-| AC-011.195 | Generated CI uses secret references. | Partial |
-| AC-011.196 | Generated CI uses appropriate permissions. | Pass |
-| AC-011.197 | Generated CI supports test result artifacts. | Open |
-| AC-011.198 | Existing CI configuration is preserved unless changes are approved. | Pass |
-| AC-011.199 | Companion security boundaries remain enforced. | Pass |
-| AC-011.200 | No unrestricted command execution endpoint exists. | Pass |
-| AC-011.201 | Unauthorized execution requests are rejected. | Open |
-| AC-011.202 | Unsafe filesystem paths are rejected. | Pass |
-| AC-011.203 | Secrets are excluded from generated test data. | Pass |
-| AC-011.204 | Secrets are excluded from configuration exports. | Pass |
-| AC-011.205 | Structured diagnostics redact sensitive values. | Partial |
-| AC-011.206 | Artifact privacy limitations are documented. | Pass |
-| AC-011.207 | No unnecessary external data transmission occurs. | Pass |
-| AC-011.208 | No unjustified browser permissions are introduced. | Pass |
-| AC-011.209 | Execution resource limits are enforced. | Partial |
-| AC-011.210 | Artifact storage is bounded. | Partial |
-| AC-011.211 | Representative generation performance is measured. | Pass |
-| AC-011.212 | Large test suite behavior is measured. | Pass |
-| AC-011.213 | Offline test authoring works. | Unverified |
-| AC-011.214 | Offline test generation works. | Unverified |
-| AC-011.215 | Companion unavailability does not cause a blank side panel. | Unverified |
-| AC-011.216 | Actual generated synchronous tests execute successfully. | Pass |
-| AC-011.217 | Actual generated asynchronous tests execute successfully. | Pass |
-| AC-011.218 | Actual generated parameterized tests execute successfully. | Pass |
-| AC-011.219 | Actual generated PDF validation tests execute successfully. | Open |
-| AC-011.220 | Actual generated spreadsheet validation tests execute successfully. | Open |
-| AC-011.221 | Deliberately incorrect expectations produce test failures. | Pass |
-| AC-011.222 | Existing framework integration tests execute successfully. | Open |
-| AC-011.223 | Execution authorization tests pass. | Open |
-| AC-011.224 | Execution cancellation tests pass. | Open |
-| AC-011.225 | Execution result normalization tests pass. | Open |
-| AC-011.226 | Production-built browser extension tests pass. | Unverified |
-| AC-011.227 | Existing TypeScript tests continue to pass. | Pass |
-| AC-011.228 | Existing Python tests continue to pass where applicable. | Pass |
-| AC-011.229 | Existing POM-002 through POM-010 functionality remains operational. | Unverified |
-| AC-011.230 | DEF-001 regression tests continue to pass. | Unverified |
-| AC-011.231 | The production extension builds successfully. | Pass |
-| AC-011.232 | GitHub Actions workflows remain functional. | Unverified |
-| AC-011.233 | Documentation reflects actual supported functionality. | Pass |
-| AC-011.234 | Remaining POM-012 release prerequisites are documented. | Pass |
+| ID | Criterion | Status | Evidence |
+| --- | --- | --- | --- |
+| AC-011.01 | Existing architecture is reviewed. | PASS | ADR 0008 and suite schema. |
+| AC-011.02 | Test generation alternatives are evaluated. | PASS | ADR 0008 and suite schema. |
+| AC-011.03 | Significant architecture decisions are documented. | PASS | ADR 0008 and suite schema. |
+| AC-011.04 | Existing workflow models are reused. | PASS | ADR 0008 and suite schema. |
+| AC-011.05 | Existing generation infrastructure is reused. | PASS | ADR 0008 and suite schema. |
+| AC-011.06 | Existing assertion models are reused. | PASS | ADR 0008 and suite schema. |
+| AC-011.07 | A versioned test domain model exists. | PASS | ADR 0008 and suite schema. |
+| AC-011.08 | Test cases have stable identifiers. | FAIL | Partial support only. ADR 0008 and suite schema. |
+| AC-011.09 | Test suites are supported. | PASS | ADR 0008 and suite schema. |
+| AC-011.10 | Test cases can belong to multiple suites. | FAIL | Capability remains open. ADR 0008 and suite schema. |
+| AC-011.11 | Recorded workflows can become test cases. | PASS | ADR 0008 and suite schema. |
+| AC-011.12 | Manual test case authoring is supported. | PASS | ADR 0008 and suite schema. |
+| AC-011.13 | Multiple workflows can be combined. | FAIL | Capability remains open. ADR 0008 and suite schema. |
+| AC-011.14 | Explicit positive scenarios are supported. | FAIL | Partial support only. ADR 0008 and suite schema. |
+| AC-011.15 | Explicit negative scenarios are supported. | FAIL | Partial support only. ADR 0008 and suite schema. |
+| AC-011.16 | Test naming follows generation profiles. | FAIL | Partial support only. ADR 0008 and suite schema. |
+| AC-011.17 | Naming collisions are detected. | PASS | ADR 0008 and suite schema. |
+| AC-011.18 | Test intent remains independent of Python source. | PASS | ADR 0008 and suite schema. |
+| AC-011.19 | A structured fixture model exists. | FAIL | Partial support only. Standalone fixture and lifetime design. |
+| AC-011.20 | Fixture dependencies are resolved. | FAIL | Capability remains open. Standalone fixture and lifetime design. |
+| AC-011.21 | Missing fixtures are detected. | FAIL | Capability remains open. Standalone fixture and lifetime design. |
+| AC-011.22 | Circular dependencies are detected. | FAIL | Capability remains open. Standalone fixture and lifetime design. |
+| AC-011.23 | Invalid fixture scope relationships are detected. | FAIL | Capability remains open. Standalone fixture and lifetime design. |
+| AC-011.24 | Duplicate fixtures are avoided. | FAIL | Capability remains open. Standalone fixture and lifetime design. |
+| AC-011.25 | Existing fixtures can be reused. | PASS | Standalone fixture and lifetime design. |
+| AC-011.26 | Browser fixtures are supported. | PASS | Standalone fixture and lifetime design. |
+| AC-011.27 | Browser context fixtures are supported. | PASS | Standalone fixture and lifetime design. |
+| AC-011.28 | Page object fixtures are generated. | FAIL | Partial support only. Standalone fixture and lifetime design. |
+| AC-011.29 | Workflow fixtures are supported. | FAIL | Capability remains open. Standalone fixture and lifetime design. |
+| AC-011.30 | Explicit authentication fixtures are supported. | FAIL | Capability remains open. Standalone fixture and lifetime design. |
+| AC-011.31 | Setup requirements are modeled. | FAIL | Partial support only. Standalone fixture and lifetime design. |
+| AC-011.32 | Teardown requirements are modeled. | FAIL | Partial support only. Standalone fixture and lifetime design. |
+| AC-011.33 | Cleanup is verified after representative failures. | PASS | Standalone fixture and lifetime design. |
+| AC-011.34 | Independent browser contexts are the default. | PASS | Standalone fixture and lifetime design. |
+| AC-011.35 | Tests can execute independently. | PASS | Standalone fixture and lifetime design. |
+| AC-011.36 | Temporary directories are isolated. | PASS | Standalone fixture and lifetime design. |
+| AC-011.37 | Mutable test data is isolated. | PASS | Standalone fixture and lifetime design. |
+| AC-011.38 | Externally owned browsers are not closed. | PASS | Standalone fixture and lifetime design. |
+| AC-011.39 | Native pytest parameterization is generated. | PASS | Schema tests and generated project execution. |
+| AC-011.40 | Multiple parameters are supported. | PASS | Schema tests and generated project execution. |
+| AC-011.41 | Named parameter sets are supported. | PASS | Schema tests and generated project execution. |
+| AC-011.42 | Stable parameterized test IDs are generated. | PASS | Schema tests and generated project execution. |
+| AC-011.43 | Parameterized expected results are supported. | FAIL | Partial support only. Schema tests and generated project execution. |
+| AC-011.44 | Accidental combinatorial expansion is avoided. | PASS | Schema tests and generated project execution. |
+| AC-011.45 | Structured test data sets are supported. | FAIL | Partial support only. Schema tests and generated project execution. |
+| AC-011.46 | JSON test data is supported. | FAIL | Partial support only. Schema tests and generated project execution. |
+| AC-011.47 | CSV test data is supported. | FAIL | Capability remains open. Schema tests and generated project execution. |
+| AC-011.48 | Test data schemas are validated. | PASS | Schema tests and generated project execution. |
+| AC-011.49 | Missing required values are detected. | PASS | Schema tests and generated project execution. |
+| AC-011.50 | Duplicate test identifiers are detected. | PASS | Schema tests and generated project execution. |
+| AC-011.51 | Environment profiles are supported. | FAIL | Capability remains open. Schema tests and generated project execution. |
+| AC-011.52 | Base URLs are configurable. | PASS | Schema tests and generated project execution. |
+| AC-011.53 | Required environment variables are validated. | PASS | Schema tests and generated project execution. |
+| AC-011.54 | Secret references are supported. | PASS | Schema tests and generated project execution. |
+| AC-011.55 | Resolved secrets are not embedded in generated source. | PASS | Schema tests and generated project execution. |
+| AC-011.56 | Production execution is not implicitly authorized. | PASS | Schema tests and generated project execution. |
+| AC-011.57 | Native Playwright assertions are generated. | PASS | Schema tests and generated project execution. |
+| AC-011.58 | Browser visibility assertions are supported. | PASS | Schema tests and generated project execution. |
+| AC-011.59 | Browser text assertions are supported. | PASS | Schema tests and generated project execution. |
+| AC-011.60 | Browser state assertions are supported. | FAIL | Partial support only. Schema tests and generated project execution. |
+| AC-011.61 | Locator count assertions are supported. | PASS | Schema tests and generated project execution. |
+| AC-011.62 | Page URL assertions are supported. | FAIL | Capability remains open. Schema tests and generated project execution. |
+| AC-011.63 | Page title assertions are supported. | PASS | Schema tests and generated project execution. |
+| AC-011.64 | Non-browser Python assertions are supported. | FAIL | Capability remains open. Schema tests and generated project execution. |
+| AC-011.65 | Expected results can reference test data. | FAIL | Partial support only. Schema tests and generated project execution. |
+| AC-011.66 | Expected business outcomes require explicit input. | PASS | Schema tests and generated project execution. |
+| AC-011.67 | Tautological assertions are not generated automatically. | PASS | Schema tests and generated project execution. |
+| AC-011.68 | Negative tests distinguish rejection from automation failure. | FAIL | Capability remains open. Schema tests and generated project execution. |
+| AC-011.69 | Assertion failures provide useful diagnostics. | FAIL | Partial support only. Schema tests and generated project execution. |
+| AC-011.70 | Custom pytest markers are supported. | PASS | Schema tests and generated project execution. |
+| AC-011.71 | Custom markers are registered. | FAIL | Partial support only. Schema tests and generated project execution. |
+| AC-011.72 | Test selection by marker is supported. | PASS | Schema tests and generated project execution. |
+| AC-011.73 | Test selection by suite is supported. | FAIL | Partial support only. Schema tests and generated project execution. |
+| AC-011.74 | Test selection by identifier is supported. | PASS | Schema tests and generated project execution. |
+| AC-011.75 | Downloaded artifacts have structured references. | PASS | Terminal binary size and digest tests. |
+| AC-011.76 | Downloads use isolated temporary directories. | PASS | Terminal binary size and digest tests. |
+| AC-011.77 | Unsafe filenames are rejected or sanitized. | PASS | Terminal binary size and digest tests. |
+| AC-011.78 | Download existence can be asserted. | PASS | Terminal binary size and digest tests. |
+| AC-011.79 | Download file type can be asserted. | FAIL | Capability remains open. Terminal binary size and digest tests. |
+| AC-011.80 | Nonempty file content can be asserted. | PASS | Terminal binary size and digest tests. |
+| AC-011.81 | An extensible artifact validation interface exists. | FAIL | Capability remains open. Terminal binary size and digest tests. |
+| AC-011.82 | Text-based PDF validation is supported. | FAIL | Capability remains open. Terminal binary size and digest tests. |
+| AC-011.83 | PDF page counts can be asserted. | FAIL | Capability remains open. Terminal binary size and digest tests. |
+| AC-011.84 | Required PDF text can be asserted. | FAIL | Capability remains open. Terminal binary size and digest tests. |
+| AC-011.85 | PDF label-value extraction is supported through configured rules. | FAIL | Capability remains open. Terminal binary size and digest tests. |
+| AC-011.86 | PDF extraction failures are distinguished from assertion failures. | FAIL | Capability remains open. Terminal binary size and digest tests. |
+| AC-011.87 | Image-only PDF limitations are reported. | FAIL | Capability remains open. Terminal binary size and digest tests. |
+| AC-011.88 | XLSX validation is supported. | FAIL | Capability remains open. Terminal binary size and digest tests. |
+| AC-011.89 | Worksheet existence can be asserted. | FAIL | Capability remains open. Terminal binary size and digest tests. |
+| AC-011.90 | Spreadsheet headers can be asserted. | FAIL | Capability remains open. Terminal binary size and digest tests. |
+| AC-011.91 | Spreadsheet cell values can be asserted. | FAIL | Capability remains open. Terminal binary size and digest tests. |
+| AC-011.92 | Spreadsheet records can be validated. | FAIL | Capability remains open. Terminal binary size and digest tests. |
+| AC-011.93 | Spreadsheet dates and numeric values can be compared. | FAIL | Capability remains open. Terminal binary size and digest tests. |
+| AC-011.94 | Formula and cached value limitations are documented. | FAIL | Capability remains open. Terminal binary size and digest tests. |
+| AC-011.95 | Structured document extraction rules are supported. | FAIL | Capability remains open. Terminal binary size and digest tests. |
+| AC-011.96 | PDF and spreadsheet field mappings are supported. | FAIL | Capability remains open. Terminal binary size and digest tests. |
+| AC-011.97 | Cross-artifact comparisons are supported. | FAIL | Capability remains open. Terminal binary size and digest tests. |
+| AC-011.98 | Monetary comparisons use appropriate decimal handling. | FAIL | Capability remains open. Terminal binary size and digest tests. |
+| AC-011.99 | Missing and unmatched records are reported. | FAIL | Capability remains open. Terminal binary size and digest tests. |
+| AC-011.100 | Artifact validation failures provide field-level diagnostics. | FAIL | Capability remains open. Terminal binary size and digest tests. |
+| AC-011.101 | Malformed documents are handled safely. | FAIL | Capability remains open. Terminal binary size and digest tests. |
+| AC-011.102 | Embedded document content is not executed. | PASS | Terminal binary size and digest tests. |
+| AC-011.103 | Artifact validation resource limits are enforced. | FAIL | Partial support only. Terminal binary size and digest tests. |
+| AC-011.104 | Generated validation helpers execute successfully. | PASS | Terminal binary size and digest tests. |
+| AC-011.105 | Existing pytest framework structure can be analyzed. | FAIL | Capability remains open. Project generation and packaging tests. |
+| AC-011.106 | Existing fixture definitions can be identified where statically supported. | FAIL | Capability remains open. Project generation and packaging tests. |
+| AC-011.107 | Existing fixture mappings are supported. | PASS | Project generation and packaging tests. |
+| AC-011.108 | Existing conftest.py files are preserved. | PASS | Project generation and packaging tests. |
+| AC-011.109 | Existing tests are preserved. | PASS | Project generation and packaging tests. |
+| AC-011.110 | Existing configuration is preserved. | PASS | Project generation and packaging tests. |
+| AC-011.111 | Proposed source changes are reviewable. | PASS | Project generation and packaging tests. |
+| AC-011.112 | Existing source modifications require approval. | PASS | Project generation and packaging tests. |
+| AC-011.113 | Existing generation profiles are extended. | FAIL | Partial support only. Project generation and packaging tests. |
+| AC-011.114 | Synchronous pytest generation is supported. | PASS | Project generation and packaging tests. |
+| AC-011.115 | Asynchronous pytest generation is supported. | PASS | Project generation and packaging tests. |
+| AC-011.116 | Sync and async fixture compatibility is validated. | FAIL | Partial support only. Project generation and packaging tests. |
+| AC-011.117 | Correct Playwright imports are generated. | PASS | Project generation and packaging tests. |
+| AC-011.118 | Correct async await behavior is generated. | PASS | Project generation and packaging tests. |
+| AC-011.119 | Standalone test projects can be generated. | PASS | Project generation and packaging tests. |
+| AC-011.120 | Existing framework generation mode is supported. | PASS | Project generation and packaging tests. |
+| AC-011.121 | Required dependencies are declared. | PASS | Project generation and packaging tests. |
+| AC-011.122 | Unnecessary optional dependencies are excluded. | PASS | Project generation and packaging tests. |
+| AC-011.123 | Pytest configuration can be generated. | PASS | Project generation and packaging tests. |
+| AC-011.124 | Generated Python syntax is validated. | FAIL | Partial support only. Project generation and packaging tests. |
+| AC-011.125 | Generated package structure is validated. | PASS | Project generation and packaging tests. |
+| AC-011.126 | Generated artifacts are deterministic. | PASS | Project generation and packaging tests. |
+| AC-011.127 | Preview and export use the same artifacts. | PASS | Project generation and packaging tests. |
+| AC-011.128 | Unresolved test requirements are not silently omitted. | FAIL | Partial support only. Project generation and packaging tests. |
+| AC-011.129 | Execution profiles are supported. | FAIL | Capability remains open. CLI execution scope and ADR 0008. |
+| AC-011.130 | Execution requires explicit authorization. | FAIL | Partial support only. CLI execution scope and ADR 0008. |
+| AC-011.131 | Trusted project restrictions are enforced. | FAIL | Capability remains open. CLI execution scope and ADR 0008. |
+| AC-011.132 | Execution plans are reviewable. | FAIL | Capability remains open. CLI execution scope and ADR 0008. |
+| AC-011.133 | Execution arguments are structured. | FAIL | Capability remains open. CLI execution scope and ADR 0008. |
+| AC-011.134 | Arbitrary shell commands are rejected. | PASS | CLI execution scope and ADR 0008. |
+| AC-011.135 | Unauthorized working directories are rejected. | FAIL | Capability remains open. CLI execution scope and ADR 0008. |
+| AC-011.136 | Untrusted imported source is not automatically executed. | PASS | CLI execution scope and ADR 0008. |
+| AC-011.137 | Execution lifecycle states are explicit. | FAIL | Capability remains open. CLI execution scope and ADR 0008. |
+| AC-011.138 | Execution can be started when authorized. | FAIL | Capability remains open. CLI execution scope and ADR 0008. |
+| AC-011.139 | Execution can be cancelled. | FAIL | Capability remains open. CLI execution scope and ADR 0008. |
+| AC-011.140 | Execution timeouts are supported. | FAIL | Capability remains open. CLI execution scope and ADR 0008. |
+| AC-011.141 | Execution output is bounded. | FAIL | Capability remains open. CLI execution scope and ADR 0008. |
+| AC-011.142 | Relevant process trees are cleaned up. | FAIL | Capability remains open. CLI execution scope and ADR 0008. |
+| AC-011.143 | Unrelated processes are not terminated. | FAIL | Partial support only. CLI execution scope and ADR 0008. |
+| AC-011.144 | Browser resources are cleaned up. | PASS | CLI execution scope and ADR 0008. |
+| AC-011.145 | Execution isolation limitations are documented. | PASS | CLI execution scope and ADR 0008. |
+| AC-011.146 | Optional parallel execution is supported. | FAIL | Capability remains open. CLI execution scope and ADR 0008. |
+| AC-011.147 | Parallel worker counts are bounded. | FAIL | Capability remains open. CLI execution scope and ADR 0008. |
+| AC-011.148 | Parallel artifact paths remain isolated. | FAIL | Capability remains open. CLI execution scope and ADR 0008. |
+| AC-011.149 | Pytest collection requires appropriate authorization. | FAIL | Partial support only. CLI execution scope and ADR 0008. |
+| AC-011.150 | Collection success is distinguished from execution success. | PASS | CLI execution scope and ADR 0008. |
+| AC-011.151 | Structured execution results are supported. | FAIL | Capability remains open. CLI execution scope and ADR 0008. |
+| AC-011.152 | Passing tests are represented accurately. | FAIL | Capability remains open. CLI execution scope and ADR 0008. |
+| AC-011.153 | Failing tests are represented accurately. | FAIL | Capability remains open. CLI execution scope and ADR 0008. |
+| AC-011.154 | Skipped tests are represented accurately. | FAIL | Capability remains open. CLI execution scope and ADR 0008. |
+| AC-011.155 | Expected failures are represented accurately. | FAIL | Capability remains open. CLI execution scope and ADR 0008. |
+| AC-011.156 | Unexpected passes are represented accurately. | FAIL | Capability remains open. CLI execution scope and ADR 0008. |
+| AC-011.157 | Collection failures are represented accurately. | FAIL | Capability remains open. CLI execution scope and ADR 0008. |
+| AC-011.158 | Setup failures are represented accurately. | FAIL | Capability remains open. CLI execution scope and ADR 0008. |
+| AC-011.159 | Teardown failures are represented accurately. | FAIL | Capability remains open. CLI execution scope and ADR 0008. |
+| AC-011.160 | Cancelled runs are represented accurately. | FAIL | Capability remains open. CLI execution scope and ADR 0008. |
+| AC-011.161 | Interrupted runs are represented accurately. | FAIL | Capability remains open. CLI execution scope and ADR 0008. |
+| AC-011.162 | JUnit XML reporting is supported. | PASS | CLI execution scope and ADR 0008. |
+| AC-011.163 | Execution progress is available. | FAIL | Capability remains open. CLI execution scope and ADR 0008. |
+| AC-011.164 | Failure diagnostics are available. | FAIL | Partial support only. CLI execution scope and ADR 0008. |
+| AC-011.165 | Configurable screenshot capture is supported. | FAIL | Capability remains open. CLI execution scope and ADR 0008. |
+| AC-011.166 | Configurable trace capture is supported. | FAIL | Capability remains open. CLI execution scope and ADR 0008. |
+| AC-011.167 | Configurable video capture is supported where available. | FAIL | Capability remains open. CLI execution scope and ADR 0008. |
+| AC-011.168 | Artifacts are associated with the correct test. | FAIL | Capability remains open. CLI execution scope and ADR 0008. |
+| AC-011.169 | Artifact retention is configurable and bounded. | FAIL | Capability remains open. CLI execution scope and ADR 0008. |
+| AC-011.170 | Test execution history is supported. | FAIL | Capability remains open. CLI execution scope and ADR 0008. |
+| AC-011.171 | Execution history can be deleted. | FAIL | Capability remains open. CLI execution scope and ADR 0008. |
+| AC-011.172 | Test-to-workflow traceability is maintained. | PASS | CLI execution scope and ADR 0008. |
+| AC-011.173 | Test-to-page-object traceability is maintained. | FAIL | Partial support only. CLI execution scope and ADR 0008. |
+| AC-011.174 | Test-to-component traceability is maintained. | FAIL | Capability remains open. CLI execution scope and ADR 0008. |
+| AC-011.175 | Changed model dependencies identify affected tests. | FAIL | Capability remains open. CLI execution scope and ADR 0008. |
+| AC-011.176 | Regeneration proposals require review. | FAIL | Capability remains open. CLI execution scope and ADR 0008. |
+| AC-011.177 | Test cases can be authored through the user interface. | PASS | Panel, schema and generated CI checks. |
+| AC-011.178 | Test suites can be managed. | FAIL | Partial support only. Panel, schema and generated CI checks. |
+| AC-011.179 | Fixture requirements can be reviewed. | FAIL | Partial support only. Panel, schema and generated CI checks. |
+| AC-011.180 | Test parameters can be edited. | PASS | Panel, schema and generated CI checks. |
+| AC-011.181 | Test data can be associated with tests. | FAIL | Partial support only. Panel, schema and generated CI checks. |
+| AC-011.182 | Assertions can be reviewed and edited. | PASS | Panel, schema and generated CI checks. |
+| AC-011.183 | Artifact validation rules can be configured. | FAIL | Partial support only. Panel, schema and generated CI checks. |
+| AC-011.184 | Generated test previews are available. | PASS | Panel, schema and generated CI checks. |
+| AC-011.185 | Execution plans can be reviewed. | FAIL | Capability remains open. Panel, schema and generated CI checks. |
+| AC-011.186 | Test results can be filtered. | FAIL | Capability remains open. Panel, schema and generated CI checks. |
+| AC-011.187 | Versioned test suite serialization is supported. | PASS | Panel, schema and generated CI checks. |
+| AC-011.188 | Test suite JSON export is supported. | PASS | Panel, schema and generated CI checks. |
+| AC-011.189 | Test suite JSON import is supported. | PASS | Panel, schema and generated CI checks. |
+| AC-011.190 | Generated project export is supported. | PASS | Panel, schema and generated CI checks. |
+| AC-011.191 | Missing model dependencies are reported. | FAIL | Capability remains open. Panel, schema and generated CI checks. |
+| AC-011.192 | Supported schema migrations are tested. | FAIL | Capability remains open. Panel, schema and generated CI checks. |
+| AC-011.193 | Malformed imports are rejected safely. | PASS | Panel, schema and generated CI checks. |
+| AC-011.194 | GitHub Actions configuration can be generated. | PASS | Panel, schema and generated CI checks. |
+| AC-011.195 | Generated CI uses secret references. | FAIL | Partial support only. Panel, schema and generated CI checks. |
+| AC-011.196 | Generated CI uses appropriate permissions. | PASS | Panel, schema and generated CI checks. |
+| AC-011.197 | Generated CI supports test result artifacts. | FAIL | Capability remains open. Panel, schema and generated CI checks. |
+| AC-011.198 | Existing CI configuration is preserved unless changes are approved. | PASS | Panel, schema and generated CI checks. |
+| AC-011.199 | Companion security boundaries remain enforced. | PASS | Privacy review, benchmark and regressions. |
+| AC-011.200 | No unrestricted command execution endpoint exists. | PASS | Privacy review, benchmark and regressions. |
+| AC-011.201 | Unauthorized execution requests are rejected. | FAIL | Capability remains open. Privacy review, benchmark and regressions. |
+| AC-011.202 | Unsafe filesystem paths are rejected. | PASS | Privacy review, benchmark and regressions. |
+| AC-011.203 | Secrets are excluded from generated test data. | PASS | Privacy review, benchmark and regressions. |
+| AC-011.204 | Secrets are excluded from configuration exports. | PASS | Privacy review, benchmark and regressions. |
+| AC-011.205 | Structured diagnostics redact sensitive values. | FAIL | Partial support only. Privacy review, benchmark and regressions. |
+| AC-011.206 | Artifact privacy limitations are documented. | PASS | Privacy review, benchmark and regressions. |
+| AC-011.207 | No unnecessary external data transmission occurs. | PASS | Privacy review, benchmark and regressions. |
+| AC-011.208 | No unjustified browser permissions are introduced. | PASS | Privacy review, benchmark and regressions. |
+| AC-011.209 | Execution resource limits are enforced. | FAIL | Partial support only. Privacy review, benchmark and regressions. |
+| AC-011.210 | Artifact storage is bounded. | FAIL | Partial support only. Privacy review, benchmark and regressions. |
+| AC-011.211 | Representative generation performance is measured. | PASS | Privacy review, benchmark and regressions. |
+| AC-011.212 | Large test suite behavior is measured. | PASS | Privacy review, benchmark and regressions. |
+| AC-011.213 | Offline test authoring works. | NOT VERIFIED | Dedicated evidence pending. Privacy review, benchmark and regressions. |
+| AC-011.214 | Offline test generation works. | NOT VERIFIED | Dedicated evidence pending. Privacy review, benchmark and regressions. |
+| AC-011.215 | Companion unavailability does not cause a blank side panel. | PASS | Privacy review, benchmark and regressions. |
+| AC-011.216 | Actual generated synchronous tests execute successfully. | PASS | Verification and release evidence above. |
+| AC-011.217 | Actual generated asynchronous tests execute successfully. | PASS | Verification and release evidence above. |
+| AC-011.218 | Actual generated parameterized tests execute successfully. | PASS | Verification and release evidence above. |
+| AC-011.219 | Actual generated PDF validation tests execute successfully. | FAIL | Capability remains open. Verification and release evidence above. |
+| AC-011.220 | Actual generated spreadsheet validation tests execute successfully. | FAIL | Capability remains open. Verification and release evidence above. |
+| AC-011.221 | Deliberately incorrect expectations produce test failures. | PASS | Verification and release evidence above. |
+| AC-011.222 | Existing framework integration tests execute successfully. | FAIL | Capability remains open. Verification and release evidence above. |
+| AC-011.223 | Execution authorization tests pass. | FAIL | Capability remains open. Verification and release evidence above. |
+| AC-011.224 | Execution cancellation tests pass. | FAIL | Capability remains open. Verification and release evidence above. |
+| AC-011.225 | Execution result normalization tests pass. | FAIL | Capability remains open. Verification and release evidence above. |
+| AC-011.226 | Production-built browser extension tests pass. | PASS | Verification and release evidence above. |
+| AC-011.227 | Existing TypeScript tests continue to pass. | PASS | Verification and release evidence above. |
+| AC-011.228 | Existing Python tests continue to pass where applicable. | PASS | Verification and release evidence above. |
+| AC-011.229 | Existing POM-002 through POM-010 functionality remains operational. | PASS | Verification and release evidence above. |
+| AC-011.230 | DEF-001 regression tests continue to pass. | PASS | Verification and release evidence above. |
+| AC-011.231 | The production extension builds successfully. | PASS | Verification and release evidence above. |
+| AC-011.232 | GitHub Actions workflows remain functional. | PASS | Hosted push workflow passed on commit `1068bb7`. |
+| AC-011.233 | Documentation reflects actual supported functionality. | PASS | Verification and release evidence above. |
+| AC-011.234 | Remaining POM-012 release prerequisites are documented. | PASS | Verification and release evidence above. |
