@@ -94,3 +94,7 @@ Generation resolves a profile and page overrides without browser dependencies. T
 ## Interaction recording
 
 A document-scoped port controls passive recording. A transport-safe workflow keeps ordered structural targets and explicit parameters. The panel owns review and lowers approved actions through the existing Python generation profiles. [Recording design](decisions/0007-workflow-recording.md)
+
+## Pytest generation
+
+Suite schema v1 embeds reviewed workflow snapshots and lists environment variable names, markers, named variants, and expected results. The generator reuses the Python renderer for workflow methods and adds pytest wrappers, package metadata and an optional collection workflow. The side panel keeps authoring and export local. [Pytest generation decision](decisions/0008-pytest-generation.md)

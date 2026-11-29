@@ -1,5 +1,7 @@
 # Current state
 
+POM-011 adds workflow-based pytest suite generation for extension v0.11.0. The side panel previews standalone sync and async projects or test modules for an existing sync fixture. The acceptance report tracks scope, evidence and release gaps. [POM-011 verification](pom-011-verification.md)
+
 POM-010 targets extension v0.10.0. The extension can record, edit, save and export workflows and generate Python methods from reviewed actions. [POM-010 verification](pom-010-verification.md)
 
 POM-009 targets v0.9.0 for the extension and companion. It adds generation profiles, async Python, configurable framework integration and artifact provenance. [POM-009 verification](pom-009-verification.md)

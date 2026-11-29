@@ -319,6 +319,20 @@ it('records trusted actions without reading values, and generates a reviewed wor
   const asyncSource = await panel.getByRole('textbox', {name: 'Workflow Python preview'}).inputValue();
   expect(asyncSource).toContain('async def recorded_flow');
   expect(asyncSource).toContain('await self.step_2.fill(password)');
+  await panel.getByText('Generate pytest suite', {exact: true}).click();
+  await clickPanel('Add reviewed workflow as test');
+  await clickPanel('Save test suite draft');
+  const suiteDraft = panel.getByRole('textbox', {name: 'Test suite JSON'});
+  await suiteDraft.fill('{}');
+  await clickPanel('Load test suite draft');
+  await expect.poll(() => suiteDraft.inputValue()).toContain('recorded_flow');
+  await clickPanel('Delete saved test suite draft');
+  await clickPanel('Preview pytest project');
+  const pytest = await panel.getByRole('textbox', {name: 'Pytest file preview'}).inputValue();
+  expect(pytest).toContain('def test_recorded_flow');
+  expect(pytest).toContain('POM_PASSWORD');
+  expect(pytest).not.toContain('private-fixture-password');
+  await panel.getByText('Generate pytest suite', {exact: true}).click();
   const execution = spawnSync(python, ['-c', [
     'import asyncio, json, sys',
     'from playwright.async_api import async_playwright',

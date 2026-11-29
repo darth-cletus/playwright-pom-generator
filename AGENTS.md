@@ -32,5 +32,6 @@ Playwright Page Object Generator is a local Chromium Manifest V3 extension. It s
 - Keep Python import static. Bind source transformations to exact revisions and preserve bytes outside approved expression spans. [Source review decision](docs/decisions/0005-static-source-review.md)
 - Use the same typed generation pipeline for preview, single files and packages. Keep profile and template data declarative. [Generation profiles decision](docs/decisions/0006-generation-profiles.md)
 - Keep recorder capture value-blind. Validate targets before the recording port sends them and lower reviewed workflows through the shared Python renderer. [Recording design](docs/decisions/0007-workflow-recording.md)
+- Keep pytest model values as environment references. Exercise generated sync and async projects with synthetic fixtures. Treat pytest collection as Python execution when evaluating future integrations. [Pytest generation design](docs/decisions/0008-pytest-generation.md)
 
 See [architecture](docs/architecture.md) for model and validation details and [current state](docs/current-state.md) for the verification snapshot.
