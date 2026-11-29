@@ -17,6 +17,7 @@ import {resolveGeneration, type GenerationOptions} from '../core/generation-prof
 import {WorkflowControls, useWorkflow} from './workflow';
 import {associateWorkflow} from '../core/workflow';
 import {PytestControls} from './pytest';
+import {ReportControls} from './reports';
 
 const settingsKey = 'locatorSettings';
 type PageIntent = 'scan' | 'inspect' | 'live' | 'record' | 'append-record';
@@ -360,6 +361,7 @@ function App() {
     <RuntimeControls runtime={runtime} extensionId={chrome.runtime.id}/>
     <GenerationControls generation={generation} download={save} model={model}/>
     <PytestControls workflow={recorder.workflow} profile={generation.profile} download={download}/>
+    <ReportControls download={download}/>
     <WorkflowControls recorder={recorder} profile={generation.profile} ready={!!settings && !busy}
       open={append => void openPage(append ? 'append-record' : 'record')} save={save}
       validate={runtime.status?.connected && !runtime.busy && model?.documentKey ? runtime.validateImported : undefined}
