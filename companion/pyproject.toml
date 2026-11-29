@@ -4,7 +4,9 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pom-validator"
-version = "0.9.0"
+version = "1.0.0rc1"
+description = "Local Python Playwright validation companion for the Page Object Generator extension"
+readme = "README.md"
 requires-python = ">=3.11"
 dependencies = ["playwright==1.65.2"]
 

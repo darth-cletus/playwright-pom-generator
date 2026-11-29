@@ -1,4 +1,6 @@
 """Local Playwright locator validator."""
 
-VERSION = "0.9.0"
+from importlib.metadata import version
+
+VERSION = version("pom-validator")
 PROTOCOL = 1

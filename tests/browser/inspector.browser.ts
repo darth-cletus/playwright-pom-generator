@@ -55,7 +55,7 @@ beforeAll(async () => {
   fixtureUrl = `http://127.0.0.1:${address.port}`;
   temp = await mkdtemp(join(tmpdir(), 'pom-inspector-'));
   const extension = join(temp, 'extension');
-  await cp(resolve('dist'), extension, {recursive: true});
+  await cp(resolve(process.env.POM_EXTENSION_DIR ?? 'dist'), extension, {recursive: true});
   const manifestPath = join(extension, 'manifest.json');
   const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
   // The extension is loaded normally. Pregrant only the loopback fixture host

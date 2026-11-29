@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.0.0-rc1 (unreleased)
+
+- Added a production Chromium package and Python companion wheel and source distribution.
+- Added candidate packaging and verification with SHA-256 inventories, dependency SBOMs, and a source revision manifest.
+- The candidate targets release verification. See the current release gates before distributing it.
+
 ## v0.11.0 (unreleased)
 
 - Added pytest suite authoring, draft storage, JSON portability and deterministic project exports for reviewed workflows.

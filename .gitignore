@@ -3,6 +3,9 @@ node_modules/
 
 # Build and test output
 /dist/
+/release/
+/companion/build/
+/companion/dist/
 /coverage/
 __pycache__/
 *.egg-info/
