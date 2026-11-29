@@ -4,7 +4,7 @@ Playwright Page Object Generator is a local Chromium Manifest V3 extension. It s
 
 ## Development
 
-- Use Node.js 22 or later. Install locked dependencies with `npm ci`.
+- Use Node.js 22.12 or newer on the Node 22 line, or a supported newer LTS line. Install locked dependencies with `npm ci`.
 - Run `npm test` for the Vitest suite and `npm run build` for TypeScript checks and the extension bundle. In Windows PowerShell, use `npm.cmd` if execution policy blocks `npm.ps1`.
 - Build before running `npm run test:browser`. The browser suite needs both Chromium and its Headless Shell plus the Python requirements in the README. Use Node and Python Playwright versions that share the same browser revision.
 - Install the Python companion with `python -m pip install -c companion/constraints.txt -e './companion[dev]'`. Run `python -m pytest companion`, `python -m ruff check companion`, and `python -m ruff format --check companion` for runtime changes.

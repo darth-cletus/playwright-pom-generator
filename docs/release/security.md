@@ -23,3 +23,5 @@ The extension bundles its JavaScript locally and uses Manifest V3's default exte
 The product has no account or telemetry pipeline. Optional runtime validation calls a local companion. Generated projects can make network requests when run by the user, including navigation to their configured application. Draft deletion, browser site permission controls and uninstall give users ways to remove local app data. Separately exported files remain under the user's control.
 
 Review data disclosures and listing text with both store dashboards before submitting. The repository has no approved project license and no independent security or accessibility certification recorded.
+
+The packager invokes fixed tools from the maintainer environment and validates bounded archive members before extraction. External reviewers should treat imported artifacts as untrusted and verify their source and digest first. Use the OWASP standard as a source of testable requirements for any future execution interface. [Python subprocess security](https://docs.python.org/3/library/subprocess.html#security-considerations) [OWASP ASVS](https://asvs.owasp.org/)

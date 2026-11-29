@@ -29,11 +29,11 @@ PASS records evidence for the stated scope. OPEN marks an incomplete or unverifi
 | RG-21 | Sensitive data handling is verified. | OPEN | Release evidence outstanding or scope requires disposition. |
 | RG-22 | Privacy documentation matches actual behavior. | PASS | Baseline and regression record. |
 | RG-23 | Dependency inventory is complete. | OPEN | Release evidence outstanding or scope requires disposition. |
-| RG-24 | SBOM artifacts are generated and validated. | OPEN | Release evidence outstanding or scope requires disposition. |
+| RG-24 | SBOM artifacts are generated and validated. | PASS | Both local candidate inventories passed strict CycloneDX schema validation. |
 | RG-25 | Required license notices are included. | OPEN | Release evidence outstanding or scope requires disposition. |
 | RG-26 | Chrome package is generated and verified. | OPEN | Release evidence outstanding or scope requires disposition. |
 | RG-27 | Edge package is generated and verified if Edge support is advertised. | OPEN | Release evidence outstanding or scope requires disposition. |
-| RG-28 | Companion package installs in a clean environment. | OPEN | Release evidence outstanding or scope requires disposition. |
+| RG-28 | Companion package installs in a clean environment. | PASS | Candidate wheel installed in a fresh virtual environment and passed pip check. |
 | RG-29 | Supported installation procedures are verified. | OPEN | Release evidence outstanding or scope requires disposition. |
 | RG-30 | Supported upgrade and migration paths are verified. | OPEN | Release evidence outstanding or scope requires disposition. |
 | RG-31 | Backup and recovery procedures are verified. | OPEN | Release evidence outstanding or scope requires disposition. |
@@ -49,7 +49,7 @@ PASS records evidence for the stated scope. OPEN marks an incomplete or unverifi
 | RG-41 | CI quality gates are operational. | OPEN | Release evidence outstanding or scope requires disposition. |
 | RG-42 | Release workflow security is reviewed. | OPEN | Release evidence outstanding or scope requires disposition. |
 | RG-43 | Release artifacts have consistent versions. | PASS | Baseline and regression record. |
-| RG-44 | Release artifacts have verified checksums. | OPEN | Release evidence outstanding or scope requires disposition. |
+| RG-44 | Release artifacts have verified checksums. | PASS | Candidate verifier accepted original files and rejected a modified copy. |
 | RG-45 | Release artifacts are associated with source revisions. | PASS | Baseline and regression record. |
 | RG-46 | Release manifest is generated. | PASS | Baseline and regression record. |
 | RG-47 | Known limitations are documented. | PASS | Baseline and regression record. |
@@ -75,9 +75,9 @@ PASS records evidence for the stated scope. OPEN marks an incomplete or unverifi
 | AC-012.12.01 | Dependency inventory | Node and Python runtime dependencies have versioned inventories. | Dependency inventory and audit | Node and Python | OPEN | Remaining scope in the readiness report | Review before public release |
 | AC-012.13.01 | Dependency reduction | Unused dependencies are removed with regression evidence. | Dependency inventory and audit | Node and Python | OPEN | Remaining scope in the readiness report | Review before public release |
 | AC-012.14.01 | Dependency version management | Locked and constrained installs reproduce verified dependency versions. | Dependency inventory and audit | Node and Python | OPEN | Remaining scope in the readiness report | Review before public release |
-| AC-012.15.01 | Vulnerability scanning | Node and Python dependency scans run and unresolved findings are documented. | Dependency inventory and audit | Node and Python | OPEN | Remaining scope in the readiness report | Review before public release |
+| AC-012.15.01 | Vulnerability scanning | Node and Python dependency scans run and unresolved findings are documented. | Dependency inventory and audit | Node and Python | PASS | Both scans passed after the updates documented in the readiness report. | Candidate |
 | AC-012.16.01 | Automated dependency updates | Automated update proposals cover Node, Python, and CI actions. | Dependency inventory and audit | Node and Python | PASS | Supply chain report | Candidate |
-| AC-012.17.01 | Software bill of materials | Candidate SBOMs identify runtime components and match the release manifest. | Dependency inventory and audit | Node and Python | OPEN | Remaining scope in the readiness report | Review before public release |
+| AC-012.17.01 | Software bill of materials | Candidate SBOMs identify runtime components and match the release manifest. | Dependency inventory and audit | Node and Python | PASS | Both SBOMs and their manifest checksums validated. | Candidate |
 | AC-012.18.01 | License compliance | Third-party notices and approved project licensing cover distribution. | Dependency inventory and audit | Node and Python | OPEN | Remaining scope in the readiness report | Review before public release |
 | AC-012.19.01 | Build and release provenance | Candidate digests are associated with a source commit and trusted build identity. | Dependency inventory and audit | Node and Python | OPEN | Remaining scope in the readiness report | Review before public release |
 | AC-012.20.01 | Comprehensive threat model | Threats and mitigations are documented across local trust boundaries. | Trust boundary review and regressions | Synthetic browser or loopback | OPEN | Remaining scope in the readiness report | Review before public release |
@@ -165,7 +165,7 @@ PASS records evidence for the stated scope. OPEN marks an incomplete or unverifi
 | AC-012.102.01 | Defect triage and release blockers | No-go blockers are documented without waived gates. | Run or inspect regression scenarios | Node, Python and Chromium | PASS | Regression results | Candidate |
 | AC-012.103.01 | Continuous integration consolidation | Unit, Python and production browser checks run in CI. | Inspect CI and verify retained bytes | GitHub Actions and candidate tooling | PASS | Workflow and release manifest | Candidate |
 | AC-012.104.01 | Pull request quality gates | Pull requests run quality checks without publishing artifacts publicly. | Inspect CI and verify retained bytes | GitHub Actions and candidate tooling | PASS | Workflow and release manifest | Candidate |
-| AC-012.105.01 | Cross-platform CI | CI verifies Windows and Linux and records remaining platform limits. | Inspect CI and verify retained bytes | GitHub Actions and candidate tooling | PASS | Workflow and release manifest | Candidate |
+| AC-012.105.01 | Cross-platform CI | CI verifies Windows and Linux and records remaining platform limits. | Inspect CI and verify retained bytes | GitHub Actions and candidate tooling | OPEN | Windows rerun after canonical-path correction pending. | Review before public release |
 | AC-012.106.01 | Browser CI verification | Chromium verifies generated code and installed package contents. | Inspect CI and verify retained bytes | GitHub Actions and candidate tooling | PASS | Workflow and release manifest | Candidate |
 | AC-012.107.01 | CI security hardening | Pinned action SHAs and minimal permissions secure CI. | Inspect CI and verify retained bytes | GitHub Actions and candidate tooling | PASS | Workflow and release manifest | Candidate |
 | AC-012.108.01 | Version management | Extension, package and companion versions are checked for consistency. | Inspect CI and verify retained bytes | GitHub Actions and candidate tooling | PASS | Workflow and release manifest | Candidate |
@@ -173,7 +173,7 @@ PASS records evidence for the stated scope. OPEN marks an incomplete or unverifi
 | AC-012.110.01 | Release artifact generation | Candidate produces supported archives and inventory files. | Inspect CI and verify retained bytes | GitHub Actions and candidate tooling | PASS | Workflow and release manifest | Candidate |
 | AC-012.111.01 | Release artifact verification | Candidate checksums, archive layout and installed wheel are verified. | Inspect CI and verify retained bytes | GitHub Actions and candidate tooling | PASS | Workflow and release manifest | Candidate |
 | AC-012.112.01 | Release manifest | Manifest records revision, compatibility and artifact digests. | Inspect CI and verify retained bytes | GitHub Actions and candidate tooling | PASS | Workflow and release manifest | Candidate |
-| AC-012.113.01 | Release workflow | Read-only workflow runs gates and uploads the candidate for review. | Inspect CI and verify retained bytes | GitHub Actions and candidate tooling | OPEN | Remaining scope in the readiness report | Review before public release |
+| AC-012.113.01 | Release workflow | Read-only workflow runs gates and uploads the candidate for review. | Inspect CI and verify retained bytes | GitHub Actions and candidate tooling | PASS | Hosted candidate workflow verified the extracted ZIP and uploaded the bundle. | Candidate |
 | AC-012.114.01 | Release rollback and recovery | Release recovery distinguishes failed candidate from public correction. | Inspect CI and verify retained bytes | GitHub Actions and candidate tooling | PASS | Workflow and release manifest | Candidate |
 | AC-012.115.01 | Chrome Web Store readiness | Chrome store metadata, policies and review artifacts are complete. | Review certification material | Store dashboards and installed browser | OPEN | Remaining scope in the readiness report | Review before public release |
 | AC-012.116.01 | Microsoft Edge Add-ons readiness | Edge store metadata, policies and review artifacts are complete. | Review certification material | Store dashboards and installed browser | OPEN | Remaining scope in the readiness report | Review before public release |
@@ -182,7 +182,7 @@ PASS records evidence for the stated scope. OPEN marks an incomplete or unverifi
 | AC-012.119.01 | User documentation | Product user docs explain extension, companion and limits. | Review persistent documentation | Repository | PASS | Readiness and installation guides | Candidate |
 | AC-012.120.01 | Quick-start documentation | A fresh user completes the quick start in a clean profile. | Review persistent documentation | Repository | OPEN | Remaining scope in the readiness report | Review before public release |
 | AC-012.121.01 | Developer documentation | Developer docs cover build, regressions and packaging. | Review persistent documentation | Repository | PASS | Readiness and installation guides | Candidate |
-| AC-012.122.01 | Architecture decision records | Architecture decisions explain release boundaries and tradeoffs. | Review persistent documentation | Repository | OPEN | Remaining scope in the readiness report | Review before public release |
+| AC-012.122.01 | Architecture decision records | Architecture decisions explain release boundaries and tradeoffs. | Review persistent documentation | Repository | PASS | ADR 0009 records packaging and publication choices. | Candidate |
 | AC-012.123.01 | Operational documentation | Operational guidance covers install, verify, rollback and remove. | Review persistent documentation | Repository | PASS | Readiness and installation guides | Candidate |
 | AC-012.124.01 | Release notes | Release notes describe actual changes and limits. | Review persistent documentation | Repository | OPEN | Remaining scope in the readiness report | Review before public release |
 | AC-012.125.01 | Persistent project context | Persistent project docs reflect candidate and open gates. | Review persistent documentation | Repository | PASS | Readiness and installation guides | Candidate |
