@@ -488,6 +488,7 @@ def prepare(candidate):
                     "generationProfile": 1,
                     "runReport": 1,
                     "runArtifact": 1,
+                    "pdfProfile": 1,
                 },
                 "sboms": {"extension": SBOMS[0], "companion": SBOMS[1]},
                 "artifacts": artifacts,

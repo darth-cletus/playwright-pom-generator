@@ -21,6 +21,40 @@ declare global {
 
 let browser: Browser;
 
+it('validates real downloaded PDF records in generated sync, async and existing-fixture projects', () => {
+  const workflow = {schemaVersion: 1 as const, name: 'review_plans', steps: [
+    {action: 'click' as const, tag: 'button', locator: {strategy: 'css' as const, selector: 'button:nth-child(1)'}, approved: true},
+    {action: 'download' as const, tag: 'a', locator: {strategy: 'css' as const, selector: 'a:nth-child(2)'}},
+  ]};
+  const suite: TestSuite = {schemaVersion: 1, name: 'pdf_suite', baseUrlVariable: 'POM_BASE_URL',
+    mode: 'standalone', fixture: 'workflow_page', cases: [{...defaultTestCase(workflow, true), variants: [
+      {id: 'standard', variables: {}}, {id: 'alternate', variables: {}, pdfVariables: {POM_PLAN: 'POM_ALT_PLAN'}},
+    ], download: {
+      maxBytes: 100_000, pdf: {schemaVersion: 1, pageCount: 1, requiredText: ['Recommended Plans'], fields: [
+        {id: 'plan_id', strategy: 'label', match: 'Plan ID', type: 'string', required: true},
+      ], tables: [{id: 'plans', key: 'plan_id', columns: [
+        {id: 'plan_id', header: 'Plan', type: 'string'},
+        {id: 'premium', header: 'Premium', type: 'currency'},
+      ]}], checks: [
+        {target: {field: 'plan_id'}, operator: 'equals', variable: 'POM_PLAN'},
+        {target: {table: 'plans', keyVariable: 'POM_PLAN', column: 'premium'}, operator: 'equals', variable: 'POM_PREMIUM'},
+      ]},
+    }}]};
+  const sync = generatePytest(suite, generationProfiles[0]);
+  const async = generatePytest(suite, generationProfiles[2]);
+  const existing = generatePytest({...suite, mode: 'existing'}, generationProfiles[0]);
+  existing['pom_pages/__init__.py'] = sync['pom_pages/__init__.py'];
+  existing['pom_pages/review_plans.py'] = sync['pom_pages/review_plans.py'];
+  existing['tests/conftest.py'] = sync['tests/conftest.py'] +
+    '\nfrom pom_pages.review_plans import RecordedWorkflow\n\n@pytest.fixture\ndef workflow_page(pom_workflow_page):\n    return RecordedWorkflow(pom_workflow_page)\n';
+  const python = process.env.POM_PYTHON || (process.platform === 'win32' ? 'py' : 'python3');
+  const result = spawnSync(python, [fileURLToPath(new URL('../pdf/run_generated_pdf.py', import.meta.url))], {
+    input: JSON.stringify([sync, async, existing]), encoding: 'utf8', timeout: 65_000,
+  });
+  expect(result.status, result.error?.message ?? result.stdout + result.stderr).toBe(0);
+  expect(result.stdout.match(/2 passed/g)).toHaveLength(3);
+}, 70_000);
+
 it('collects and executes trusted generated sync and async pytest projects', () => {
   const workflow = {schemaVersion: 1 as const, name: 'enter_email', steps: [
     {action: 'fill' as const, tag: 'input', locator: {strategy: 'css' as const, selector: 'input:nth-child(1)'},
@@ -92,7 +126,7 @@ const fixture = await readFile(new URL('../../fixtures/locators.html', import.me
 beforeAll(async () => {
   async function bundle(path: string, globalName?: string) {
     const file = fileURLToPath(new URL(path, import.meta.url));
-    const result = await build({entryPoints: [file], bundle: true, format: 'iife', write: false, globalName});
+    const result = await build({entryPoints: [file], bundle: true, format: 'iife', write: false, globalName, loader: {'.py': 'text'}});
     return result.outputFiles[0].text;
   }
   [engine, content, panel] = await Promise.all([
