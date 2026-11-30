@@ -1,5 +1,7 @@
 # Current state
 
+POM-011A adds structured PDF checks to reviewed pytest downloads and a local validation command for selected PDF files. General visual table discovery, graphical inspection and structured live reporting remain open. [PDF verification](pom-011a-verification.md)
+
 POM-011F adds an offline reporting workflow for completed JUnit XML files, local run history, baseline comparison and explicitly attached artifacts. Live reporting still depends on the POM-011E runner. [Reporting verification](pom-011f-verification.md)
 
 POM-012 targets v1.0.0-rc1. Candidate preparation packages a Chrome-targeted extension and Python companion for evaluation. The public release decision is no-go until the open gates are resolved. [Release readiness](release/readiness.md)

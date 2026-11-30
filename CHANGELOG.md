@@ -6,6 +6,7 @@
 - Added candidate packaging and verification with SHA-256 inventories, dependency SBOMs, and a source revision manifest.
 - The candidate targets release verification. See the current release gates before distributing it.
 - Added local history for imported pytest JUnit results, baseline comparison, report export, and verified manual attachments with retention controls.
+- Added optional typed PDF validation for terminal downloads in generated pytest projects and explicitly selected local PDFs.
 
 ## v0.11.0 (unreleased)
 

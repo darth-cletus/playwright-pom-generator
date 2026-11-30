@@ -116,6 +116,10 @@ Extract a standalone project into its own directory. Install the generated requi
 
 To review completed pytest runs in the extension, open **Test run history** and import the XML produced by `python -m pytest --junitxml=results.xml`. Select a saved run to filter results, compare a baseline, review run attachments, or export normalized results. Test and parameter names can contain sensitive data. [Reporting scope and retention](docs/pom-011f-verification.md)
 
+## Validate a downloaded PDF
+
+Add a reviewed workflow with a terminal download to a pytest suite. Open **Configure PDF download validation**, apply a profile to the case, then preview and export the project. On the machine running pytest, install the generated requirements and provide the expected values through the named environment variables. For an existing local PDF, use the exported runtime with an explicit file and profile. [PDF profiles and limitations](docs/pom-011a-verification.md)
+
 ## Release candidates
 
 Use the [installation guide](docs/release/installation.md) to verify candidate files, load an unpacked Chrome build, or install the optional companion. The [readiness report](docs/release/readiness.md) records the supported scope and open gates.
