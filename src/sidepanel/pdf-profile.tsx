@@ -20,9 +20,10 @@ export function PdfProfileControls({draft, update, download}: {
   const [target, setTarget] = useState('');
   const [message, setMessage] = useState('');
   let cases: TestSuite['cases'] = [];
+  let invalidSuite = false;
   if (open) {
     try {cases = readTestSuite(JSON.parse(draft)).cases.filter(test => test.download);}
-    catch { /* The suite editor reports its own validation errors. */ }
+    catch {invalidSuite = true;}
   }
   const selected = cases.some(test => test.name === target) ? target : cases[0]?.name ?? '';
   const profile = () => readPdfProfile(JSON.parse(source));
@@ -36,7 +37,7 @@ export function PdfProfileControls({draft, update, download}: {
     {open && <>
       <p>Choose a pytest case with a terminal download. Use environment variable names for expected values.</p>
       <label>Download case <select value={selected} onChange={event => setTarget(event.target.value)}>
-        {!cases.length && <option value="">Add a case with a download</option>}
+        {!cases.length && <option value="">{invalidSuite ? 'Correct the suite JSON first' : 'Add a case with a download'}</option>}
         {cases.map(test => <option key={test.name}>{test.name}</option>)}
       </select></label>
       <button disabled={!selected} onClick={() => run(() => {

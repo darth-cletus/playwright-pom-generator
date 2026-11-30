@@ -463,7 +463,7 @@ def main():
         if any(not re.fullmatch(r"[A-Z][A-Z0-9_]{0,63}", name) for name in references):
             raise ValueError()
         values = {name: os.environ[name] for name in references if name in os.environ}
-    except (OSError, TypeError, KeyError, ValueError):
+    except (OSError, TypeError, KeyError, ValueError, AttributeError, RecursionError):
         parser.exit(
             2,
             "PDF extraction profile is invalid. Export a schema 1 profile from the extension.\n",

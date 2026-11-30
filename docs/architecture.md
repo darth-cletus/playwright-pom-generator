@@ -102,3 +102,7 @@ Suite schema v1 embeds reviewed workflow snapshots and lists environment variabl
 ## Imported run reporting
 
 The side panel normalizes a bounded JUnit subset into run reports. One extension-origin IndexedDB database stores reports, attachment metadata and binary contents. Transactional operations relate attachments to a retained run and remove them when that run is deleted. [Reporting decision](decisions/0010-offline-run-reporting.md)
+
+## PDF validation
+
+The pytest generator embeds a versioned PDF profile and exports one Python runtime when a case requests document validation. The runtime sends bounded PDF bytes and expectations to a fixed local worker. It returns redacted diagnostics or counts and leaves Playwright download ownership with the existing fixture. [PDF architecture decision](decisions/0011-structured-pdf-validation.md)
