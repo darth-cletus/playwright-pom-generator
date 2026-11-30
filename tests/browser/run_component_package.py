@@ -11,16 +11,17 @@ from playwright.sync_api import sync_playwright
 def main() -> None:
     fixture = Path(sys.argv[2]).read_text(encoding="utf-8")
     with tempfile.TemporaryDirectory() as directory, ZipFile(sys.argv[1]) as archive:
+        root = Path(directory).resolve()
         assert archive.testzip() is None
         assert "generated/components/specialty_plan_card.py" in archive.namelist()
         for name in archive.namelist():
-            path = Path(directory, name).resolve()
-            assert path.is_relative_to(directory)
+            path = (root / name).resolve()
+            assert path.is_relative_to(root)
             source = archive.read(name).decode("utf-8")
             ast.parse(source)
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(source, encoding="utf-8")
-        sys.path.insert(0, directory)
+        sys.path.insert(0, str(root))
         module = importlib.import_module("generated.pages.plans_page")
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch()

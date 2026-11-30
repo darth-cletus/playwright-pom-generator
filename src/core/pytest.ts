@@ -243,7 +243,7 @@ def pom_workflow_page(pom_base_url):
     files['tests/conftest.py'] = lines.join('\n') + '\n';
     files['pytest.ini'] = ['[pytest]', 'testpaths = tests', 'addopts = --strict-markers', ...(markers.length ?
       ['markers:', ...markers.map(marker => '    ' + marker + ': workflow category')] : []), ''].join('\n');
-    files['requirements.txt'] = 'pytest>=8,<10\nplaywright>=1.45,<2\n';
+    files['requirements.txt'] = 'pytest>=9.0.3,<10\nplaywright>=1.45,<2\n';
     if (standaloneCi) files['.github/workflows/pytest-collection.yml'] = [
       'name: Generated pytest collection', 'on: [workflow_dispatch]', 'permissions:', '  contents: read', 'jobs:',
       '  collect:', '    runs-on: ubuntu-latest', '    steps:', '      - uses: actions/checkout@v7',

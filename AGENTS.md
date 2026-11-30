@@ -4,7 +4,7 @@ Playwright Page Object Generator is a local Chromium Manifest V3 extension. It s
 
 ## Development
 
-- Use Node.js 22 or later. Install locked dependencies with `npm ci`.
+- Use Node.js 22.12 or newer on the Node 22 line, or a supported newer LTS line. Install locked dependencies with `npm ci`.
 - Run `npm test` for the Vitest suite and `npm run build` for TypeScript checks and the extension bundle. In Windows PowerShell, use `npm.cmd` if execution policy blocks `npm.ps1`.
 - Build before running `npm run test:browser`. The browser suite needs both Chromium and its Headless Shell plus the Python requirements in the README. Use Node and Python Playwright versions that share the same browser revision.
 - Install the Python companion with `python -m pip install -c companion/constraints.txt -e './companion[dev]'`. Run `python -m pytest companion`, `python -m ruff check companion`, and `python -m ruff format --check companion` for runtime changes.
@@ -33,5 +33,6 @@ Playwright Page Object Generator is a local Chromium Manifest V3 extension. It s
 - Use the same typed generation pipeline for preview, single files and packages. Keep profile and template data declarative. [Generation profiles decision](docs/decisions/0006-generation-profiles.md)
 - Keep recorder capture value-blind. Validate targets before the recording port sends them and lower reviewed workflows through the shared Python renderer. [Recording design](docs/decisions/0007-workflow-recording.md)
 - Keep pytest model values as environment references. Exercise generated sync and async projects with synthetic fixtures. Treat pytest collection as Python execution when evaluating future integrations. [Pytest generation design](docs/decisions/0008-pytest-generation.md)
+- Build candidates with `python scripts/release.py prepare` from a clean commit after installing the pinned release build tools. Exercise the extracted ZIP with `POM_EXTENSION_DIR` and retain the exact artifacts under test. [Release readiness](docs/release/readiness.md)
 
 See [architecture](docs/architecture.md) for model and validation details and [current state](docs/current-state.md) for the verification snapshot.

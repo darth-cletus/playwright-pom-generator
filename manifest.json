@@ -1,7 +1,11 @@
 {
   "manifest_version": 3,
   "name": "Playwright Page Object Generator",
-  "version": "0.11.0",
+  "version": "1.0.0",
+  "version_name": "1.0.0 Release Candidate 1",
+  "minimum_chrome_version": "116",
+  "description": "Inspect web pages and export Python Playwright page objects and pytest projects.",
+  "icons": {"16": "icon16.png", "32": "icon32.png", "48": "icon48.png", "128": "icon128.png"},
   "permissions": ["activeTab", "scripting", "sidePanel", "tabs", "storage"],
   "optional_permissions": ["webNavigation"],
   "optional_host_permissions": ["http://*/*", "https://*/*"],
