@@ -4,7 +4,7 @@
 
 ## Baseline and consolidation
 
-The baseline is POM-011 commit `ae922cc` with 63 Vitest tests, 40 Chromium tests and 23 companion tests. POM-001 is represented by the initial Manifest V3 scan and export, and the roadmap inventories POM-002 through POM-012. Prior milestones document both delivered and outstanding scope. POM-011 still lacks structured PDF and XLSX extraction, framework discovery and controlled test execution. [Roadmap](../roadmap.md) [POM-011 evidence](../pom-011-verification.md)
+The baseline is POM-011 commit `ae922cc` with 63 Vitest tests, 40 Chromium tests and 23 companion tests. POM-001 is represented by the initial Manifest V3 scan and export, and the roadmap inventories POM-002 through POM-012. Prior milestones document both delivered and outstanding scope. At that baseline, structured PDF and XLSX extraction, framework discovery and controlled test execution remained open. [Roadmap](../roadmap.md) [POM-011 evidence](../pom-011-verification.md)
 
 POM-011F adds offline reporting from completed JUnit files. The controlled runner, structured document-validation reporting, and active-run attachment capture remain open. [POM-011F evidence](../pom-011f-verification.md)
 

@@ -48,6 +48,10 @@ Image-only and empty pages without extractable text produce a diagnostic when te
 
 Unit fixtures generate PDFs with actual selectable text, independently exercise the parser, and cover malformed, encrypted and no-text input, missing and duplicate fields and timeout. Chromium executes generated sync, async and existing-fixture tests against a PDF served from loopback. It also exercises the production profile editor. The release candidate version is unchanged and public release remains no-go.
 
+Local verification passed the production build, 70 Vitest tests, 43 Chromium tests, 37 Python tests and Ruff. That adds three Vitest cases, two Chromium scenarios and 14 Python cases to the baseline. All six generated PDF test instances passed for correct values. Each generated project failed against an incorrect premium without printing the actual or expected amounts. Both the success and failure runs removed the test-owned PDF copy.
+
+Hosted Windows and Linux regression jobs passed for `fab9a30`. The candidate workflow built and installed the companion wheel and ran Chromium against the exact extracted ZIP from PR merge revision `29a4b21`. [Hosted regression results](https://github.com/darth-cletus/playwright-pom-generator/actions/runs/46330561220) [Tested candidate bundle](https://github.com/darth-cletus/playwright-pom-generator/actions/runs/46330561272/artifacts/15337358296)
+
 On Windows, five runs per size produced median wall-clock validation times of 223 ms for one page, 236 ms for 20 pages and 260 ms for 50 pages. The largest synthetic file was 23,554 bytes. The measurement includes interpreter startup, parsing and extraction, and excludes browser transfer. The pinned dependency scan reported no known vulnerabilities.
 
 | Workstream | Scope |
@@ -57,6 +61,13 @@ On Windows, five runs per size produced median wall-clock validation times of 22
 | G–I | Document, text, field and keyed record assertions. Portable JSON editor and generation for sync, async and existing sync fixtures. Live previews remain open. |
 | J–K | Local worker and safe diagnostics. Companion API, live reporting and automatic artifact linkage remain open. |
 | L–M | Benchmarks, parser and browser regression coverage, and release evidence. Cancellation for active companion runs remains dependent on the runner. |
+
+### Manual acceptance
+
+- Record a synthetic download workflow, apply a PDF profile, save the suite draft, reopen the panel and reload the profile.
+- Export and run the generated project with synthetic expected values. Change one expectation to confirm pytest fails without printing either value.
+- Select a local synthetic PDF for the exported helper and confirm that the file stays intact. Try an image-only or encrypted file to check the diagnostic.
+- Inspect a PDF from each intended source template before calling the layout supported. Installed-browser native prompts and PDF visual preview remain manual or unfinished checks.
 
 ## Acceptance matrix
 
@@ -221,8 +232,8 @@ PASS records behavior supported and verified in this scope. PARTIAL records narr
 | AC-011A.155 | Production side panel startup remains functional. | PASS | Verification and release evidence. |
 | AC-011A.156 | DEF-001 regression tests pass. | PASS | Verification and release evidence. |
 | AC-011A.157 | Existing accepted functionality remains operational. | PASS | Verification and release evidence. |
-| AC-011A.158 | Companion packaging succeeds. | OPEN | Verification and release evidence. |
-| AC-011A.159 | Release candidate packaging remains operational. | OPEN | Verification and release evidence. |
+| AC-011A.158 | Companion packaging succeeds. | PASS | Hosted candidate built the source distribution and clean-installed the wheel. |
+| AC-011A.159 | Release candidate packaging remains operational. | PASS | Hosted candidate verified and uploaded the exact tested release bundle. |
 | AC-011A.160 | Applicable CI workflows include PDF validation verification. | PASS | Verification and release evidence. |
 | AC-011A.161 | Dependency and licensing inventories are updated. | PARTIAL | Verification and release evidence. |
 | AC-011A.162 | Persistent documentation reflects actual implementation. | PASS | Verification and release evidence. |
