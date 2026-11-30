@@ -489,6 +489,7 @@ def prepare(candidate):
                     "runReport": 1,
                     "runArtifact": 1,
                     "pdfProfile": 1,
+                    "xlsxProfile": 1,
                 },
                 "sboms": {"extension": SBOMS[0], "companion": SBOMS[1]},
                 "artifacts": artifacts,
