@@ -27,7 +27,25 @@ Reports are limited to 1 MiB of UTF-8 input, 2,000 cases, depth 20, 240-characte
 
 The browser test runs actual pytest with mixed outcomes, imports the JUnit XML, checks suppression of private diagnostics, compares a baseline, rejects unsafe input, and attaches a real Playwright screenshot. It checks persistence across panel reload, safe naming, integrity-checked download, selected bundle contents, expiration, metadata retention and cleanup. [Architecture decision](decisions/0010-offline-run-reporting.md)
 
+Local verification passed the production build, 67 Vitest tests, 41 production Chromium tests, 23 companion tests, and Ruff. The Chromium suite includes the existing DEF-001 startup guard. POM-011F added four Vitest cases and one browser integration scenario.
+
+Windows and Linux pull request CI passed for `4ae8fdf`. The candidate workflow built and installed the companion wheel, verified the archive and ran Chromium against the extracted production ZIP for PR merge revision `f77adb5`. It uploaded the exact tested bundle. [Hosted regressions](https://github.com/darth-cletus/playwright-pom-generator/actions/runs/46326071391) [Verified candidate bundle](https://github.com/darth-cletus/playwright-pom-generator/actions/runs/46326071359/artifacts/15336366827)
+
 A local Chromium benchmark imported 2,000 synthetic cases in about 10 ms, seeded 20 maximum-case runs in 336 ms, read all 20 in 15 ms and compared two runs in about 2 ms. This measures parsing and IndexedDB on one machine and excludes rendering and network activity.
+
+## Implementation coverage
+
+| Tasks | Status |
+| --- | --- |
+| .01–.14 | Imported result model and bounded normalization. Live lifecycle, phase events, incremental progress and reconnect require POM-011E. |
+| .15–.21 | Transactional local persistence, run details and result filtering. Live run recovery and history pagination remain open. |
+| .22–.28 | Coarse error and failure categories. Full diagnostic detail and structured document evidence remain open. |
+| .29–.43 | Manual run attachments, integrity, quotas, retrieval, protection, cleanup preview and expiration. Automatic capture, test-phase association and preview remain open. |
+| .44–.51 | Project labels, baseline comparison, outcome and duration changes, and mixed pass/fail evidence. Authorized reruns and parent run relationships require POM-011E. |
+| .52–.58 | Bounded JUnit import, duplicate detection, JSON, JUnit and text exports, and selective ZIP bundles. |
+| .59–.69 | Generated projects can provide ordinary JUnit XML. Versioned live reporting, companion APIs and parallel events remain open. |
+| .70–.80 | Offline side panel navigation, filtering, result pagination, quotas and measured local storage. Dedicated accessibility, interruption and backpressure acceptance remain open. |
+| .81–.90 | Unit, Chromium, pytest and actual screenshot regression coverage, CI integration, documentation and release gate updates. |
 
 ## Release readiness
 
@@ -150,12 +168,12 @@ PASS applies to verified behavior in the imported-report scope. PARTIAL records 
 | AC-011F.109 | TypeScript tests pass. | PASS | Integration and candidate evidence. |
 | AC-011F.110 | Python tests pass. | PASS | Integration and candidate evidence. |
 | AC-011F.111 | Production extension build succeeds. | PASS | Integration and candidate evidence. |
-| AC-011F.112 | Companion packaging succeeds. | OPEN | Integration and candidate evidence. |
+| AC-011F.112 | Companion packaging succeeds. | PASS | Hosted candidate built the sdist and installed the wheel. |
 | AC-011F.113 | Actual pytest reporting integration tests pass. | PASS | Integration and candidate evidence. |
 | AC-011F.114 | Actual Playwright artifact tests pass. | PASS | Integration and candidate evidence. |
 | AC-011F.115 | Security regression tests pass. | PASS | Chromium importer and attachment regressions and existing companion suite passed. |
-| AC-011F.116 | Existing CI workflows include applicable reporting verification. | OPEN | Integration and candidate evidence. |
-| AC-011F.117 | Release candidate packaging remains operational. | OPEN | Integration and candidate evidence. |
+| AC-011F.116 | Existing CI workflows include applicable reporting verification. | PASS | Hosted Windows and Linux regressions ran the reporting tests. |
+| AC-011F.117 | Release candidate packaging remains operational. | PASS | Hosted candidate verified and retained the exact tested bundle. |
 | AC-011F.118 | Persistent documentation reflects actual implementation. | PASS | README, roadmap, current state and reporting decision updated. |
 | AC-011F.119 | Threat model and privacy documentation are updated. | PASS | Reporting decision and release security document describe the new data boundaries. |
 | AC-011F.120 | Remaining limitations and release blockers are documented. | PASS | Reporting and release readiness reports list prerequisites. |
