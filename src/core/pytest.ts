@@ -27,7 +27,7 @@ const object = (value: unknown): value is Record<string, unknown> => !!value && 
 const symbol = (value: unknown): value is string => typeof value === 'string' &&
   /^[a-z][a-z0-9_]{0,47}$/.test(value) && identifier(value) === value;
 const environment = (value: unknown): value is string => typeof value === 'string' && /^[A-Z][A-Z0-9_]{0,63}$/.test(value);
-const prohibitedFixtures = new Set(['case_id', 'case_vars', 'pdf_vars', 'request', 'pytestconfig', 'tmp_path', 'monkeypatch', 'caplog',
+const prohibitedFixtures = new Set(['case_id', 'case_vars', 'request', 'pytestconfig', 'tmp_path', 'monkeypatch', 'caplog',
   'capsys', 'capfd', 'record_property', 'pom_workflow_page']);
 const prohibitedMarkers = new Set(['parametrize', 'usefixtures', 'filterwarnings', 'skip', 'skipif', 'xfail', 'asyncio']);
 
@@ -149,7 +149,8 @@ function testModule(test: TestCase, suite: TestSuite, async: boolean, navigation
   const existing = suite.mode === 'existing';
   const imports = ['import os', ...(async ? ['import asyncio'] : []), '', 'import pytest'];
   if (test.download?.sha256Variable) imports.unshift('import hashlib');
-  if (test.download?.pdf) imports.push('import json', 'from pom_support.pdf_validation import PdfValidationError, validate_pdf');
+  if (test.download?.pdf) imports.push('import json as _pdf_json',
+    'from pom_support.pdf_validation import PdfValidationError, validate_pdf as _validate_pdf');
   if (test.checks?.length) imports.push(`from playwright.${async ? 'async' : 'sync'}_api import expect`);
   if (!existing) {
     imports.push(`from pom_pages.${test.name} import RecordedWorkflow`);
@@ -160,8 +161,8 @@ function testModule(test: TestCase, suite: TestSuite, async: boolean, navigation
   const cases = test.variants.map(variant =>
     `    pytest.param(${JSON.stringify(variant.variables)}${hasPdf ? ', ' + JSON.stringify(variant.pdfVariables ?? {}) : ''}, id=${quote(variant.id)}),`);
   const lines = [...imports, '', '', valuesHelper, '', ...test.markers.map(marker => '@pytest.mark.' + marker),
-    `@pytest.mark.parametrize("${hasPdf ? 'case_vars,pdf_vars' : 'case_vars'}", [`, ...cases, '])',
-    `def test_${test.name}(${fixture}, case_vars${hasPdf ? ', pdf_vars' : ''}${test.download ? ', tmp_path' : ''}):`,
+    `@pytest.mark.parametrize("${hasPdf ? 'case_vars,_pdf_vars' : 'case_vars'}", [`, ...cases, '])',
+    `def test_${test.name}(${fixture}, case_vars${hasPdf ? ', _pdf_vars' : ''}${test.download ? ', tmp_path' : ''}):`,
     '    values = {parameter: _workflow_env(variable) for parameter, variable in case_vars.items()}'];
   const method = test.workflow.name;
   const safe = (indent: string, body: string[]) => [
@@ -182,10 +183,10 @@ function testModule(test: TestCase, suite: TestSuite, async: boolean, navigation
     const awaited = async ? 'await ' : '';
     const pdf = test.download.pdf;
     const pdfCheck = pdf ? [
-      `    profile = json.loads(${quote(JSON.stringify(pdf))})`,
-      `    expected_values = {name: _workflow_env(pdf_vars.get(name, name)) for name in ${JSON.stringify(pdfVariables(pdf))}}`,
+      `    profile = _pdf_json.loads(${quote(JSON.stringify(pdf))})`,
+      `    expected_values = {name: _workflow_env(_pdf_vars.get(name, name)) for name in ${JSON.stringify(pdfVariables(pdf))}}`,
       '    try:',
-      `        ${async ? 'await asyncio.to_thread(validate_pdf, path, profile, expected_values)' : 'validate_pdf(path, profile, expected_values)'}`,
+      `        ${async ? 'await asyncio.to_thread(_validate_pdf, path, profile, expected_values)' : '_validate_pdf(path, profile, expected_values)'}`,
       '    except PdfValidationError as error:',
       '        pytest.fail(str(error), pytrace=False)',
     ] : [];

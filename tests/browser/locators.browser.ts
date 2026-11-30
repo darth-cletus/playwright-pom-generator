@@ -42,11 +42,11 @@ it('validates real downloaded PDF records in generated sync, async and existing-
     }}]};
   const sync = generatePytest(suite, generationProfiles[0]);
   const async = generatePytest(suite, generationProfiles[2]);
-  const existing = generatePytest({...suite, mode: 'existing'}, generationProfiles[0]);
+  const existing = generatePytest({...suite, mode: 'existing', fixture: 'json'}, generationProfiles[0]);
   existing['pom_pages/__init__.py'] = sync['pom_pages/__init__.py'];
   existing['pom_pages/review_plans.py'] = sync['pom_pages/review_plans.py'];
   existing['tests/conftest.py'] = sync['tests/conftest.py'] +
-    '\nfrom pom_pages.review_plans import RecordedWorkflow\n\n@pytest.fixture\ndef workflow_page(pom_workflow_page):\n    return RecordedWorkflow(pom_workflow_page)\n';
+    '\nfrom pom_pages.review_plans import RecordedWorkflow\n\n@pytest.fixture\ndef json(pom_workflow_page):\n    return RecordedWorkflow(pom_workflow_page)\n';
   const python = process.env.POM_PYTHON || (process.platform === 'win32' ? 'py' : 'python3');
   const result = spawnSync(python, [fileURLToPath(new URL('../pdf/run_generated_pdf.py', import.meta.url))], {
     input: JSON.stringify([sync, async, existing]), encoding: 'utf8', timeout: 65_000,
