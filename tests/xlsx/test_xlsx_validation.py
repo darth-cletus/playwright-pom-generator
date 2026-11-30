@@ -218,7 +218,9 @@ def test_rejects_unsafe_or_invalid_workbook_inputs(tmp_path, body, configuration
 
 
 @pytest.mark.parametrize(
-    "name,value", [("../unwanted.xml", b"x"), ("xl/big.xml", b"x" * 1_000_000)]
+    "name,value",
+    [("../unwanted.xml", b"x"), ("xl/big.xml", b"x" * 1_000_000)],
+    ids=["traversal", "compression-ratio"],
 )
 def test_rejects_archive_traversal_and_high_compression(tmp_path, name, value):
     target = BytesIO(workbook())
