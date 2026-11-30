@@ -43,6 +43,19 @@ Native table discovery, named ranges, graphical workbook preview, configurable h
 
 Synthetic tests exercise native dates, time, booleans and numbers, composite keys, formula policies, invalid XML, external relationships and ZIP containment. The production browser tests exercise the profile editor and execute generated pytest projects against actual Playwright downloads. [Related PDF verification](pom-011a-verification.md)
 
+The production build passed locally with 72 Vitest, 45 Chromium and 52 Python tests. POM-011B adds two unit cases, two Chromium scenarios and 15 Python cases. Generated standalone sync, standalone async and existing-fixture projects ran both named variants successfully. Introducing a wrong value for one variant produced one failure and one pass in each mode. The failure omitted both the actual and expected premium and left no test-owned workbook copy. The PDF download tests passed against the shared runtime.
+
+Hosted Windows and Linux regressions passed for `276d075`. The hosted candidate workflow installed the companion wheel, verified the bundle and tested the exact extracted Chromium ZIP for PR merge revision `b0c4b00`. [CI results](https://github.com/darth-cletus/playwright-pom-generator/actions/runs/46457268930) [Tested candidate artifact](https://github.com/darth-cletus/playwright-pom-generator/actions/runs/46457268783/artifacts/15396418056)
+
+On local Windows, the median of five worker runs was 329 ms for 10 synthetic table rows, 347 ms for 200 and 378 ms for 500. The largest workbook was 11,435 bytes. The measurement includes worker startup and archive preflight, and excludes download time. The pinned dependency audit reported no known vulnerabilities.
+
+### Manual acceptance
+
+- Apply a profile to an authorized synthetic XLSX download, export the pytest project, and run it with matching expected values.
+- Change an expectation for one variant. Confirm it fails without printing the actual or expected cell value.
+- Use cached-value mode on a workbook saved by a spreadsheet producer. Verify the cache with a known source before treating it as current.
+- Run the local helper on an explicit synthetic file and confirm the source remains intact.
+
 ## Acceptance matrix
 
 PASS applies to the supported and verified scope. PARTIAL indicates narrower support. OPEN marks missing features or evidence.
@@ -243,8 +256,8 @@ PASS applies to the supported and verified scope. PARTIAL indicates narrower sup
 | AC-011B.192 | Production side panel startup remains functional. | PASS | Verification and release evidence. |
 | AC-011B.193 | DEF-001 regression tests pass. | PASS | Verification and release evidence. |
 | AC-011B.194 | Existing accepted functionality remains operational. | PASS | Verification and release evidence. |
-| AC-011B.195 | Companion packaging succeeds. | OPEN | Verification and release evidence. |
-| AC-011B.196 | Release candidate packaging remains operational. | OPEN | Verification and release evidence. |
+| AC-011B.195 | Companion packaging succeeds. | PASS | Hosted build produced the source distribution and clean-installed its wheel. |
+| AC-011B.196 | Release candidate packaging remains operational. | PASS | Hosted candidate tested and retained the exact bundle. |
 | AC-011B.197 | Applicable CI workflows include XLSX verification. | PASS | Verification and release evidence. |
 | AC-011B.198 | Dependency and licensing inventories are updated. | PASS | Verification and release evidence. |
 | AC-011B.199 | Persistent documentation reflects actual implementation. | PASS | Verification and release evidence. |
