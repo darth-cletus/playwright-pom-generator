@@ -1,15 +1,17 @@
 import {resolveGeneration, type GenerationProfile} from './generation-profile';
+import {pdfDependency, pdfVariables, readPdfProfile, type PdfProfile} from './pdf-profile';
+import pdfRuntime from './pdf_validation.py?raw';
 import {generate, pythonLocator, quote} from './python';
 import {identifier} from './python-names';
 import {readWorkflow, workflowModel, type Workflow} from './workflow';
 
-export interface TestVariant {id: string; variables: Record<string, string>}
+export interface TestVariant {id: string; variables: Record<string, string>; pdfVariables?: Record<string, string>}
 export type TestCheck =
   | {kind: 'visible' | 'hidden'; step: number}
   | {kind: 'title'; variable: string}
   | {kind: 'text'; step: number; variable: string}
   | {kind: 'count'; step: number; count: number};
-export interface TestDownload {maxBytes: number; sha256Variable?: string}
+export interface TestDownload {maxBytes: number; sha256Variable?: string; pdf?: PdfProfile}
 export interface TestCase {name: string; workflow: Workflow; markers: string[]; variants: TestVariant[]; checks?: TestCheck[];
   download?: TestDownload}
 export interface TestSuite {
@@ -25,7 +27,7 @@ const object = (value: unknown): value is Record<string, unknown> => !!value && 
 const symbol = (value: unknown): value is string => typeof value === 'string' &&
   /^[a-z][a-z0-9_]{0,47}$/.test(value) && identifier(value) === value;
 const environment = (value: unknown): value is string => typeof value === 'string' && /^[A-Z][A-Z0-9_]{0,63}$/.test(value);
-const prohibitedFixtures = new Set(['case_id', 'case_vars', 'request', 'pytestconfig', 'tmp_path', 'monkeypatch', 'caplog',
+const prohibitedFixtures = new Set(['case_id', 'case_vars', 'pdf_vars', 'request', 'pytestconfig', 'tmp_path', 'monkeypatch', 'caplog',
   'capsys', 'capfd', 'record_property', 'pom_workflow_page']);
 const prohibitedMarkers = new Set(['parametrize', 'usefixtures', 'filterwarnings', 'skip', 'skipif', 'xfail', 'asyncio']);
 
@@ -65,7 +67,8 @@ function readDownload(value: unknown): TestDownload | undefined {
     (value.sha256Variable !== undefined && !environment(value.sha256Variable))) {
     throw Error('Use a download byte limit from 1 to 10 MiB and an optional SHA-256 environment variable.');
   }
-  return {maxBytes: value.maxBytes, ...(typeof value.sha256Variable === 'string' ? {sha256Variable: value.sha256Variable} : {})};
+  return {maxBytes: value.maxBytes, ...(typeof value.sha256Variable === 'string' ? {sha256Variable: value.sha256Variable} : {}),
+    ...(value.pdf === undefined ? {} : {pdf: readPdfProfile(value.pdf)})};
 }
 
 export function defaultTestCase(workflow: Workflow, terminalDownload = false): TestCase {
@@ -91,6 +94,7 @@ export function readTestSuite(value: unknown): TestSuite {
     const workflow = readWorkflow(item.workflow);
     const download = readDownload(item.download);
     const parameters = workflowParameters(executableWorkflow(workflow, download));
+    const expected = new Set(download?.pdf ? pdfVariables(download.pdf) : []);
     const variants = item.variants.map(variant => {
       const variables = object(variant) ? variant.variables : undefined;
       if (!object(variant) || !symbol(variant.id) || !object(variables) ||
@@ -98,8 +102,16 @@ export function readTestSuite(value: unknown): TestSuite {
         !parameters.every(parameter => environment(variables[parameter]))) {
         throw Error(`Variant in ${item.name} must map each workflow parameter to an environment variable.`);
       }
+      let pdfOverrides: Record<string, string> | undefined;
+      if (variant.pdfVariables !== undefined) {
+        const entries = object(variant.pdfVariables) ? Object.entries(variant.pdfVariables) : undefined;
+        if (!entries || !expected.size || entries.some(([name, value]) => !expected.has(name) || !environment(value))) {
+          throw Error('PDF variant overrides must map declared PDF expectations to environment variable names.');
+        }
+        pdfOverrides = Object.fromEntries(entries.sort(([left], [right]) => left.localeCompare(right))) as Record<string, string>;
+      }
       return {id: variant.id, variables: Object.fromEntries(parameters.map(parameter =>
-        [parameter, variables[parameter] as string]))};
+        [parameter, variables[parameter] as string])), ...(pdfOverrides ? {pdfVariables: pdfOverrides} : {})};
     });
     if (new Set(variants.map(variant => variant.id)).size !== variants.length) throw Error('Use distinct variant identifiers.');
     return {name: item.name, workflow, markers: [...new Set<string>(item.markers)].sort(), variants,
@@ -137,17 +149,19 @@ function testModule(test: TestCase, suite: TestSuite, async: boolean, navigation
   const existing = suite.mode === 'existing';
   const imports = ['import os', ...(async ? ['import asyncio'] : []), '', 'import pytest'];
   if (test.download?.sha256Variable) imports.unshift('import hashlib');
+  if (test.download?.pdf) imports.push('import json', 'from pom_support.pdf_validation import PdfValidationError, validate_pdf');
   if (test.checks?.length) imports.push(`from playwright.${async ? 'async' : 'sync'}_api import expect`);
   if (!existing) {
     imports.push(`from pom_pages.${test.name} import RecordedWorkflow`);
     if (async) imports.push('from playwright.async_api import async_playwright');
   }
   const fixture = existing ? suite.fixture : async ? 'pom_base_url' : 'pom_workflow_page';
+  const hasPdf = !!test.download?.pdf;
   const cases = test.variants.map(variant =>
-    `    pytest.param(${JSON.stringify(variant.variables)}, id=${quote(variant.id)}),`);
+    `    pytest.param(${JSON.stringify(variant.variables)}${hasPdf ? ', ' + JSON.stringify(variant.pdfVariables ?? {}) : ''}, id=${quote(variant.id)}),`);
   const lines = [...imports, '', '', valuesHelper, '', ...test.markers.map(marker => '@pytest.mark.' + marker),
-    '@pytest.mark.parametrize("case_vars", [', ...cases, '])',
-    `def test_${test.name}(${fixture}, case_vars${test.download ? ', tmp_path' : ''}):`,
+    `@pytest.mark.parametrize("${hasPdf ? 'case_vars,pdf_vars' : 'case_vars'}", [`, ...cases, '])',
+    `def test_${test.name}(${fixture}, case_vars${hasPdf ? ', pdf_vars' : ''}${test.download ? ', tmp_path' : ''}):`,
     '    values = {parameter: _workflow_env(variable) for parameter, variable in case_vars.items()}'];
   const method = test.workflow.name;
   const safe = (indent: string, body: string[]) => [
@@ -166,10 +180,19 @@ function testModule(test: TestCase, suite: TestSuite, async: boolean, navigation
     if (!test.download) return [];
     const locator = pythonLocator(test.workflow.steps.at(-1)!.locator!, page);
     const awaited = async ? 'await ' : '';
+    const pdf = test.download.pdf;
+    const pdfCheck = pdf ? [
+      `    profile = json.loads(${quote(JSON.stringify(pdf))})`,
+      `    expected_values = {name: _workflow_env(pdf_vars.get(name, name)) for name in ${JSON.stringify(pdfVariables(pdf))}}`,
+      '    try:',
+      `        ${async ? 'await asyncio.to_thread(validate_pdf, path, profile, expected_values)' : 'validate_pdf(path, profile, expected_values)'}`,
+      '    except PdfValidationError as error:',
+      '        pytest.fail(str(error), pytrace=False)',
+    ] : [];
     return [`${async ? 'async ' : ''}with ${page}.expect_download() as pending:`,
       `    ${awaited}${page}.${locator}.click()`,
       `download = ${awaited}pending.value`,
-      'path = tmp_path / "workflow-download.bin"',
+      `path = tmp_path / ${quote(pdf ? 'workflow-download.pdf' : 'workflow-download.bin')}`,
       'try:', `    ${awaited}download.save_as(path)`,
       `    if not 0 < path.stat().st_size <= ${test.download.maxBytes}:`,
       '        pytest.fail("Downloaded file is empty or exceeds the configured bound.", pytrace=False)',
@@ -179,7 +202,7 @@ function testModule(test: TestCase, suite: TestSuite, async: boolean, navigation
         '    if digest != expected:',
         '        pytest.fail("Downloaded file does not match the expected digest.", pytrace=False)',
       ] : []),
-      'finally:', '    path.unlink(missing_ok=True)'];
+      ...pdfCheck, 'finally:', '    path.unlink(missing_ok=True)'];
   };
   if (existing) lines.push(...safe('    ', [`${fixture}.${method}(**values)`, ...checks(fixture + '.page'), ...artifact(fixture + '.page')]));
   else if (!async) {
@@ -210,6 +233,12 @@ export function generatePytest(suite: TestSuite, profile: GenerationProfile, sta
     throw Error('Standalone pytest needs a self-contained profile. Use an existing framework fixture for base classes or dependencies.');
   }
   const files: Record<string, string> = {};
+  const usesPdf = resolved.cases.some(test => !!test.download?.pdf);
+  if (usesPdf) {
+    files['pom_support/__init__.py'] = '';
+    files['pom_support/pdf_validation.py'] = pdfRuntime.replace(/\r\n/g, '\n');
+    if (resolved.mode === 'existing') files['requirements-pdf.txt'] = pdfDependency + '\n';
+  }
   for (const test of resolved.cases) {
     if (resolved.mode === 'standalone') {
       files[`pom_pages/${test.name}.py`] = generate(workflowModel(executableWorkflow(test.workflow, test.download)), 'browser', profile);
@@ -243,7 +272,7 @@ def pom_workflow_page(pom_base_url):
     files['tests/conftest.py'] = lines.join('\n') + '\n';
     files['pytest.ini'] = ['[pytest]', 'testpaths = tests', 'addopts = --strict-markers', ...(markers.length ?
       ['markers:', ...markers.map(marker => '    ' + marker + ': workflow category')] : []), ''].join('\n');
-    files['requirements.txt'] = 'pytest>=9.0.3,<10\nplaywright>=1.45,<2\n';
+    files['requirements.txt'] = 'pytest>=9.0.3,<10\nplaywright>=1.45,<2\n' + (usesPdf ? pdfDependency + '\n' : '');
     if (standaloneCi) files['.github/workflows/pytest-collection.yml'] = [
       'name: Generated pytest collection', 'on: [workflow_dispatch]', 'permissions:', '  contents: read', 'jobs:',
       '  collect:', '    runs-on: ubuntu-latest', '    steps:', '      - uses: actions/checkout@v7',
@@ -253,9 +282,10 @@ def pom_workflow_page(pom_base_url):
     ].join('\n');
   }
   const variables = [...new Set([...resolved.cases.flatMap(test =>
-    [...test.variants.flatMap(variant => Object.values(variant.variables)), ...(test.checks ?? []).flatMap(check =>
+    [...test.variants.flatMap(variant => [...Object.values(variant.variables), ...Object.values(variant.pdfVariables ?? {})]), ...(test.checks ?? []).flatMap(check =>
       check.kind === 'title' || check.kind === 'text' ? [check.variable] : []),
-    ...(test.download?.sha256Variable ? [test.download.sha256Variable] : [])]),
+    ...(test.download?.sha256Variable ? [test.download.sha256Variable] : []),
+    ...(test.download?.pdf ? pdfVariables(test.download.pdf) : [])]),
   ...(resolved.mode === 'standalone' ? [resolved.baseUrlVariable] : [])])].sort();
   files['README.md'] = [`# ${resolved.name}`, '', ...(resolved.mode === 'standalone' ? [
     'Install the generated requirements and run `python -m playwright install chromium`.',
@@ -264,10 +294,13 @@ def pom_workflow_page(pom_base_url):
     `Register the generated markers in your existing pytest configuration: ${markers.join(', ') || 'none'}.`]),
   '', 'Use `python -m pytest --collect-only` to check discovery and `python -m pytest --junitxml=results.xml` for a local JUnit report.',
   'Treat reports and browser artifacts as sensitive. Use trusted dependencies and fixtures.',
+  ...(usesPdf ? ['PDF checks apply to the terminal Playwright download. Install the pinned parser dependency.',
+    'In existing-framework mode, copy the pom_support package and install requirements-pdf.txt.'] : []),
   '', 'Environment variable names', '', ...variables.map(variable => '- ' + variable), ''].join('\n');
   files['test-manifest.json'] = JSON.stringify({schemaVersion: 1, suite: resolved.name, profile: {
     id: profile.id, revision: profile.revision, execution: options.execution}, mode: resolved.mode,
   cases: resolved.cases.map(test => ({name: test.name, workflow: test.workflow.name, variants: test.variants.map(item => item.id)})),
-  environmentVariables: variables, files: [...Object.keys(files), 'test-manifest.json'].sort()}, null, 2) + '\n';
+  environmentVariables: variables, ...(usesPdf ? {documentValidation: {pdfProfile: 1, dependency: pdfDependency}} : {}),
+  files: [...Object.keys(files), 'test-manifest.json'].sort()}, null, 2) + '\n';
   return files;
 }
