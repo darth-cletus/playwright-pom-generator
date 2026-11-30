@@ -1,7 +1,7 @@
 import {useState} from 'react';
 import {defaultTestCase, generatePytest, readTestSuite, type TestSuite} from '../core/pytest';
 import {pytestPackageZip} from '../core/python-package';
-import {PdfProfileControls} from './pdf-profile';
+import {DocumentProfileControls} from './document-profile';
 import type {GenerationProfile} from '../core/generation-profile';
 import type {Workflow} from '../core/workflow';
 
@@ -57,7 +57,8 @@ export function PytestControls({workflow, profile, download}: {
     <label>Test suite JSON
       <textarea maxLength={750000} value={draft} onChange={event => setDraft(event.target.value)}/>
     </label>
-    <PdfProfileControls draft={draft} update={update} download={download}/>
+    <DocumentProfileControls format="pdf" draft={draft} update={update} download={download}/>
+    <DocumentProfileControls format="xlsx" draft={draft} update={update} download={download}/>
     <button onClick={() => void storage('save')}>Save test suite draft</button>
     <button onClick={() => void storage('load')}>Load test suite draft</button>
     <button onClick={() => void storage('delete')}>Delete saved test suite draft</button>

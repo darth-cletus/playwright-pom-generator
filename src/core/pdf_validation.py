@@ -3,37 +3,28 @@
 import argparse
 import io
 import json
-import logging
 import os
 import re
-import subprocess
 import sys
-import unicodedata
-from datetime import date
-from decimal import Decimal, localcontext
 from pathlib import Path
 
-MAX_FILE_BYTES = 10 * 1024 * 1024
-MAX_PLAN_BYTES = 64 * 1024
+if __package__:
+    from . import document_validation as shared
+else:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import document_validation as shared
+
+MAX_FILE_BYTES = shared.MAX_FILE_BYTES
+MAX_PLAN_BYTES = shared.MAX_PLAN_BYTES
+TIMEOUT = shared.TIMEOUT
 MAX_PAGES = 50
 MAX_TEXT = 450_000
 MAX_PAGE_TEXT = 40_000
 MAX_ROWS = 250
-TIMEOUT = 8
-IDENTIFIER = re.compile(r"[a-z][a-z0-9_]{0,47}")
-NUMBER = re.compile(
-    r"[+-]?(?:\d{1,18}|\d{1,3}(?:,\d{3}){1,5})(?:\.\d{1,12})?", re.ASCII
-)
 
 
-class PdfValidationError(Exception):
+class PdfValidationError(shared.DocumentValidationError):
     """A diagnostic that is safe to display without document data."""
-
-    def __init__(self, code: str, subject: str | None = None, page: int | None = None):
-        super().__init__(code)
-        self.code = code
-        self.subject = subject if subject and IDENTIFIER.fullmatch(subject) else None
-        self.page = page if type(page) is int and 1 <= page <= MAX_PAGES else None
 
     def __str__(self) -> str:
         descriptions = {
@@ -63,42 +54,9 @@ class PdfValidationError(Exception):
         )
 
 
-def text_value(raw: str) -> str:
-    return " ".join(unicodedata.normalize("NFKC", raw).split())
-
-
-def normalize(raw: str, kind: str):
-    value = text_value(raw)
-    if not value or len(value) > 512:
-        raise ValueError()
-    if kind == "string":
-        return value
-    if kind == "date":
-        if re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
-            return date.fromisoformat(value)
-        raise ValueError()
-    if kind == "boolean":
-        return {"true": True, "false": False, "yes": True, "no": False}[
-            value.casefold()
-        ]
-    if kind == "currency":
-        # USD only. A bare number can be supplied as the expected value.
-        value = re.sub(r"^([+-]?)\$", r"\1", value)
-    if kind == "percentage":
-        value = value.removesuffix("%").rstrip()
-    if not NUMBER.fullmatch(value):
-        raise ValueError()
-    number = Decimal(value.replace(",", ""))
-    if kind == "integer" and number == number.to_integral_value():
-        return int(number)
-    if kind in {"decimal", "currency", "percentage"}:
-        return number
-    raise ValueError()
-
-
 def typed(raw: str, kind: str, code: str, subject: str, page: int | None = None):
     try:
-        return normalize(raw, kind)
+        return shared.normalize(raw, kind)
     except (ValueError, KeyError):
         raise PdfValidationError(code, subject, page) from None
 
@@ -107,7 +65,7 @@ def label_values(text, match, next_line):
     lines = text.splitlines()
     for index, line in enumerate(lines):
         label, marker, value = line.partition(":")
-        if text_value(label) != text_value(match.rstrip(":")):
+        if shared.text_value(label) != shared.text_value(match.rstrip(":")):
             continue
         if next_line and not value.strip() and index + 1 < len(lines):
             yield lines[index + 1]
@@ -193,7 +151,7 @@ def pdf_tables(extracted, rules):
     for table in rules:
         key = table["id"]
         columns = table["columns"]
-        expected = [text_value(column["header"]) for column in columns]
+        expected = [shared.text_value(column["header"]) for column in columns]
         records = {}
         for page, text in extracted:
             in_table = False
@@ -201,7 +159,7 @@ def pdf_tables(extracted, rules):
                 if "|" not in line:
                     in_table = False
                     continue
-                cells = [text_value(cell) for cell in line.split("|")]
+                cells = [shared.text_value(cell) for cell in line.split("|")]
                 if cells == expected:
                     in_table = True
                     continue
@@ -258,30 +216,18 @@ def check_results(profile, values, fields, tables):
         expected = typed(
             values.get(check["variable"], ""), kind, "expected", subject, page
         )
-        if operator == "equals":
-            within = check.get("tolerance")
-            with localcontext() as context:
-                context.prec = 64
-                matched = (
-                    abs(actual - expected) <= Decimal(within)
-                    if within is not None
-                    else actual == expected
-                )
-        elif operator == "contains":
-            matched = expected in actual
-        elif operator == "notEquals":
-            matched = actual != expected
-        elif operator == "matches":
+        if operator == "matches":
             try:
                 matched = re.search(values[check["variable"]], actual) is not None
             except re.error:
                 raise PdfValidationError("expected", subject, page) from None
-        elif operator == "atLeast":
-            matched = actual >= expected
-        elif operator == "atMost":
-            matched = actual <= expected
         else:
-            raise PdfValidationError("profile", subject)
+            try:
+                matched = shared.matches(
+                    actual, expected, operator, check.get("tolerance")
+                )
+            except ValueError:
+                raise PdfValidationError("profile", subject) from None
         if not matched:
             raise PdfValidationError("assertion", subject, page)
 
@@ -332,12 +278,14 @@ def check_document(doc_bytes: bytes, profile, values):
             extracted.append((page, content))
         if not any(content.strip() for _, content in extracted):
             raise PdfValidationError("no_text")
-        normalized = [text_value(content) for _, content in extracted]
+        normalized = [shared.text_value(content) for _, content in extracted]
         for required in profile["requiredText"]:
-            if not any(text_value(required) in content for content in normalized):
+            if not any(
+                shared.text_value(required) in content for content in normalized
+            ):
                 raise PdfValidationError("assertion")
         for prohibited in profile.get("prohibitedText", []):
-            if any(text_value(prohibited) in content for content in normalized):
+            if any(shared.text_value(prohibited) in content for content in normalized):
                 raise PdfValidationError("assertion")
     fields = pdf_fields(extracted, document, profile["fields"], regions)
     tables = pdf_tables(extracted, profile["tables"])
@@ -351,84 +299,16 @@ def check_document(doc_bytes: bytes, profile, values):
     }
 
 
-def worker():
-    if sys.platform.startswith("linux"):
-        import resource
-
-        resource.setrlimit(resource.RLIMIT_AS, (512 * 1024 * 1024,) * 2)
-    logging.disable(logging.CRITICAL)
-    try:
-        plan_size = int.from_bytes(sys.stdin.buffer.read(4), "big")
-        if not 0 < plan_size <= MAX_PLAN_BYTES:
-            raise PdfValidationError("profile")
-        plan = json.loads(sys.stdin.buffer.read(plan_size))
-        body = sys.stdin.buffer.read(MAX_FILE_BYTES + 1)
-        if not 0 < len(body) <= MAX_FILE_BYTES:
-            raise PdfValidationError("file")
-        if plan["profile"].get("schemaVersion") != 1:
-            raise PdfValidationError("profile")
-        result = check_document(body, plan["profile"], plan["values"])
-    except PdfValidationError as exc:
-        result = {
-            "status": "failed",
-            "code": exc.code,
-            "subject": exc.subject,
-            "page": exc.page,
-        }
-    except Exception:
-        result = {"status": "failed", "code": "parse"}
-    print(json.dumps(result))
-
-
 def validate_pdf(path: Path, profile: dict, values: dict):
     """Validate a selected local PDF and return a redacted, versioned summary."""
-    try:
-        if (
-            path.is_symlink()
-            or not path.is_file()
-            or not 0 < path.stat().st_size <= MAX_FILE_BYTES
-        ):
-            raise PdfValidationError("file")
-        with path.open("rb") as source:
-            body = source.read(MAX_FILE_BYTES + 1)
-    except OSError:
-        raise PdfValidationError("file") from None
-    if not 0 < len(body) <= MAX_FILE_BYTES:
-        raise PdfValidationError("file")
-    plan = json.dumps({"profile": profile, "values": values}).encode("utf-8")
-    if len(plan) > MAX_PLAN_BYTES:
-        raise PdfValidationError("profile")
-    safe_env = {
-        name: os.environ[name]
-        for name in ("SystemRoot", "WINDIR")
-        if name in os.environ
-    }
-    try:
-        result = subprocess.run(
-            [sys.executable, "-I", "-B", str(Path(__file__).resolve()), "--worker"],
-            input=len(plan).to_bytes(4, "big") + plan + body,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
-            env=safe_env,
-            cwd=Path(__file__).resolve().parent,
-            timeout=TIMEOUT,
-            check=True,
-        )
-        response = json.loads(result.stdout)
-    except subprocess.TimeoutExpired:
-        raise PdfValidationError("timeout") from None
-    except (OSError, subprocess.SubprocessError, ValueError):
-        raise PdfValidationError("parse") from None
-    if response["status"] == "failed":
-        raise PdfValidationError(
-            response["code"], response.get("subject"), response.get("page")
-        )
-    return response
+    return shared.validate_document(
+        path, profile, values, Path(__file__), PdfValidationError, TIMEOUT
+    )
 
 
 def main():
     if sys.argv[1:] == ["--worker"]:
-        worker()
+        shared.worker(check_document, PdfValidationError)
         return
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("pdf", type=Path)
