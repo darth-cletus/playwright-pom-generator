@@ -99,6 +99,28 @@ async function start() {
   await expect.poll(() => section().getByRole('status').textContent()).toContain('Inspector active');
 }
 
+it('applies a portable PDF profile to a reviewed download case in the production panel', async () => {
+  const suite = {
+    schemaVersion: 1, name: 'pdf_suite', baseUrlVariable: 'POM_BASE_URL', mode: 'standalone', fixture: 'workflow_page',
+    cases: [{
+      name: 'download_plan', workflow: {schemaVersion: 1, name: 'download_plan', steps: [
+        {action: 'click', tag: 'button', locator: {strategy: 'css', selector: 'button:nth-child(1)'}, approved: true},
+        {action: 'download', tag: 'a', locator: {strategy: 'css', selector: 'a:nth-child(2)'}},
+      ]}, variants: [{id: 'default', variables: {}}], markers: [], download: {maxBytes: 100000},
+    }],
+  };
+  await panel.getByText('Generate pytest suite', {exact: true}).click();
+  await panel.getByRole('textbox', {name: 'Test suite JSON'}).fill(JSON.stringify(suite));
+  await panel.getByText('Configure PDF download validation', {exact: true}).click();
+  await expect.poll(() => panel.getByLabel('Download case').inputValue()).toBe('download_plan');
+  await clickPanel('Apply PDF profile to download');
+  await panel.getByText('PDF profile applied to the selected download.', {exact: true}).waitFor();
+  await clickPanel('Preview pytest project');
+  await expect.poll(() => panel.getByRole('textbox', {name: 'Pytest file preview'}).inputValue()).toContain('validate_pdf');
+  await panel.getByLabel('Pytest output file').selectOption('requirements.txt');
+  await expect.poll(() => panel.getByRole('textbox', {name: 'Pytest file preview'}).inputValue()).toContain('pypdf==7.2.0');
+});
+
 it('imports actual pytest results, compares history and checks attachment persistence', async () => {
   const directory = await mkdtemp(join(temp, 'report-'));
   await writeFile(join(directory, 'test_reporting.py'), [

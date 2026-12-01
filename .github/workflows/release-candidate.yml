@@ -40,10 +40,10 @@ jobs:
           audit_python="$RUNNER_TEMP/pom-audit/bin/python"
           "$audit_python" -m pip install pip-audit==2.10.1
           "$audit_python" -m pip_audit -r companion/constraints.txt --no-deps --disable-pip
-      - run: python -m ruff check companion scripts tests/browser/run_component_package.py
-      - run: python -m ruff format --check companion scripts tests/browser/run_component_package.py
+      - run: python -m ruff check companion scripts tests/pdf src/core/pdf_validation.py tests/browser/run_component_package.py
+      - run: python -m ruff format --check companion scripts tests/pdf src/core/pdf_validation.py tests/browser/run_component_package.py
       - run: npx playwright install --with-deps chromium
-      - run: python -m pytest companion -q
+      - run: python -m pytest companion tests/pdf -q
       - run: python scripts/release.py prepare --candidate 1
       - name: Verify and extract the candidate ZIP
         shell: bash
