@@ -10,6 +10,8 @@
 
 The [requirements](pom-013-requirements.md) describe the acceptance gates. The [architecture decision](decisions/0014-project-automation-authoring.md) owns the data and persistence contract.
 
+The follow-up builds on this baseline and consolidates capture, target review, and generation for project recordings. [Recording decision](decisions/0015-project-recording.md)
+
 ## Baseline capability map
 
 | Area | Existing contract and evidence | Consolidation decision |

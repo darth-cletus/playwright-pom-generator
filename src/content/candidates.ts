@@ -4,7 +4,7 @@ import {normalize} from './accessibility';
 import type {extractMetadata} from './metadata';
 import {attributeSelector, type LocatorValidator} from './validation';
 
-function structuralSelector(element: Element, root?: Element): string {
+export function structuralSelector(element: Element, root?: Element): string {
   const parts: string[] = [];
   for (let current: Element | null = element; current && current !== root; current = current.parentElement) {
     const parent = current.parentNode;
@@ -65,10 +65,13 @@ export function generateCandidates(
 
   const evaluate = (proposal: Proposal) => scoreCandidate(proposal, validate(proposal.locator, element));
   const candidates = rankCandidates(Array.from(proposals.values(), evaluate));
-  if (!recommendedCandidate(candidates)) {
+  if (!root || !recommendedCandidate(candidates)) {
     const locator: Locator = {strategy: 'css', selector: structuralSelector(element, root)};
-    candidates.push(evaluate({locator, basis: 'Structural fallback', priority: 'structural'}));
-    rankCandidates(candidates);
+    const structural = evaluate({locator, basis: 'Structural fallback', priority: 'structural'});
+    if (!candidates.some(candidate => candidate.id === structural.id)) {
+      candidates.push(structural);
+      rankCandidates(candidates);
+    }
   }
   return candidates;
 }

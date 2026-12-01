@@ -1,5 +1,7 @@
 # POM-010 verification
 
+Project-backed multi-page recording is covered in the [POM-013C verification report](pom-013c-verification.md).
+
 Extension v0.10.0 adds passive recording and a workflow editor. It generates Python for reviewed actions and retains parameters and context boundaries. The acceptance matrix records the remaining milestone work.
 
 ## Architecture

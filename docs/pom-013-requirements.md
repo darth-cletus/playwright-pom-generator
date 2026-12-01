@@ -1,5 +1,7 @@
 # Persistent automation authoring requirements
 
+Project recording acceptance has its own [evidence and outstanding scope](pom-013c-verification.md).
+
 The parent milestone establishes a local project that owns reusable automation definitions. The existing model, workflow, pytest, profile, and reporting contracts remain the integration points. See the [architecture decision](decisions/0014-project-automation-authoring.md) and [verification](pom-013-verification.md) for implementation and evidence.
 
 | Requirement | Workstream | Acceptance |

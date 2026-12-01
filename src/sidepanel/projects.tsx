@@ -2,7 +2,7 @@ import {useEffect, useState} from 'react';
 import {generationProfiles} from '../core/generation-profile';
 import {serializePage, type PageModel} from '../core/model';
 import {affectedTests, bindRecording, emptyLibrary, generateProject, newArtifactId, newProject, newProjectTest,
-  pageDependents, pageMatchesUrl, projectLimit, projectStorageKey, readLibrary, readProject, recordingTargets, resolveWorkflow, savePageSnapshot, updateSavedElement,
+  pageDependents, pageMatchesUrl, projectLimit, projectStorageKey, readLibrary, readProject, recordingProposal, recordingTargets, resolveWorkflow, savePageSnapshot, updateSavedElement,
   type Project, type ProjectLibrary, type SavedTarget, type SavedWorkflow} from '../core/project';
 import {generate} from '../core/python';
 import {identifier} from '../core/python-names';
@@ -10,8 +10,12 @@ import {pytestPackageZip} from '../core/python-package';
 import {readPageModel} from '../core/review';
 import {workflowModel, type RecordedAction, type Workflow} from '../core/workflow';
 
+import type {useWorkflow} from './workflow';
+
+type Recording = ReturnType<typeof useWorkflow>;
 type Transfer = (name: string, data: Blob) => void;
-type Commit = (next: Project, message: string) => Promise<void>;
+const noAssignments: Record<number, SavedTarget> = {};
+type Commit = (next: Project, message: string) => Promise<boolean>;
 
 function downloadJson(download: Transfer, file: string, value: unknown) {
   download(file, new Blob([JSON.stringify(value, null, 2)], {type: 'application/json'}));
@@ -21,7 +25,9 @@ async function loadLibrary() {
   return result[projectStorageKey] === undefined ? emptyLibrary : readLibrary(result[projectStorageKey]);
 }
 
-export function Projects({scan, workflow, download}: {scan: PageModel | null; workflow: Workflow; download: Transfer}) {
+export function Projects({scan, workflow, download, recorder, startRecording}: {
+  scan: PageModel | null; workflow: Workflow; download: Transfer; recorder: Recording; startRecording: (project: string) => void;
+}) {
   const [library, setLibrary] = useState<ProjectLibrary>();
   const [title, setTitle] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -48,7 +54,7 @@ export function Projects({scan, workflow, download}: {scan: PageModel | null; wo
   }, []);
 
   async function change(edit: (current: ProjectLibrary) => ProjectLibrary, message: string) {
-    if (!library) return;
+    if (!library) return false;
     setBusy(true);
     try {
       await navigator.locks.request(projectStorageKey, async () => {
@@ -63,8 +69,11 @@ export function Projects({scan, workflow, download}: {scan: PageModel | null; wo
       });
       setStatus(message);
       setConfirm('');
-    } catch (error) {setStatus(error instanceof Error ? error.message : String(error));}
-    finally {setBusy(false);}
+      return true;
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : String(error));
+      return false;
+    } finally {setBusy(false);}
   }
   function add(next: Project, message: string) {
     return change(current => ({...current, active: next.id, projects: [...current.projects, next]}), message);
@@ -112,24 +121,31 @@ export function Projects({scan, workflow, download}: {scan: PageModel | null; wo
     </fieldset>
     {project && <fieldset disabled={busy}>
       <ProjectEditor key={project.id} project={project} scan={scan} workflow={workflow} download={download}
-        commit={commit} setStatus={setStatus}/>
+        commit={commit} setStatus={setStatus} recorder={recorder} startRecording={startRecording}/>
     </fieldset>}
   </details>;
 }
 
-function ProjectEditor({project, scan, workflow, download, commit, setStatus}: {
+function ProjectEditor({project, scan, workflow, download, commit, setStatus, recorder, startRecording}: {
   project: Project; scan: PageModel | null; workflow: Workflow; download: Transfer; commit: Commit; setStatus: (message: string) => void;
+  recorder: Recording; startRecording: (project: string) => void;
 }) {
   const [pageId, selectPage] = useState('');
   const [pageName, setPageName] = useState('');
+  const [pattern, setPattern] = useState('');
   const [filter, setFilter] = useState('');
   const [elementId, selectElement] = useState('');
   const [elementName, setElementName] = useState('');
   const [scanElement, setScanElement] = useState('');
+  const [proposal, setProposal] = useState<{source: Workflow; project: Project;
+    review: ReturnType<typeof recordingProposal>; assignments: Record<number, SavedTarget>; title: string}>();
+  const activeRecording = ['connecting', 'recording', 'paused'].includes(recorder.phase) || recorder.advancing;
+  const ownsRecording = recorder.owner === project.id;
+  const canBindRecording = !activeRecording && (!recorder.owner || ownsRecording);
   const [workflowId, selectWorkflow] = useState('');
   const [workflowName, setWorkflowName] = useState('');
   const [assignments, setAssignments] = useState<{recording: Workflow; targets: Record<number, SavedTarget>}>();
-  const targetAssignments = assignments?.recording === workflow ? assignments.targets : {};
+  const targetAssignments = assignments?.recording === workflow ? assignments.targets : noAssignments;
   const [stepAction, setStepAction] = useState<RecordedAction>('click');
   const [parameter, setParameter] = useState('');
   const [editStep, setEditStep] = useState<number>();
@@ -177,6 +193,7 @@ function ProjectEditor({project, scan, workflow, download, commit, setStatus}: {
   }
   function addPage(next: NonNullable<typeof page>) {
     selectPage(next.id);
+    setPattern(next.routePattern ?? '');
     selectElement('');
     void commit({...project, pages: [...project.pages, next]}, 'Page object saved.');
   }
@@ -188,6 +205,7 @@ function ProjectEditor({project, scan, workflow, download, commit, setStatus}: {
     <label>Filter saved pages <input value={filter} onChange={event => setFilter(event.target.value)}/></label>
     <label>Saved page object <select value={pageId} onChange={event => {
       selectPage(event.target.value);
+      setPattern(project.pages.find(item => item.id === event.target.value)?.routePattern ?? '');
       selectElement('');
     }}>
       <option value="">Select saved page</option>
@@ -246,24 +264,60 @@ function ProjectEditor({project, scan, workflow, download, commit, setStatus}: {
       })}>Add selected scanned elements</button>
     </>}
     <h3>Reusable workflows</h3>
+    <button disabled={activeRecording || !!recorder.owner} onClick={() => startRecording(project.id)}>Start project recording</button>
+    {recorder.owner && !ownsRecording && <p>The recording belongs to another project. Open that project to review it.</p>}
+    {ownsRecording && <>
+      <p role="status">Project recording {recorder.phase} · {workflow.steps.length} steps</p>
+      {recorder.message && <p role="status">{recorder.message}</p>}
+      {recorder.phase === 'recording' && <button onClick={() => recorder.send('pause')}>Pause project recording</button>}
+      {recorder.phase === 'recording' && !recorder.popupAttached && <button disabled={recorder.advancing}
+        onClick={() => void recorder.attachPopup()}>Attach newly opened popup</button>}
+      {recorder.popupAttached && <button disabled={recorder.advancing}
+        onClick={() => void recorder.closePopup()}>Close recorded popup and return</button>}
+      {recorder.phase === 'paused' && <button onClick={() => recorder.send('resume')}>Resume project recording</button>}
+      {(activeRecording || recorder.phase === 'interrupted') &&
+        <button onClick={() => recorder.send('stop')}>Stop project recording</button>}
+      {!activeRecording && <button onClick={() => {recorder.clear(); setProposal(undefined);}}>Discard project recording</button>}
+      {!activeRecording && <p>Open Record workflow to approve targets and name input parameters.</p>}
+    </>}
     <label>Workflow name <input value={workflowName} maxLength={100} onChange={event => setWorkflowName(event.target.value)}/></label>
     <button disabled={!workflowName.trim()} onClick={() => {
       const next = {id: newArtifactId(), name: workflowName, steps: []};
       selectWorkflow(next.id);
       void commit({...project, workflows: [...project.workflows, next]}, 'Workflow created.');
     }}>Create workflow</button>
-    <button disabled={!workflowName.trim() || !workflow.steps.length} onClick={() => run(() => {
+    <button disabled={!!recorder.owner || !canBindRecording || !workflowName.trim() || !workflow.steps.length} onClick={() => run(() => {
       const next = bindRecording(project, workflow, workflowName, targetAssignments);
       selectWorkflow(next.id);
       void commit({...project, workflows: [...project.workflows, next]}, 'Recording saved with page object references.');
     })}>Save reviewed recording as workflow</button>
+    {ownsRecording && <button disabled={!canBindRecording || !workflowName.trim() || !workflow.steps.length}
+      onClick={() => run(() => {
+        const reviewed = recordingProposal(project, workflow, workflowName, targetAssignments);
+        setProposal({source: workflow, project, review: reviewed, assignments: targetAssignments, title: workflowName});
+        setStatus('Review the proposed library changes before saving.');
+      })}>Review recorded library changes</button>}
+    {proposal?.source === workflow && proposal.project === project && proposal.assignments === targetAssignments && proposal.title === workflowName && ownsRecording &&
+      <section aria-label="Proposed recording library changes">
+        <p>{proposal.review.changes.length ? 'Proposed page and element additions' : 'All recorded targets reuse saved elements'}</p>
+        <ul>{proposal.review.changes.map(change => <li key={change.page + change.route}>
+          {change.added ? 'New page ' : 'Add to '}{change.page} · {change.route} · {change.elements.join(', ')}
+        </li>)}</ul>
+        <button disabled={!canBindRecording} onClick={async () => {
+          const review = proposal.review;
+          if (await commit(review.project, 'Recording and reviewed library changes saved.')) {
+            selectWorkflow(review.workflow.id);
+            recorder.clear();
+          }
+        }}>Accept changes and save reusable workflow</button>
+      </section>}
     {workflow.steps.length > 0 && <details>
       <summary>Review recording targets</summary>
       {workflow.steps.map((step, index) => {
         if (step.action === 'navigation') return null;
         const matches = recordingTargets(project, step);
         const current = targetAssignments[index] ?? (matches.length === 1 ? matches[0] : undefined);
-        return <label key={index}>Recorded step {index + 1} ? {step.action} ? {matches.length} matches
+        return <label key={index}>Recorded step {index + 1} · {step.action} · {matches.length} matches
           <select value={current ? current.page + '/' + current.element : ''} onChange={event => {
             const targets = {...targetAssignments};
             const [page, element] = event.target.value.split('/');
@@ -314,6 +368,7 @@ function ProjectEditor({project, scan, workflow, download, commit, setStatus}: {
           project.pages.find(item => item.id === step.page)?.model.elements.find(item => item.id === step.element)?.name}`}
         {'page' in step && <button aria-label={`Edit workflow step ${index + 1}`} onClick={() => {
           selectPage(step.page);
+          setPattern(project.pages.find(item => item.id === step.page)?.routePattern ?? '');
           selectElement(step.element);
           setStepAction(step.action);
           setParameter(step.parameter ?? '');

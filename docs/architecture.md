@@ -1,5 +1,7 @@
 # Locator engine architecture
 
+Project recording extends the existing recorder and shared workflow generator with scoped document continuation and popup ownership. [Recording decision](decisions/0015-project-recording.md)
+
 The project catalog owns reusable automation definitions and assembles existing pytest models by reference at generation time. [Project authoring decision](decisions/0014-project-automation-authoring.md)
 
 Cross-document pytest cases compose reviewed download bindings and versioned extraction profiles. The exported Python workers exchange bounded typed records with a shared comparator. [Cross-document decision](decisions/0013-cross-document-validation.md)

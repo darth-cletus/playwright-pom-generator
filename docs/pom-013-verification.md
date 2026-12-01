@@ -2,6 +2,8 @@
 
 The feature branch starts at `2c75e71` on `feature/POM-011C-cross-document-validation` with a clean working tree. The branch already contained pytest generation, PDF and XLSX validation, offline reporting, and POM-011C. No prerequisite merges were needed. The implementation and candidate source revision is `f608a4899d980965fdc50f91f138d1d58b7f482b`. POM-011D advanced discovery and POM-011E execution remain separate. This work adds no runtime dependencies.
 
+The follow-up integrates actual project recording with the page library, including same-origin popup capture. [POM-013C verification](pom-013c-verification.md)
+
 ## Authoring
 
 Open **Automation projects** and create a project. Scan an application page, choose and label its elements, and **Save current scan as new page object**. Scan the next application page to save another. Select a saved page and element to review dependencies, rename it, or replace its locator from a new scan. URL hints surface matching saved pages. Locator updates require selecting the specific saved element and replacement.

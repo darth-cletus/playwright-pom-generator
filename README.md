@@ -110,6 +110,8 @@ Review selectors and name parameters before previewing Python. Recorded input an
 
 Open **Automation projects**. Create a project and save scans as named page objects. Use saved elements to compose a workflow, create tests with environment-backed datasets, and export a suite as a complete pytest ZIP. Repair a saved locator from a later scan to update dependent automation. [Authoring guide](docs/pom-013-verification.md)
 
+Use **Start project recording** to capture a same-origin journey, then review targets and library additions before saving the workflow. [Project recording guide](docs/pom-013c-verification.md)
+
 ## Generate pytest tests
 
 Review a workflow, open **Generate pytest suite**, and select **Add reviewed workflow as test**. Edit the suite JSON to name cases, add markers, map variants to environment variable names and configure expected results. Save a local draft or export the suite JSON for reuse. Pick a sync or async Python profile, preview the output, then export the project ZIP.

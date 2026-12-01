@@ -1,6 +1,6 @@
 import {identifier} from './python-names';
 import {locatorIsValid, locatorKey, selectedCandidate, type Locator} from './locator';
-import type {GenerationMethod} from './generation-profile';
+import {navigationPath, type GenerationMethod} from './generation-profile';
 import type {PageModel} from './model';
 
 export const recordingPort = 'pom-record-v1';
@@ -14,6 +14,10 @@ export interface RecordedStep {
   key?: 'Enter' | 'Escape';
   parameter?: string;
   approved?: boolean;
+  route?: string;
+  popup?: 'open' | 'close';
+  navigation?: 'goto' | 'wait';
+  path?: string;
 }
 export interface Workflow {schemaVersion: 1 | 2; name: string; description?: string; steps: RecordedStep[]}
 export type RecordingCommand = {version: 1; session: string; type: 'start' | 'pause' | 'resume' | 'stop' | 'assert'};
@@ -39,12 +43,33 @@ function readLocator(value: unknown, depth = 0): Locator | undefined {
   }
 }
 
+export function recordingRoute(value: unknown): string | undefined {
+  if (typeof value !== 'string' || value.length > 4096) return;
+  try {
+    const url = new URL(value);
+    if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password || url.pathname.length > 512) return;
+    return url.origin + url.pathname;
+  } catch {return;}
+}
+
 export function readRecordedStep(value: unknown, portable = false): RecordedStep {
   if (!object(value) || typeof value.action !== 'string' || !(actions as readonly string[]).includes(value.action)) {
     throw Error('Unsupported workflow action.');
   }
   const action = value.action as RecordedAction;
-  if (action === 'navigation') return {action};
+  const route = portable ? recordingRoute(value.route) : undefined;
+  const popup = portable ? value.popup : undefined;
+  if (popup !== undefined && (popup !== 'open' && popup !== 'close' ||
+    popup === 'open' && action !== 'click' || ['navigation', 'download'].includes(action))) {
+    throw Error('Invalid popup transition on workflow step.');
+  }
+  if (action === 'navigation') {
+    const navigation = portable ? value.navigation : undefined;
+    if (navigation !== undefined && (navigation !== 'goto' && navigation !== 'wait' || !navigationPath(value.path))) {
+      throw Error('Use a valid same-origin path for the navigation step.');
+    }
+    return {action, ...(route ? {route} : {}), ...(navigation ? {navigation, path: value.path as string} : {})};
+  }
   const locator = portable && locatorIsValid(value.locator as Locator) ? value.locator as Locator : readLocator(value.locator);
   if (!locator || !locatorIsValid(locator) || typeof value.tag !== 'string' || !/^[a-z][a-z0-9-]{0,63}$/.test(value.tag)) {
     throw Error('Invalid workflow target.');
@@ -54,7 +79,7 @@ export function readRecordedStep(value: unknown, portable = false): RecordedStep
   if (parameter !== undefined && (!validName(parameter) || !['fill', 'select', 'upload'].includes(action))) {
     throw Error('Invalid workflow parameter name.');
   }
-  return {action, locator, tag: value.tag, ...(action === 'key' ? {key: value.key as 'Enter' | 'Escape'} : {}),
+  return {action, locator, tag: value.tag, ...(route ? {route} : {}), ...(popup ? {popup} : {}), ...(action === 'key' ? {key: value.key as 'Enter' | 'Escape'} : {}),
     ...(typeof parameter === 'string' ? {parameter} : {}), ...(value.approved === true ? {approved: true} : {})};
 }
 
@@ -70,12 +95,24 @@ export function readWorkflow(value: unknown): Workflow {
 
 export function workflowModel(workflow: Workflow): PageModel {
   const reviewed = readWorkflow(workflow);
-  const executable = reviewed.steps.map((step, index) => ({step, index})).filter(({step}) => step.action !== 'navigation');
+  const executable = reviewed.steps.map((step, index) => ({step, index})).filter(({step}) => step.action !== 'navigation' || step.navigation);
   if (!executable.length) throw Error('Use at least one reviewed action to generate a method.');
   const method: GenerationMethod = {name: reviewed.name, steps: []};
   const parameters = new Map<string, boolean>();
   const elements: PageModel['elements'] = [];
+  let popupOpen = false;
   executable.forEach(({step, index}) => {
+    if (step.action === 'navigation' && step.navigation) {
+      method.steps.push({elementId: 'navigation', action: step.navigation, path: step.path});
+      return;
+    }
+    if (step.popup === 'open') {
+      if (popupOpen) throw Error('Close the first popup before opening another.');
+      popupOpen = true;
+    } else if (step.popup === 'close') {
+      if (!popupOpen) throw Error('A popup closure needs a preceding opening action.');
+      popupOpen = false;
+    }
     const id = 'step_' + (index + 1);
     const {locator} = step;
     const action = step.action === 'key' ? 'press' : step.action;
@@ -92,13 +129,15 @@ export function workflowModel(workflow: Workflow): PageModel {
     const candidate = {id: locatorKey(locator), locator, basis: 'Manually reviewed workflow selector', score: 50,
       warnings: ['Depends on DOM order.'], explanations: [], validation: {method: 'dom-css' as const, status: 'unique-target' as const}};
     elements.push({id, name: id, label: step.tag!, tag: step.tag!, action, selected: true, choice: null, candidates: [candidate]});
-    method.steps.push({elementId: id, action, argument, ...(step.key ? {key: step.key} : {})});
+    method.steps.push({elementId: id, action, argument, ...(step.key ? {key: step.key} : {}), ...(step.popup ? {popup: step.popup} : {})});
   });
+  if (popupOpen) throw Error('Close the recorded popup before generating automation.');
   return {className: 'RecordedWorkflow', url: '', elements, generation: {interactions: false, assertions: true, methods: [method]}};
 }
 
 export function associateWorkflow(workflow: Workflow, page: PageModel, matches: (string | null)[], inherited: GenerationMethod[]): PageModel {
   const method = workflowModel(workflow).generation!.methods![0];
+  if (method.steps.some(step => step.popup || step.path)) throw Error('Export this workflow as a reusable recording.');
   const referenced = new Set<string>();
   const linked = {...method, steps: method.steps.map(step => {
     const index = Number(step.elementId.slice(5)) - 1;

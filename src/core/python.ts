@@ -80,8 +80,7 @@ function addConstants(lines: string[], constants: string[], options: GenerationO
   if (constants.length) lines.splice(options.documentation ? 3 : 1, 0, ...constants, '');
 }
 
-function operation(options: GenerationOptions, name: string, action: Action, argument?: string, expected?: string) {
-  const target = access(options, name);
+function operation(options: GenerationOptions, name: string, action: Action, argument?: string, expected?: string, target = access(options, name)) {
   if (expected !== undefined) argument = quote(expected);
   const timeout = options.timeoutMs ? (argument ? ', ' : '') + 'timeout=' + options.timeoutMs : '';
   const call = action === 'select' ? 'select_option' : action === 'upload' ? 'set_input_files' : action === 'read' ? 'inner_text' : action;
@@ -121,7 +120,15 @@ function configuredMethods(lines: string[], rows: readonly Row[], options: Gener
   const targets = new Map(rows.map(row => [row.id, row]));
   for (const method of options.methods) {
     const parameters = new Map<string, string | undefined>();
-    const statements = method.steps.map(step => {
+    const hasPopup = method.steps.some(step => step.popup);
+    let popup = false;
+    const statements = method.steps.flatMap(step => {
+      if (step.action === 'goto' || step.action === 'wait') {
+        const receiver = popup ? '_popup_page' : 'self.page';
+        const call = step.action === 'goto' ? `goto(_pom_urljoin(${receiver}.url, ${quote(step.path!)}))`
+          : `wait_for_url(lambda url: _pom_urlsplit(url).path == ${quote(step.path!)})`;
+        return ['        ' + awaited(options) + receiver + '.' + call];
+      }
       const target = targets.get(step.elementId);
       if (!target || (target.action !== step.action && step.action !== 'assert')) {
         throw Error(`Review the selected target and action in configured method ${method.name}.`);
@@ -132,8 +139,24 @@ function configuredMethods(lines: string[], rows: readonly Row[], options: Gener
         }
         parameters.set(step.argument, step.defaultValue);
       }
-      return '        ' + operation(options, target.name, step.action, step.key ? quote(step.key) : step.argument, step.expectedText);
+      const argument = step.key ? quote(step.key) : step.argument;
+      const statement = operation(options, target.name, step.action, argument, step.expectedText,
+        popup ? `_popup_page.${pythonLocator(target.locator, '_popup_page')}` : undefined);
+      if (step.popup === 'open') {
+        if (popup) throw Error('Nested popups are unsupported.');
+        popup = true;
+        return [`        ${options.execution === 'async' ? 'async ' : ''}with self.page.expect_popup() as _popup_event:`,
+          '            ' + statement, `        _popup_page = ${awaited(options)}_popup_event.value`];
+      }
+      if (step.popup === 'close') {
+        if (!popup) throw Error('A popup closure needs a preceding opening action.');
+        if (step.action === 'read') throw Error('Close the popup before returning locator text.');
+        popup = false;
+        return ['        ' + statement, '        if not _popup_page.is_closed():', `            ${awaited(options)}_popup_page.close()`];
+      }
+      return ['        ' + statement];
     });
+    if (hasPopup && popup) throw Error('Close the popup before completing the method.');
     const parametersText = [...parameters].map(([name, value]) =>
       name + typed(options, 'str') + (value === undefined ? '' : ' = ' + quote(value)));
     lines.push('', `    ${ioMethod(options)} ${method.name}(self${parameters.size ? ', *, ' + parametersText.join(', ') : ''})${returns(options,
@@ -230,7 +253,7 @@ function render(model: PageModel, policy: RuntimePolicy, options: GenerationOpti
   }
   const definitions = model.components ?? [];
   if (model.elements.length > 3000 || definitions.length > 100) throw Error('The page model exceeds generation limits.');
-  const reservedImports = new Set(['Page', 'Locator', 'expect', '_FrameworkBase', '_FrameworkComponent', '__debug__',
+  const reservedImports = new Set(['Page', 'Locator', 'expect', '_FrameworkBase', '_FrameworkComponent', '_pom_urljoin', '_pom_urlsplit', '__debug__',
     ...options.dependencies.map((_, index) => dependencyAlias(index))]);
   if (reservedImports.has(className) || definitions.some(definition => reservedImports.has(definition.className.trim()))) {
     throw Error('Use class names distinct from generated imports.');
@@ -338,7 +361,11 @@ function pageImports(options: GenerationOptions, includeComponents: boolean) {
   const locatorType = options.annotations === 'typed' || (options.annotations !== 'none' && options.declaration !== 'constructor');
   const symbols = [...(includeComponents && options.annotations !== 'none' || locatorType ? ['Locator'] : []), 'Page'];
   if (options.assertions) symbols.push('expect');
-  return [playwrightImports(options, symbols),
+  const actions = options.methods.flatMap(method => method.steps.map(step => step.action));
+  return [
+    ...(actions.includes('goto') ? ['from urllib.parse import urljoin as _pom_urljoin'] : []),
+    ...(actions.includes('wait') ? ['from urllib.parse import urlsplit as _pom_urlsplit'] : []),
+    playwrightImports(options, symbols),
     ...(options.baseClass ? [`from ${options.baseModule} import ${options.baseClass} as _FrameworkBase`] : []),
     ...(includeComponents ? componentBaseImport(options) : []), ...dependencyImports(options)];
 }

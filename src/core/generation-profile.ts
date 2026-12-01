@@ -3,11 +3,13 @@ import {reserved} from './python-names';
 export interface GenerationDependency {name: string; module: string; type: string}
 export interface GenerationStep {
   elementId: string;
-  action: 'click' | 'dblclick' | 'fill' | 'clear' | 'press' | 'check' | 'uncheck' | 'select' | 'upload' | 'read' | 'assert';
+  action: 'click' | 'dblclick' | 'fill' | 'clear' | 'press' | 'check' | 'uncheck' | 'select' | 'upload' | 'read' | 'assert' | 'goto' | 'wait';
   argument?: string;
   defaultValue?: string;
   expectedText?: string;
   key?: 'Enter' | 'Escape';
+  popup?: 'open' | 'close';
+  path?: string;
 }
 export interface GenerationMethod {name: string; steps: GenerationStep[]}
 
@@ -89,6 +91,10 @@ const moduleName = (value: string) => value.length <= 160 && value.split('.').ev
 const bareKeyword = new Set(['type', 'async', 'await', 'match', 'case']);
 const packageIdentifier = (value: string) => /^[a-z_][a-z0-9_]{0,63}$/.test(value) && symbol(value) && !bareKeyword.has(value);
 
+export function navigationPath(value: unknown): value is string {
+  return typeof value === 'string' && /^\/(?!\/)[^?#\\\s]{0,255}$/.test(value) && !/[\x00-\x1f\x7f]/.test(value);
+}
+
 export function resolveGeneration(...layers: Partial<GenerationOptions>[]): GenerationOptions {
   const options = {...defaultGeneration};
   for (const layer of layers) {
@@ -139,9 +145,16 @@ export function resolveGeneration(...layers: Partial<GenerationOptions>[]): Gene
   if (!Array.isArray(options.methods) || options.methods.length > 30 || options.methods.some(method =>
     !object(method) || typeof method.name !== 'string' || !/^[a-z][a-z0-9_]{0,63}$/.test(method.name) || !symbol(method.name) ||
     !Array.isArray(method.steps) || !method.steps.length || method.steps.length > 250 || method.steps.some((step, index) => {
+      if (object(step) && (step.action === 'goto' || step.action === 'wait')) {
+        return !navigationPath(step.path) || step.argument !== undefined || step.defaultValue !== undefined ||
+          step.expectedText !== undefined || step.popup !== undefined || step.key !== undefined;
+      }
       if (!object(step) || typeof step.elementId !== 'string' || !step.elementId || step.elementId.length > 160 ||
         !['click', 'dblclick', 'fill', 'clear', 'press', 'check', 'uncheck', 'select', 'upload', 'read', 'assert'].includes(String(step.action)) ||
         (step.action === 'read' && index !== method.steps.length - 1)) return true;
+      if (step.path !== undefined) return true;
+      if (step.popup !== undefined && (step.popup !== 'open' && step.popup !== 'close' ||
+        step.popup === 'open' && step.action !== 'click')) return true;
       if (step.expectedText !== undefined && (step.action !== 'assert' || typeof step.expectedText !== 'string' ||
         step.expectedText.length > 200)) return true;
       if (step.action === 'press' ? step.key !== 'Enter' && step.key !== 'Escape' : step.key !== undefined) return true;
@@ -163,8 +176,8 @@ export function resolveGeneration(...layers: Partial<GenerationOptions>[]): Gene
     throw Error('Enable assertions before adding assertion steps.');
   }
   options.methods = options.methods.map(({name, steps}) => ({name,
-    steps: steps.map(({elementId, action, argument, defaultValue, expectedText, key}) =>
-      ({elementId, action, argument, defaultValue, expectedText, ...(key ? {key} : {})}))}));
+    steps: steps.map(({elementId, action, argument, defaultValue, expectedText, key, popup, path}) =>
+      ({elementId, action, argument, defaultValue, expectedText, ...(key ? {key} : {}), ...(popup ? {popup} : {}), ...(path ? {path} : {})}))}));
   if (typeof options.navigationPath !== 'string' || (options.navigationPath &&
     (!/^\/(?!\/)[^?#\\\s]{0,255}$/.test(options.navigationPath) || /[\x00-\x1f\x7f]/.test(options.navigationPath)))) {
     throw Error('Enter a relative navigation path such as /checkout.');

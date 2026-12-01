@@ -48,6 +48,24 @@ beforeAll(async () => {
   const productResults = await readFile(new URL('../../fixtures/product-results.html', import.meta.url));
   server = createServer((request, response) => {
     response.setHeader('Content-Type', 'text/html; charset=utf-8');
+    if (request.url?.startsWith('/record-spa')) {
+      response.end(`<button id="open">Open record</button><button id="details" hidden>Review record</button>
+        <script>
+          document.querySelector('#open').onclick = () => {
+            history.pushState(null, '', '/record-spa/details?private=fixture');
+            document.querySelector('#details').hidden = false;
+          };
+        </script>`);
+      return;
+    }
+    if (request.url === '/record-opener') {
+      response.end(`<button onclick="window.open('/record-popup')">Open details</button><button>Back in opener</button>`);
+      return;
+    }
+    if (request.url === '/record-popup') {
+      response.end('<button>Review details</button>');
+      return;
+    }
     response.end(request.url?.startsWith('/product-search') ? productSearch : request.url?.startsWith('/product-results') ? productResults :
       request.url === '/workflow' ? workflow : request.url === '/login' ? login : request.url?.startsWith('/components') ? components :
       request.url?.startsWith('/dynamic') ? dynamic :
@@ -108,6 +126,187 @@ async function start() {
   await clickPanel('Start inspection');
   await expect.poll(() => section().getByRole('status').textContent()).toContain('Inspector active');
 }
+
+it('records a project journey across documents and saves newly discovered targets atomically', async () => {
+  await app.goto(fixtureUrl + '/product-search');
+  const projects = () => panel.locator('details').filter({has: panel.getByText('Automation projects', {exact: true})});
+  await panel.getByText('Automation projects', {exact: true}).click();
+  await projects().getByLabel('Project name', {exact: true}).fill('Recorded product journey');
+  await clickPanel('Create project');
+  await projects().getByText('Project created.', {exact: true}).waitFor();
+  await app.bringToFront();
+  await clickPanel('Start project recording');
+  await projects().getByText(/Project recording recording/).waitFor();
+  await clickPanel('Pause project recording');
+  await projects().getByText('Project recording paused · 0 steps', {exact: true}).waitFor();
+  await app.getByLabel('Product').fill('not recorded while paused');
+  await clickPanel('Resume project recording');
+  await projects().getByText('Project recording recording · 0 steps', {exact: true}).waitFor();
+  const unrelated = await context.newPage();
+  await unrelated.goto(fixtureUrl + '/product-search');
+  await unrelated.getByLabel('Product').fill('not recorded from unrelated tab');
+  await unrelated.close();
+  await app.getByLabel('Product').fill('Laptop');
+  await app.getByRole('button', {name: 'Search products'}).click();
+  await app.waitForURL('**/product-results?*');
+  await expect.poll(() => projects().getByText('Project recording recording · 3 steps', {exact: true}).count()).toBe(1);
+  await app.getByRole('button', {name: 'Matching product count'}).click();
+  await clickPanel('Stop project recording');
+  await projects().getByText('Project recording stopped · 4 steps', {exact: true}).waitFor();
+  await panel.reload();
+  await panel.getByText('Automation projects', {exact: true}).click();
+  await projects().getByText('Project recording interrupted · 4 steps', {exact: true}).waitFor();
+  await panel.getByText('Record workflow', {exact: true}).click();
+  const review = panel.locator('fieldset').filter({has: panel.getByText('Workflow review', {exact: true})});
+  for (const index of [1, 2, 4]) await review.getByLabel(`Approve recorded target for step ${index}`).check();
+  await review.getByLabel('Parameter for step 1').fill('search_term');
+  await projects().getByLabel('Workflow name', {exact: true}).fill('Recorded Product Search');
+  await clickPanel('Review recorded library changes');
+  const changes = panel.getByRole('region', {name: 'Proposed recording library changes'});
+  expect(await changes.getByRole('listitem').count()).toBe(2);
+  await clickPanel('Accept changes and save reusable workflow');
+  await projects().getByText('Recording and reviewed library changes saved.', {exact: true}).waitFor();
+  const saved = JSON.parse(await download('Export automation project')).project as Project;
+  expect(saved.pages).toHaveLength(2);
+  expect(saved.workflows[0].steps.map(step => step.action)).toEqual(['fill', 'click', 'navigation', 'click']);
+  expect(JSON.stringify(saved)).not.toContain('Laptop');
+  await projects().getByLabel('Test case name', {exact: true}).fill('Recorded Product Search');
+  await clickPanel('Create test from selected workflow');
+  await projects().getByText('Test case saved.', {exact: true}).waitFor();
+
+  for (const mode of ['Basic synchronous', 'Basic asynchronous', 'existing']) {
+    if (mode === 'existing') {
+      await projects().getByText('Edit project definitions as JSON', {exact: true}).click();
+      await clickPanel('Open project definitions');
+      const editor = projects().getByLabel('Project definition JSON');
+      const settings: Project = JSON.parse(await editor.inputValue());
+      settings.mode = 'existing';
+      settings.profile.options.execution = 'sync';
+      await editor.fill(JSON.stringify(settings));
+      await clickPanel('Apply project definitions');
+      await projects().getByText('Project definitions saved.', {exact: true}).waitFor();
+    } else await projects().getByLabel('Project Python profile').selectOption({label: mode});
+    await expect.poll(() => panelButton('Export pytest automation').isEnabled()).toBe(true);
+    const event = panel.waitForEvent('download');
+    await clickPanel('Export pytest automation');
+    const path = await (await event).path();
+    if (!path) throw Error('No automation package downloaded');
+    await new Promise<void>((resolve, reject) => {
+      const child = spawn(python, [fileURLToPath(new URL('./run_project_automation.py', import.meta.url)), path,
+        fixtureUrl, '1', 'recorded'], {windowsHide: true});
+      let output = '';
+      child.stdout.on('data', chunk => output += chunk.toString());
+      child.stderr.on('data', chunk => output += chunk.toString());
+      child.once('error', reject);
+      child.once('close', code => code === 0 ? resolve() : reject(Error(output)));
+    });
+  }
+}, 70_000);
+
+it('records and replays an explicitly attached same-origin popup', async () => {
+  await app.goto(fixtureUrl + '/record-opener');
+  const project = panel.locator('details').filter({has: panel.getByText('Automation projects', {exact: true})});
+  await panel.getByText('Automation projects', {exact: true}).click();
+  await project.getByLabel('Project name', {exact: true}).fill('Popup recording');
+  await clickPanel('Create project');
+  await project.getByText('Project created.', {exact: true}).waitFor();
+  await app.bringToFront();
+  await clickPanel('Start project recording');
+  await project.getByText('Project recording recording · 0 steps', {exact: true}).waitFor();
+  const opened = app.waitForEvent('popup');
+  await app.getByRole('button', {name: 'Open details'}).click();
+  const popup = await opened;
+  await popup.waitForLoadState();
+  await project.getByText('Project recording recording · 1 steps', {exact: true}).waitFor();
+  await clickPanel('Attach newly opened popup');
+  await project.getByText('Project recording recording · 2 steps', {exact: true}).waitFor();
+  await popup.getByRole('button', {name: 'Review details'}).click();
+  const closed = popup.waitForEvent('close');
+  await clickPanel('Close recorded popup and return');
+  await closed;
+  await project.getByText('Project recording recording · 4 steps', {exact: true}).waitFor();
+  await app.getByRole('button', {name: 'Back in opener'}).click();
+  await clickPanel('Stop project recording');
+  await project.getByText('Project recording stopped · 5 steps', {exact: true}).waitFor();
+  await panel.getByText('Record workflow', {exact: true}).click();
+  for (const index of [1, 3, 5]) await panel.getByLabel(`Approve recorded target for step ${index}`).check();
+  await project.getByLabel('Workflow name', {exact: true}).fill('Recorded Popup');
+  await clickPanel('Review recorded library changes');
+  await clickPanel('Accept changes and save reusable workflow');
+  await project.getByText('Recording and reviewed library changes saved.', {exact: true}).waitFor();
+  await project.getByLabel('Test case name', {exact: true}).fill('Recorded Popup');
+  await clickPanel('Create test from selected workflow');
+  await project.getByText('Test case saved.', {exact: true}).waitFor();
+  for (const profile of ['Basic synchronous', 'Basic asynchronous']) {
+    await project.getByLabel('Project Python profile').selectOption({label: profile});
+    await expect.poll(() => panelButton('Export pytest automation').isEnabled()).toBe(true);
+    const event = panel.waitForEvent('download');
+    await clickPanel('Export pytest automation');
+    const path = await (await event).path();
+    if (!path) throw Error('No popup automation package downloaded');
+    await new Promise<void>((resolve, reject) => {
+      const child = spawn(python, [fileURLToPath(new URL('./run_project_automation.py', import.meta.url)), path,
+        fixtureUrl, '1', 'popup'], {windowsHide: true});
+      let output = '';
+      child.stdout.on('data', chunk => output += chunk.toString());
+      child.stderr.on('data', chunk => output += chunk.toString());
+      child.once('error', reject);
+      child.once('close', code => code === 0 ? resolve() : reject(Error(output)));
+    });
+  }
+}, 70_000);
+
+it('records SPA route changes and replays a reviewed destination wait', async () => {
+  await app.goto(fixtureUrl + '/record-spa');
+  const project = panel.locator('details').filter({has: panel.getByText('Automation projects', {exact: true})});
+  await panel.getByText('Automation projects', {exact: true}).click();
+  await project.getByLabel('Project name', {exact: true}).fill('SPA recording');
+  await clickPanel('Create project');
+  await project.getByText('Project created.', {exact: true}).waitFor();
+  await app.bringToFront();
+  await clickPanel('Scan active page');
+  await panel.getByLabel('Python class').waitFor();
+  await clickPanel('Select all');
+  await project.getByLabel('Page object name', {exact: true}).fill('SPA Home');
+  await clickPanel('Save current scan as new page object');
+  await project.getByText('Page object saved.', {exact: true}).waitFor();
+  const original = JSON.parse(await download('Export automation project')).project as Project;
+  await clickPanel('Start project recording');
+  await project.getByText('Project recording recording · 0 steps', {exact: true}).waitFor();
+  await app.getByRole('button', {name: 'Open record'}).click();
+  await expect.poll(() => project.getByText(/^Project recording/).textContent()).toMatch(/recording .* 2 steps/);
+  await app.getByRole('button', {name: 'Review record'}).click();
+  await clickPanel('Stop project recording');
+  await expect.poll(() => project.getByText(/^Project recording/).textContent()).toMatch(/stopped .* 3 steps/);
+  await panel.getByText('Record workflow', {exact: true}).click();
+  for (const index of [1, 3]) await panel.getByLabel(`Approve recorded target for step ${index}`).check();
+  await panel.getByLabel('Navigation replay for step 2').selectOption('wait');
+  await project.getByLabel('Workflow name', {exact: true}).fill('Recorded SPA');
+  await clickPanel('Review recorded library changes');
+  await clickPanel('Accept changes and save reusable workflow');
+  await project.getByText('Recording and reviewed library changes saved.', {exact: true}).waitFor();
+  const saved = JSON.parse(await download('Export automation project')).project as Project;
+  expect(saved.pages).toHaveLength(2);
+  expect(saved.workflows[0].steps[0]).toMatchObject({page: original.pages[0].id, element: original.pages[0].model.elements[0].id});
+  expect(saved.workflows[0].steps[1]).toEqual({action: 'navigation', navigation: 'wait', path: '/record-spa/details'});
+  expect(JSON.stringify(saved)).not.toContain('private=fixture');
+  await project.getByLabel('Test case name', {exact: true}).fill('Recorded SPA');
+  await clickPanel('Create test from selected workflow');
+  await project.getByText('Test case saved.', {exact: true}).waitFor();
+  const event = panel.waitForEvent('download');
+  await clickPanel('Export pytest automation');
+  const path = await (await event).path();
+  if (!path) throw Error('No SPA automation package downloaded');
+  await new Promise<void>((resolve, reject) => {
+    const child = spawn(python, [fileURLToPath(new URL('./run_project_automation.py', import.meta.url)), path,
+      fixtureUrl, '1', 'spa'], {windowsHide: true});
+    let output = '';
+    child.stdout.on('data', chunk => output += chunk.toString());
+    child.stderr.on('data', chunk => output += chunk.toString());
+    child.once('error', reject);
+    child.once('close', code => code === 0 ? resolve() : reject(Error(output)));
+  });
+}, 70_000);
 
 it('authors and executes a saved two-page project, then repairs the locator through the library', async () => {
   const projects = () => panel.locator('details').filter({has: panel.getByText('Automation projects', {exact: true})});

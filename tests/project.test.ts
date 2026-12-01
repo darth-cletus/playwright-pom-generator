@@ -148,3 +148,54 @@ it('measures catalog import, page save, project switching and selected generatio
   expect(measure('resolve and generate', () => generateProject(project, suite))['test-manifest.json']).toBeTruthy();
   console.info('Project library timings in ms', JSON.stringify(timings));
 });
+
+it('proposes scoped recording candidates, reuses dynamic route targets, and never mutates the library during review', async () => {
+  const {recordingProposal} = await import('../src/core/project');
+  const project = newProject('Recording');
+  const saved = savePageSnapshot('Products', page('https://example.test/products/1', [
+    element('open', 'button:nth-child(1)'),
+  ]));
+  project.pages.push({...saved, routePattern: '/products/:id'});
+  const open = {action: 'click' as const, tag: 'button', approved: true,
+    locator: {strategy: 'css' as const, selector: 'button:nth-child(1)'}};
+  const workflow: Workflow = {schemaVersion: 2, name: 'recorded', steps: [
+    {...open, route: 'https://example.test/products/2?private=token'},
+    {...open, route: 'https://example.test/orders'},
+    {...open, route: 'https://example.test/orders?tab=summary'},
+  ]};
+  const proposal = recordingProposal(project, workflow, 'Recorded Products');
+  expect(project.pages).toHaveLength(1);
+  expect(project.workflows).toHaveLength(0);
+  expect(proposal.project.pages).toHaveLength(2);
+  expect(proposal.changes).toEqual([{page: 'Recorded /orders', route: '/orders', added: true, elements: ['button_1']}]);
+  expect(proposal.workflow.steps[0]).toMatchObject({page: saved.id, element: saved.model.elements[0].id});
+  expect(proposal.workflow.steps[1]).toEqual(proposal.workflow.steps[2]);
+  expect(JSON.stringify(proposal.project)).not.toContain('private=token');
+  const other = {...saved, id: newArtifactId(), routePattern: '/products/:sku'};
+  expect(() => recordingProposal({...project, pages: [...project.pages, other]}, workflow, 'Ambiguous')).toThrow(/ambiguous/);
+  expect(recordingProposal({...project, pages: [...project.pages, other]}, workflow, 'Resolved',
+    {0: {page: saved.id, element: saved.model.elements[0].id}}).project.workflows).toHaveLength(1);
+  expect(() => recordingProposal(project, {...workflow, steps: [{...open, route: 'https://example.test/new', approved: false}]},
+    'Unapproved')).toThrow(/Approve/);
+});
+
+it('renders reviewed navigation and popup transitions through the existing workflow generator', async () => {
+  const {workflowModel} = await import('../src/core/workflow');
+  const {generate} = await import('../src/core/python');
+  const target = {action: 'click' as const, tag: 'button', approved: true,
+    locator: {strategy: 'css' as const, selector: 'button:nth-child(1)'}};
+  const workflow: Workflow = {schemaVersion: 2, name: 'recorded', steps: [
+    {action: 'navigation', navigation: 'goto', path: '/search'},
+    {...target, popup: 'open'},
+    {action: 'navigation', navigation: 'wait', path: '/details'},
+    {...target, popup: 'close'},
+  ]};
+  const code = generate(workflowModel(workflow));
+  expect(code).toContain('self.page.goto(_pom_urljoin(self.page.url, "/search"))');
+  expect(code).toContain('with self.page.expect_popup()');
+  expect(code).toContain('_popup_page.wait_for_url(lambda url: _pom_urlsplit(url).path == "/details")');
+  expect(code).toContain('_popup_page.close()');
+  expect(generate(workflowModel(workflow), 'browser', generationProfiles[2])).toContain('async with self.page.expect_popup()');
+  expect(() => workflowModel({...workflow, steps: workflow.steps.slice(0, -1)})).toThrow(/Close the recorded popup/);
+  expect(() => workflowModel({...workflow, steps: [{action: 'navigation', navigation: 'goto', path: '//other.test'}]})).toThrow(/same-origin path/);
+});

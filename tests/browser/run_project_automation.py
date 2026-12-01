@@ -31,8 +31,12 @@ def workflow_page():
         )
     env = dict(
         os.environ,
-        POM_BASE_URL=base_url + "/product-search/v" + revision,
+        POM_BASE_URL=base_url
+        + {"popup": "/record-opener", "spa": "/record-spa"}.get(
+            expected, "/product-search/v" + revision
+        ),
         POM_PRODUCT="Laptop",
+        POM_SEARCH_TERM="Laptop",
         POM_MONITOR="Monitor",
         POM_KEYBOARD="Keyboard",
         POM_ABSENT="Unavailable",
@@ -51,7 +55,9 @@ def workflow_page():
     )
     print(result.stdout)
     print(result.stderr, file=sys.stderr)
-    if expected == "passing":
+    if expected in {"recorded", "popup", "spa"}:
+        assert result.returncode == 0 and "1 passed" in result.stdout
+    elif expected == "passing":
         assert result.returncode == 0 and "4 passed" in result.stdout
         print(
             "REPORT:"

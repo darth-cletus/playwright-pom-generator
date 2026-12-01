@@ -4,11 +4,11 @@ import {serializePage, type PageModel} from './model';
 import {defaultTestCase, generatePytest, readTestSuite, type TestCase, type TestCheck, type TestSuite} from './pytest';
 import {identifier} from './python-names';
 import {readPageModel} from './review';
-import {readWorkflow, workflowLimit, type RecordedStep, type Workflow} from './workflow';
+import {readRecordedStep, readWorkflow, recordingRoute, workflowLimit, workflowModel, type RecordedStep, type Workflow} from './workflow';
 
-export interface SavedPage {id: string; name: string; model: PageModel}
+export interface SavedPage {id: string; name: string; model: PageModel; routePattern?: string}
 type Interaction = Omit<RecordedStep, 'locator' | 'tag' | 'approved'>;
-export type ProjectStep = {action: 'navigation'} | (Interaction & {page: string; element: string});
+export type ProjectStep = {action: 'navigation'; navigation?: RecordedStep['navigation']; path?: string} | (Interaction & {page: string; element: string});
 export interface SavedWorkflow {id: string; name: string; steps: ProjectStep[]}
 export interface SavedDataset {id: string; name: string; variants: TestCase['variants']}
 export type SavedAssertion =
@@ -76,22 +76,30 @@ export function newProject(title: string): Project {
     fixture: 'workflow_page', profile: generationProfiles[0], pages: [], workflows: [], datasets: [], tests: [], suites: []};
 }
 
-function portableUrl(value: string) {
-  try {
-    const url = new URL(value);
-    return ['http:', 'https:'].includes(url.protocol) ? url.origin + url.pathname : '';
-  } catch {return '';}
+function routePattern(value: unknown): string | undefined {
+  if (value === undefined || value === '') return;
+  if (typeof value !== 'string' || value.length > 250 ||
+    !/^\/(?:[:a-zA-Z0-9_%.-]+(?:\/[:a-zA-Z0-9_%.-]+)*\/?)?$/.test(value) ||
+    value.split('/').some(part => part.includes(':') && !/^:[a-zA-Z][a-zA-Z0-9_]*$/.test(part))) {
+    throw Error('Enter an absolute URL path pattern with named segments such as /products/:id.');
+  }
+  return value;
 }
 
 export function pageMatchesUrl(page: SavedPage, url: string) {
-  const current = portableUrl(url);
-  return !!current && portableUrl(page.model.url) === current;
+  const current = recordingRoute(url), saved = recordingRoute(page.model.url);
+  if (!current || !saved) return false;
+  if (!page.routePattern) return current === saved;
+  const target = new URL(current), source = new URL(saved);
+  const actual = target.pathname.split('/'), expected = page.routePattern.split('/');
+  return target.origin === source.origin && actual.length === expected.length &&
+    expected.every((segment, index) => segment.startsWith(':') ? !!actual[index] : segment === actual[index]);
 }
 
 export function savePageSnapshot(title: string, scan: PageModel): SavedPage {
   const selected = scan.elements.filter(element => element.selected && !element.stale);
   if (!selected.length) throw Error('Select at least one available element before saving a page object.');
-  const model = readPageModel(serializePage({...scan, url: portableUrl(scan.url), elements: selected.map(element => ({...element, id: newArtifactId()}))}));
+  const model = readPageModel(serializePage({...scan, url: recordingRoute(scan.url) ?? '', elements: selected.map(element => ({...element, id: newArtifactId()}))}));
   return {id: newArtifactId(), name: name(title), model};
 }
 
@@ -112,7 +120,7 @@ export function resolveWorkflow(project: Project, record: SavedWorkflow): Workfl
     if (!candidate || element.stale || candidate.validation.status !== 'unique-target') {
       throw Error(`Workflow ${record.name} step ${index + 1} needs a unique locator on ${page.name}.`);
     }
-    return {action: step.action, key: step.key, parameter: step.parameter,
+    return {action: step.action, key: step.key, parameter: step.parameter, popup: step.popup,
       locator: candidate.locator, tag: element.tag, approved: true};
   })});
 }
@@ -121,7 +129,8 @@ export type SavedTarget = {page: string; element: string};
 export function recordingTargets(project: Project, step: RecordedStep): SavedTarget[] {
   if (!step.locator) return [];
   const key = locatorKey(step.locator);
-  return project.pages.flatMap(page => page.model.elements.filter(element => element.tag === step.tag &&
+  const pages = step.route ? project.pages.filter(page => pageMatchesUrl(page, step.route!)) : project.pages;
+  return pages.flatMap(page => page.model.elements.filter(element => element.tag === step.tag &&
     element.candidates.some(candidate => locatorKey(candidate.locator) === key))
     .map(element => ({page: page.id, element: element.id})));
 }
@@ -130,17 +139,69 @@ export function bindRecording(project: Project, workflow: Workflow, title: strin
   assignments: Readonly<Record<number, SavedTarget>> = {}): SavedWorkflow {
   const recording = readWorkflow(workflow);
   const steps = recording.steps.map((step, index): ProjectStep => {
-    if (step.action === 'navigation') return {action: 'navigation'};
+    if (step.action === 'navigation') return {action: 'navigation', ...(step.navigation ? {navigation: step.navigation, path: step.path} : {})};
     if (!step.approved || !step.locator) throw Error(`Approve recorded target for step ${index + 1}.`);
     const matches = recordingTargets(project, step);
     const target = assignments[index] ?? (matches.length === 1 ? matches[0] : undefined);
     if (!target) throw Error(`Step ${index + 1} has ${matches.length} saved matches. Assign its page and element explicitly.`);
     return {...target, action: step.action, ...(step.parameter ? {parameter: step.parameter} : {}),
-      ...(step.key ? {key: step.key} : {})};
+      ...(step.key ? {key: step.key} : {}), ...(step.popup ? {popup: step.popup} : {})};
   });
+  if (!steps.some(step => step.action !== 'navigation')) throw Error('Record at least one reviewed application action.');
   const saved = {id: newArtifactId(), name: name(title), steps};
-  resolveWorkflow(project, saved);
+  const resolved = resolveWorkflow(project, saved);
+  const executable = {...resolved, steps: resolved.steps.filter(step => step.action !== 'download')};
+  if (executable.steps.some(step => step.action !== 'navigation')) workflowModel(executable);
   return saved;
+}
+
+export function recordingProposal(project: Project, workflow: Workflow, title: string,
+  assignments: Readonly<Record<number, SavedTarget>> = {}) {
+  const pages = [...project.pages];
+  const targets = {...assignments};
+  const changes: {page: string; route: string; added: boolean; elements: string[]}[] = [];
+  const changesByPage = new Map<string, typeof changes[number]>();
+  const recording = readWorkflow(workflow);
+  for (const [index, step] of recording.steps.entries()) {
+    if (!step.locator || targets[index]) continue;
+    const route = step.route;
+    if (!route) throw Error(`Step ${index + 1} has no verified page association. Assign its saved target explicitly.`);
+    const scope = {...project, pages};
+    const matchingPages = pages.filter(page => pageMatchesUrl(page, route));
+    const matches = recordingTargets(scope, step);
+    if (matchingPages.length > 1 || matches.length > 1) {
+      throw Error(`Step ${index + 1} has ambiguous saved targets on ${new URL(route).pathname}. Assign its page and element explicitly.`);
+    }
+    if (matches.length === 1) {targets[index] = matches[0]; continue;}
+    // Re-validate the recorder's structural language before promoting a captured target.
+    const observed = readRecordedStep(step);
+    const match = matchingPages[0];
+    const path = new URL(route).pathname;
+    const pageName = 'Recorded ' + path;
+    const page = match ?? {id: newArtifactId(), name: pageName.slice(0, 100),
+      model: {url: route, className: 'RecordedPage', elements: []}};
+    const elementName = step.tag + '_' + (page.model.elements.length + 1);
+    const action = step.action === 'key' ? 'press' : step.action === 'download' ? 'click' : step.action;
+    if (action === 'navigation') continue;
+    const row: PageModel['elements'][number] = {id: newArtifactId(), name: elementName, label: elementName, tag: step.tag!,
+      action, selected: true, choice: null, candidates: [{
+        id: locatorKey(observed.locator!), locator: observed.locator!, score: 50, basis: 'Reviewed recorded target',
+        warnings: ['Depends on DOM order.'], explanations: [], validation: {method: 'dom-css', status: 'unique-target'},
+      }]};
+    const updated = {...page, model: {...page.model, elements: [...page.model.elements, row]}};
+    if (match) pages[pages.indexOf(match)] = updated;
+    else pages.push(updated);
+    let change = changesByPage.get(page.id);
+    if (!change) {
+      change = {page: page.name, route: path, added: !match, elements: []};
+      changesByPage.set(page.id, change);
+      changes.push(change);
+    }
+    change.elements.push(elementName);
+    targets[index] = {page: page.id, element: row.id};
+  }
+  const saved = bindRecording({...project, pages}, recording, title, targets);
+  return {changes, workflow: saved, project: {...project, pages, workflows: [...project.workflows, saved]}};
 }
 
 export function newProjectTest(project: Project, workflowId: string, title: string) {
@@ -197,9 +258,9 @@ export function affectedTests(project: Project, page: string, element?: string) 
 function readSteps(input: unknown): ProjectStep[] {
   return list(input, workflowLimit).map((source): ProjectStep => {
     const step = row(source);
-    if (step.action === 'navigation') return {action: 'navigation'};
+    if (step.action === 'navigation') return {action: 'navigation', ...(step.navigation === undefined ? {} : {navigation: step.navigation as RecordedStep['navigation'], path: step.path as string})};
     return {page: id(step.page), element: id(step.element), action: step.action as Interaction['action'],
-      key: step.key as Interaction['key'], parameter: step.parameter as Interaction['parameter']};
+      key: step.key as Interaction['key'], parameter: step.parameter as Interaction['parameter'], popup: step.popup as Interaction['popup']};
   });
 }
 
@@ -226,9 +287,11 @@ export function readProject(input: unknown): Project {
     pages: distinct(list(value.pages).map(entry => {
       const item = row(entry);
       const model = readPageModel(JSON.stringify(item.model));
-      model.url = portableUrl(model.url);
+      model.url = recordingRoute(model.url) ?? '';
       model.elements.forEach(element => id(element.id));
-      return {id: id(item.id), name: name(item.name), model};
+      const pattern = routePattern(item.routePattern);
+      if (pattern && !model.url) throw Error('A URL pattern needs an HTTP or HTTPS source page.');
+      return {id: id(item.id), name: name(item.name), model, ...(pattern ? {routePattern: pattern} : {})};
     })),
     workflows: distinct(list(value.workflows).map(entry => {
       const item = row(entry);

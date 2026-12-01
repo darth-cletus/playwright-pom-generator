@@ -1,18 +1,13 @@
 import {containsInContext, accessibleDocuments, openTrees} from './contexts';
 import {interactive, inspectable} from './elements';
+import {structuralSelector} from './candidates';
 import {createDomMatcher} from './validation';
 import type {Locator} from '../core/locator';
-import {readRecordedStep, workflowLimit, type RecordedAction, type RecordedStep, type RecordingEvent} from '../core/workflow';
+import {readRecordedStep, recordingRoute, workflowLimit, type RecordedAction, type RecordedStep, type RecordingEvent} from '../core/workflow';
 
 function structural(node: Element): Locator | undefined {
-  const segments: string[] = [];
-  for (let current: Element | null = node; current; current = current.parentElement) {
-    const parent = current.parentNode;
-    if (!parent || !('children' in parent) || !/^[a-z][a-z0-9-]{0,63}$/.test(current.localName) || segments.length >= 30) return;
-    const index = Array.prototype.indexOf.call(parent.children, current) + 1;
-    segments.unshift(`${current.localName}:nth-child(${index})`);
-  }
-  return {strategy: 'css', selector: segments.join(' > ')};
+  const selector = structuralSelector(node);
+  return selector.length <= 1024 ? {strategy: 'css', selector} : undefined;
 }
 
 function targetLocator(element: Element): Locator | undefined {
@@ -122,7 +117,7 @@ export class Recorder {
   navigation() {
     if (this.state !== 'recording') return;
     this.flush();
-    this.push({action: 'navigation'});
+    this.push({action: 'navigation', route: recordingRoute(location.href)});
   }
 
   assertion() {
@@ -192,7 +187,7 @@ export class Recorder {
       this.matcher ??= createDomMatcher(document);
       const matches = this.matcher(locator);
       if (matches.length !== 1 || matches[0] !== target) return;
-      return readRecordedStep({action, locator, tag: target.localName, key});
+      return {...readRecordedStep({action, locator, tag: target.localName, key}), route: recordingRoute(location.href)};
     } catch {
       return;
     }

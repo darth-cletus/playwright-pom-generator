@@ -22,7 +22,7 @@ import {ReportControls} from './reports';
 
 const settingsKey = 'locatorSettings';
 type PageIntent = 'scan' | 'inspect' | 'live' | 'record' | 'append-record';
-type SiteAccess = {site: string; intent: PageIntent; tab: number};
+type SiteAccess = {site: string; intent: PageIntent; tab: number; owner?: string};
 
 function App() {
   const [model, setModel] = useState<PageModel | null>(null);
@@ -171,7 +171,7 @@ function App() {
     }
   }
 
-  async function openPage(intent: PageIntent, approved?: SiteAccess, path?: ContextBoundary[]) {
+  async function openPage(intent: PageIntent, approved?: SiteAccess, path?: ContextBoundary[], owner = approved?.owner) {
     if (running.current || !settings) return;
     running.current = true;
     setBusy(true);
@@ -207,7 +207,7 @@ function App() {
           throw Error('Enable Allow access to file URLs in the extension details, then click the toolbar icon and scan again.');
         }
         if (site && !(await chrome.permissions.contains({origins: [site]}))) {
-          setSiteAccess({site, intent, tab: active.id});
+          setSiteAccess({site, intent, tab: active.id, owner});
           setError('Allow access to this site to continue.');
           return;
         }
@@ -218,7 +218,8 @@ function App() {
       if (intent === 'record' || intent === 'append-record') {
         const [current] = await chrome.tabs.query({active: true, currentWindow: true});
         if (current?.id !== active.id || current.url !== active.url) throw Error('The active page changed. Start recording again.');
-        recorder.start(active.id, url.origin, documentId, intent === 'append-record');
+        if (owner && intent === 'record') await recorder.startProject(active.id, url.origin, documentId, owner, active.windowId);
+        else recorder.start(active.id, url.origin, documentId, intent === 'append-record', undefined, url.origin + url.pathname);
         return;
       }
       if (tab !== active.id) {
@@ -358,7 +359,8 @@ function App() {
 
   return <>
     <h1>Page Object Generator</h1>
-    <Projects scan={model} workflow={recorder.workflow} download={download}/>
+    <Projects scan={model} workflow={recorder.workflow} download={download} recorder={recorder}
+      startRecording={project => void openPage('record', undefined, undefined, project)}/>
     {settings && <Settings settings={settings} onSave={saveSettings}/>}
     <RuntimeControls runtime={runtime} extensionId={chrome.runtime.id}/>
     <GenerationControls generation={generation} download={save} model={model}/>
