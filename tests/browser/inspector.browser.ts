@@ -965,7 +965,7 @@ it('correlates an authorized cross-origin frame with its owner and routes inspec
   expect(await row.count()).toBe(1);
   await expect.poll(() => row.getByRole('checkbox').isChecked()).toBe(false);
   await row.getByRole('checkbox').check();
-  expect(await panel.locator('textarea').inputValue()).toContain('external-payment');
+  expect(await panel.getByRole('textbox', {name: 'Python source preview', exact: true}).inputValue()).toContain('external-payment');
   const json = await download('Export JSON');
   expect(json).not.toContain('synthetic-scoped-payment-value');
   const exported = JSON.parse(json);
@@ -1303,7 +1303,7 @@ it('discovers, scopes and exports reusable components from the unpacked extensio
   await parentDefinition.getByRole('button', {name: 'Add nested instance'}).click();
   await expect.poll(() => parentDefinition.getByText('Nested components (1)', {exact: true}).count()).toBe(1);
   await clickPanel('Clear all');
-  expect(await panel.locator('textarea').inputValue()).toContain('root.get_by_role("button", name="See plans", exact=True)');
+  expect(await panel.getByRole('textbox', {name: 'Python source preview', exact: true}).inputValue()).toContain('root.get_by_role("button", name="See plans", exact=True)');
   const output = panel.waitForEvent('download');
   await clickPanel('Export Python package');
   const archive = await (await output).path();
@@ -1373,7 +1373,7 @@ it('pairs the actual extension with Python and validates selected locator eviden
     await picker.selectOption('');
     await clickPanel('Validate selected elements');
     await expect.poll(() => panel.getByText(/Validated 2 element/).count()).toBe(1);
-    expect(await panel.locator('textarea').inputValue()).toContain('page.get_by_test_id');
+    expect(await panel.getByRole('textbox', {name: 'Python source preview', exact: true}).inputValue()).toContain('page.get_by_test_id');
     const exported = await download('Export JSON');
     expect(exported).toContain('"method": "playwright"');
     expect(exported).not.toContain(token);

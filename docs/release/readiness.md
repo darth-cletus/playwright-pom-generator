@@ -28,7 +28,7 @@ The npm audit found critical test-toolchain advisories on the baseline. Updating
 
 ## Verification against the candidate
 
-POM-013 integrated authoring is a mandatory public release gate. Verify project isolation and preservation, two-page authoring and generation, locator repair, upgrade and recovery, installed browsers, supported platforms, and the exact archive. [POM-013 acceptance evidence](../pom-013-verification.md)
+POM-013 integrated authoring is a mandatory public release gate. The Windows candidate from `f608a48` passed all 48 Chromium checks against the extracted ZIP, including the two-page authoring and generation journey, an actual browser restart, backup import, locator repair, and project isolation. Upgrades with existing user data, installed browsers, and hosted platform verification remain open. [POM-013 acceptance evidence](../pom-013-verification.md)
 
 POM-011C adds PDF and XLSX cross-document validation. The Windows candidate from `4191a60` passed archive verification, a fresh companion wheel smoke and all 47 Chromium tests against the exact extracted ZIP. The local extension ZIP rebuilt byte for byte. Hosted Windows and Linux tests and installed-browser manual acceptance remain open. Public release remains no-go. [POM-011C verification](../pom-011c-verification.md)
 

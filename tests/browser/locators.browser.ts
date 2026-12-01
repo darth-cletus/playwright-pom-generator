@@ -565,7 +565,8 @@ it('keeps a panel override after renaming or toggling selection and restores aut
   const label = email.candidates.find(candidate => candidate.locator.strategy === 'label')!;
   await page.evaluate(model => {
     Object.assign(chrome, {
-      storage: {local: {get: async () => ({}), set: async () => {}}},
+      storage: {local: {get: async () => ({}), set: async () => {}},
+        onChanged: {addListener: () => {}, removeListener: () => {}}},
       tabs: {
         query: async () => [{id: 1, url: 'https://example.test/fixture'}],
         sendMessage: async () => model,
@@ -584,9 +585,9 @@ it('keeps a panel override after renaming or toggling selection and restores aut
   await root.getByLabel('Python element name').fill('Contact email');
   await root.getByRole('checkbox').uncheck();
   await root.getByRole('checkbox').check();
-  expect(await root.locator('textarea').inputValue()).toContain('self.contact_email = page.get_by_label');
+  expect(await root.getByRole('textbox', {name: 'Python source preview', exact: true}).inputValue()).toContain('self.contact_email = page.get_by_label');
   await root.getByLabel('Locator', {exact: true}).selectOption('');
-  expect(await root.locator('textarea').inputValue()).toContain('self.contact_email = page.get_by_test_id');
+  expect(await root.getByRole('textbox', {name: 'Python source preview', exact: true}).inputValue()).toContain('self.contact_email = page.get_by_test_id');
 });
 
 it('shows installation guidance if the side panel opens without extension storage', async () => {
