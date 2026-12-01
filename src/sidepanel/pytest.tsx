@@ -1,6 +1,7 @@
-import {useState} from 'react';
+﻿import {useState} from 'react';
 import {defaultTestCase, generatePytest, readTestSuite, type TestSuite} from '../core/pytest';
 import {pytestPackageZip} from '../core/python-package';
+import {CrossDocumentControls} from './cross-document';
 import {DocumentProfileControls} from './document-profile';
 import type {GenerationProfile} from '../core/generation-profile';
 import type {Workflow} from '../core/workflow';
@@ -59,6 +60,7 @@ export function PytestControls({workflow, profile, download}: {
     </label>
     <DocumentProfileControls format="pdf" draft={draft} update={update} download={download}/>
     <DocumentProfileControls format="xlsx" draft={draft} update={update} download={download}/>
+    <CrossDocumentControls workflow={workflow} draft={draft} update={update}/>
     <button onClick={() => void storage('save')}>Save test suite draft</button>
     <button onClick={() => void storage('load')}>Load test suite draft</button>
     <button onClick={() => void storage('delete')}>Delete saved test suite draft</button>

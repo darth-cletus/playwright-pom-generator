@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "artifacts": [
+    {
+      "id": "summary", "name": "Plan summary", "step": 2, "format": "pdf", "maxBytes": 100000,
+      "profile": {
+        "schemaVersion": 1, "requiredText": [], "checks": [],
+        "fields": [{"id": "effective", "type": "date", "required": true, "strategy": "label", "match": "Effective Date"}],
+        "tables": [{"id": "plans", "key": "plan", "columns": [
+          {"id": "plan", "type": "string", "header": "Plan ID"},
+          {"id": "premium", "type": "currency", "header": "Monthly Premium"},
+          {"id": "deductible", "type": "currency", "header": "Individual Deductible"}
+        ]}]
+      }
+    },
+    {
+      "id": "workbook", "name": "Plan workbook", "step": 3, "format": "xlsx", "maxBytes": 100000,
+      "profile": {
+        "schemaVersion": 1, "worksheets": ["Plans"], "formulas": "reject", "checks": [],
+        "fields": [{"id": "starts", "type": "date", "required": true, "sheet": "Plans", "cell": "E1"}],
+        "tables": [{"id": "rates", "sheet": "Plans", "range": "A1:C8", "key": ["identifier"], "columns": [
+          {"id": "identifier", "type": "string", "header": "Plan Identifier"},
+          {"id": "cost", "type": "decimal", "header": "Monthly Cost"},
+          {"id": "deductible", "type": "integer", "header": "Deductible"}
+        ]}]
+      }
+    }
+  ],
+  "assertions": [
+    {
+      "id": "plan_rates", "mode": "exact",
+      "left": {"artifact": "summary", "extraction": "plans"},
+      "right": {"artifact": "workbook", "extraction": "rates"},
+      "keys": [{"left": "plan", "right": "identifier", "caseInsensitive": true}],
+      "fields": [
+        {"left": "premium", "right": "cost", "operator": "equals", "tolerance": "0.01"},
+        {"left": "deductible", "right": "deductible", "operator": "equals"}
+      ],
+      "expectedCount": 3
+    },
+    {
+      "id": "coverage_start", "mode": "scalar",
+      "left": {"artifact": "summary"}, "right": {"artifact": "workbook"}, "keys": [],
+      "fields": [{"left": "effective", "right": "starts", "operator": "equals"}]
+    }
+  ]
+}

@@ -1,3 +1,5 @@
+import {readCrossDocumentPlan, type CrossDocumentPlan} from './cross-document';
+import crossDocumentRuntime from './cross_document.py?raw';
 import {resolveGeneration, type GenerationProfile} from './generation-profile';
 import {pdfDependency, pdfVariables, readPdfProfile, type PdfProfile} from './pdf-profile';
 import pdfRuntime from './pdf_validation.py?raw';
@@ -16,7 +18,7 @@ export type TestCheck =
   | {kind: 'count'; step: number; count: number};
 export interface TestDownload {maxBytes: number; sha256Variable?: string; pdf?: PdfProfile; xlsx?: XlsxProfile}
 export interface TestCase {name: string; workflow: Workflow; markers: string[]; variants: TestVariant[]; checks?: TestCheck[];
-  download?: TestDownload}
+  download?: TestDownload; crossDocument?: CrossDocumentPlan}
 export interface TestSuite {
   schemaVersion: 1;
   name: string;
@@ -57,7 +59,8 @@ export function workflowParameters(workflow: Workflow): string[] {
   return [...new Set(method.steps.flatMap(step => step.argument ? [step.argument] : []))];
 }
 
-function executableWorkflow(workflow: Workflow, download?: TestDownload): Workflow {
+function executableWorkflow(workflow: Workflow, download?: TestDownload, crossDocument?: CrossDocumentPlan): Workflow {
+  if (crossDocument) return {...workflow, steps: workflow.steps.slice(0, -crossDocument.artifacts.length)};
   if (!download) return workflow;
   if (workflow.steps.at(-1)?.action !== 'download') throw Error('Download checks require a terminal recorded download link.');
   return {...workflow, steps: workflow.steps.slice(0, -1)};
@@ -80,12 +83,12 @@ function documentVariables(download?: TestDownload) {
   return download?.pdf ? pdfVariables(download.pdf) : download?.xlsx ? xlsxVariables(download.xlsx) : [];
 }
 
-export function defaultTestCase(workflow: Workflow, terminalDownload = false): TestCase {
+export function defaultTestCase(workflow: Workflow, terminalDownload = false, crossDocument?: CrossDocumentPlan): TestCase {
   const reviewed = readWorkflow(workflow);
   const download = terminalDownload ? {maxBytes: 1_048_576} : undefined;
   return {name: reviewed.name, workflow: reviewed, markers: [], variants: [{id: 'default', variables:
-    Object.fromEntries(workflowParameters(executableWorkflow(reviewed, download)).map(parameter =>
-      [parameter, 'POM_' + parameter.toUpperCase()]))}], ...(download ? {download} : {})};
+    Object.fromEntries(workflowParameters(executableWorkflow(reviewed, download, crossDocument)).map(parameter =>
+      [parameter, 'POM_' + parameter.toUpperCase()]))}], ...(download ? {download} : {}), ...(crossDocument ? {crossDocument} : {})};
 }
 
 export function readTestSuite(value: unknown): TestSuite {
@@ -102,7 +105,9 @@ export function readTestSuite(value: unknown): TestSuite {
     }
     const workflow = readWorkflow(item.workflow);
     const download = readDownload(item.download);
-    const parameters = workflowParameters(executableWorkflow(workflow, download));
+    const crossDocument = item.crossDocument === undefined ? undefined : readCrossDocumentPlan(item.crossDocument, workflow);
+    if (download && crossDocument) throw Error('Choose terminal download checks or a cross-document plan for this case.');
+    const parameters = workflowParameters(executableWorkflow(workflow, download, crossDocument));
     const expected = new Set(documentVariables(download));
     const variants = item.variants.map(variant => {
       const variables = object(variant) ? variant.variables : undefined;
@@ -126,7 +131,7 @@ export function readTestSuite(value: unknown): TestSuite {
     });
     if (new Set(variants.map(variant => variant.id)).size !== variants.length) throw Error('Use distinct variant identifiers.');
     return {name: item.name, workflow, markers: [...new Set<string>(item.markers)].sort(), variants,
-      checks: readChecks(item.checks, workflow), ...(download ? {download} : {})};
+      checks: readChecks(item.checks, workflow), ...(download ? {download} : {}), ...(crossDocument ? {crossDocument} : {})};
   });
   if (new Set(cases.map(item => item.name)).size !== cases.length) throw Error('Use distinct test case names.');
   if (cases.reduce((sum, item) => sum + item.workflow.steps.length * item.variants.length, 0) > 6000) {
@@ -164,6 +169,8 @@ function testModule(test: TestCase, suite: TestSuite, async: boolean, navigation
   const errorClass = format === 'pdf' ? 'PdfValidationError' : 'XlsxValidationError';
   if (format) imports.push('import json as _document_json',
     `from pom_support.${format}_validation import ${errorClass}, validate_${format} as _validate_${format}`);
+  if (test.crossDocument) imports.push('import json as _document_json',
+    'from pom_support.cross_document import validate_cross_documents as _compare_documents, failure_summary as _comparison_failure');
   if (test.checks?.length) imports.push(`from playwright.${async ? 'async' : 'sync'}_api import expect`);
   if (!existing) {
     imports.push(`from pom_pages.${test.name} import RecordedWorkflow`);
@@ -174,7 +181,7 @@ function testModule(test: TestCase, suite: TestSuite, async: boolean, navigation
     `    pytest.param(${JSON.stringify(variant.variables)}${format ? ', ' + JSON.stringify(variant[`${format}Variables`] ?? {}) : ''}, id=${quote(variant.id)}),`);
   const lines = [...imports, '', '', valuesHelper, '', ...test.markers.map(marker => '@pytest.mark.' + marker),
     `@pytest.mark.parametrize("${format ? 'case_vars,_document_vars' : 'case_vars'}", [`, ...cases, '])',
-    `def test_${test.name}(${fixture}, case_vars${format ? ', _document_vars' : ''}${test.download ? ', tmp_path' : ''}):`,
+    `def test_${test.name}(${fixture}, case_vars${format ? ', _document_vars' : ''}${test.download || test.crossDocument ? ', tmp_path' : ''}):`,
     '    values = {parameter: _workflow_env(variable) for parameter, variable in case_vars.items()}'];
   const method = test.workflow.name;
   const safe = (indent: string, body: string[]) => [
@@ -190,6 +197,23 @@ function testModule(test: TestCase, suite: TestSuite, async: boolean, navigation
     return `${prefix}expect(${page}.${locator}).${assertion}`;
   });
   const artifact = (page: string) => {
+    const crossDocument = test.crossDocument;
+    if (crossDocument) {
+      const awaited = async ? 'await ' : '';
+      const body = crossDocument.artifacts.flatMap(artifact => {
+        const locator = pythonLocator(test.workflow.steps[artifact.step - 1].locator!, page);
+        return [`${async ? 'async ' : ''}with ${page}.expect_download() as _pending:`,
+          `    ${awaited}${page}.${locator}.click()`,
+          `_download = ${awaited}_pending.value`, `${awaited}_download.save_as(_paths[${quote(artifact.id)}])`];
+      });
+      const compare = '_compare_documents(_plan, _paths)';
+      return [`_plan = _document_json.loads(${quote(JSON.stringify(crossDocument))})`,
+        '_paths = {artifact["id"]: tmp_path / (artifact["id"] + "." + artifact["format"]) for artifact in _plan["artifacts"]}',
+        'try:', ...body.map(line => '    ' + line),
+        `    _result = ${async ? 'await asyncio.to_thread(_compare_documents, _plan, _paths)' : compare}`,
+        '    if _result["status"] != "passed":', '        pytest.fail(_comparison_failure(_result), pytrace=False)',
+        'finally:', '    for _path in _paths.values():', '        _path.unlink(missing_ok=True)'];
+    }
     if (!test.download) return [];
     const locator = pythonLocator(test.workflow.steps.at(-1)!.locator!, page);
     const awaited = async ? 'await ' : '';
@@ -245,8 +269,9 @@ export function generatePytest(suite: TestSuite, profile: GenerationProfile, sta
     throw Error('Standalone pytest needs a self-contained profile. Use an existing framework fixture for base classes or dependencies.');
   }
   const files: Record<string, string> = {};
-  const usesPdf = resolved.cases.some(test => !!test.download?.pdf);
-  const usesXlsx = resolved.cases.some(test => !!test.download?.xlsx);
+  const usesCrossDocument = resolved.cases.some(test => !!test.crossDocument);
+  const usesPdf = usesCrossDocument || resolved.cases.some(test => !!test.download?.pdf);
+  const usesXlsx = usesCrossDocument || resolved.cases.some(test => !!test.download?.xlsx);
   if (usesPdf || usesXlsx) {
     files['pom_support/__init__.py'] = '';
     files['pom_support/document_validation.py'] = documentRuntime.replace(/\r\n/g, '\n');
@@ -259,9 +284,11 @@ export function generatePytest(suite: TestSuite, profile: GenerationProfile, sta
       if (resolved.mode === 'existing') files['requirements-xlsx.txt'] = xlsxDependencies.join('\n') + '\n';
     }
   }
+  if (usesCrossDocument) files['pom_support/cross_document.py'] = crossDocumentRuntime.replace(/\r\n/g, '\n');
   for (const test of resolved.cases) {
+    if (test.crossDocument) files[`document-plans/${test.name}.json`] = JSON.stringify(test.crossDocument, null, 2) + '\n';
     if (resolved.mode === 'standalone') {
-      files[`pom_pages/${test.name}.py`] = generate(workflowModel(executableWorkflow(test.workflow, test.download)), 'browser', profile);
+      files[`pom_pages/${test.name}.py`] = generate(workflowModel(executableWorkflow(test.workflow, test.download, test.crossDocument)), 'browser', profile);
     }
     files[`tests/test_${test.name}.py`] = testModule(test, resolved, async, !!options.navigationPath);
   }
@@ -316,6 +343,7 @@ def pom_workflow_page(pom_base_url):
     `Register the generated markers in your existing pytest configuration: ${markers.join(', ') || 'none'}.`]),
   '', 'Use `python -m pytest --collect-only` to check discovery and `python -m pytest --junitxml=results.xml` for a local JUnit report.',
   'Treat reports and browser artifacts as sensitive. Use trusted dependencies and fixtures.',
+  ...(usesCrossDocument ? ['Compare local documents with python -m pom_support.cross_document document-plans/CASE.json PDF_ID=path.pdf XLSX_ID=path.xlsx.'] : []),
   ...(usesPdf ? ['PDF checks apply to the terminal Playwright download. Install the pinned parser dependency.',
     'In existing-framework mode, copy the pom_support package and install requirements-pdf.txt.'] : []),
   ...(usesXlsx ? ['XLSX checks apply to the terminal Playwright download. Install the pinned workbook parser dependencies.',

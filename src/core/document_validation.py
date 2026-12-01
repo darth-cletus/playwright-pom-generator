@@ -90,6 +90,27 @@ def matches(actual, expected, operator, tolerance=None):
     raise ValueError("Unsupported assertion operator")
 
 
+def exchange(fields, tables):
+    def record(values):
+        return {
+            name: [
+                str(value).lower() if isinstance(value, bool) else str(value),
+                kind,
+                location,
+            ]
+            for name, (value, kind, *location) in values.items()
+        }
+
+    return {
+        "schemaVersion": 1,
+        "status": "passed",
+        "fields": record(fields),
+        "tables": {
+            name: [record(row) for row in rows] for name, rows in tables.items()
+        },
+    }
+
+
 def worker(parser, error_type):
     if sys.platform.startswith("linux"):
         import resource
@@ -106,7 +127,9 @@ def worker(parser, error_type):
             raise error_type("file")
         if plan["profile"].get("schemaVersion") != 1:
             raise error_type("profile")
-        result = parser(body, plan["profile"], plan["values"])
+        result = parser(
+            body, plan["profile"], plan["values"], plan.get("extract", False)
+        )
     except error_type as exc:
         result = {
             "status": "failed",
@@ -119,10 +142,13 @@ def worker(parser, error_type):
     print(json.dumps(result))
 
 
-def validate_document(path, profile, values, worker_path, error_type, timeout=TIMEOUT):
+def validate_document(
+    path, profile, values, worker_path, error_type, timeout=TIMEOUT, *, extract=False
+):
     try:
         if (
-            path.is_symlink()
+            (extract and path.resolve(strict=True) != path.absolute())
+            or path.is_symlink()
             or not path.is_file()
             or not 0 < path.stat().st_size <= MAX_FILE_BYTES
         ):
@@ -133,7 +159,9 @@ def validate_document(path, profile, values, worker_path, error_type, timeout=TI
         raise error_type("file") from None
     if not 0 < len(body) <= MAX_FILE_BYTES:
         raise error_type("file")
-    plan = json.dumps({"profile": profile, "values": values}).encode("utf-8")
+    plan = json.dumps(
+        {"profile": profile, "values": values, "extract": extract}
+    ).encode("utf-8")
     if len(plan) > MAX_PLAN_BYTES:
         raise error_type("profile")
     safe_env = {

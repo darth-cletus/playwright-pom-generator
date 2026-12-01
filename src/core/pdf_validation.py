@@ -146,21 +146,23 @@ def extract_page(page, number, rules, regions):
     return page.extract_text(visitor_text=visit)
 
 
-def pdf_tables(extracted, rules):
+def pdf_tables(extracted, rules, *, extract=False):
     tables = {}
     for table in rules:
         key = table["id"]
         columns = table["columns"]
         expected = [shared.text_value(column["header"]) for column in columns]
         records = {}
+        found_header = False
         for page, text in extracted:
             in_table = False
-            for line in text.splitlines():
+            for line_number, line in enumerate(text.splitlines(), 1):
                 if "|" not in line:
                     in_table = False
                     continue
                 cells = [shared.text_value(cell) for cell in line.split("|")]
                 if cells == expected:
+                    found_header = True
                     in_table = True
                     continue
                 if not in_table:
@@ -172,14 +174,16 @@ def pdf_tables(extracted, rules):
                         typed(cell, column["type"], "normalize", key, page),
                         column["type"],
                         page,
+                        *((line_number,) if extract else ()),
                     )
                     for column, cell in zip(columns, cells)
+                    if not extract or cell
                 }
-                identity = record[table["key"]][0]
+                identity = len(records) if extract else record[table["key"]][0]
                 if identity in records:
                     raise PdfValidationError("ambiguous", key, page)
                 records[identity] = record
-        if not records:
+        if not records and not (extract and found_header):
             raise PdfValidationError("table", key)
         if "rowCount" in table and table["rowCount"] != len(records):
             raise PdfValidationError("assertion", key)
@@ -232,7 +236,7 @@ def check_results(profile, values, fields, tables):
             raise PdfValidationError("assertion", subject, page)
 
 
-def check_document(doc_bytes: bytes, profile, values):
+def check_document(doc_bytes: bytes, profile, values, extract=False):
     try:
         from pypdf import PdfReader
     except ImportError:
@@ -288,8 +292,12 @@ def check_document(doc_bytes: bytes, profile, values):
             if any(shared.text_value(prohibited) in content for content in normalized):
                 raise PdfValidationError("assertion")
     fields = pdf_fields(extracted, document, profile["fields"], regions)
-    tables = pdf_tables(extracted, profile["tables"])
+    tables = pdf_tables(extracted, profile["tables"], extract=extract)
     check_results(profile, values, fields, tables)
+    if extract:
+        return shared.exchange(
+            fields, {name: rows.values() for name, rows in tables.items()}
+        )
     return {
         "schemaVersion": 1,
         "status": "passed",
@@ -299,10 +307,16 @@ def check_document(doc_bytes: bytes, profile, values):
     }
 
 
-def validate_pdf(path: Path, profile: dict, values: dict):
+def validate_pdf(path: Path, profile: dict, values: dict, *, extract=False):
     """Validate a selected local PDF and return a redacted, versioned summary."""
     return shared.validate_document(
-        path, profile, values, Path(__file__), PdfValidationError, TIMEOUT
+        path,
+        profile,
+        values,
+        Path(__file__),
+        PdfValidationError,
+        TIMEOUT,
+        extract=extract,
     )
 
 

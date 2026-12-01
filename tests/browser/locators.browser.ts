@@ -10,6 +10,9 @@ import type {PageModel} from '../../src/core/model';
 import type * as helpers from './helpers';
 import {generationProfiles} from '../../src/core/generation-profile';
 import {defaultTestCase, generatePytest, type TestSuite} from '../../src/core/pytest';
+import {readCrossDocumentPlan} from '../../src/core/cross-document';
+import type {Workflow} from '../../src/core/workflow';
+import crossDocumentFixture from '../cross-document/plan.json';
 
 declare global {
   interface Window {
@@ -20,6 +23,30 @@ declare global {
 }
 
 let browser: Browser;
+
+it('compares real PDF and XLSX downloads in all generated pytest modes', () => {
+  const workflow: Workflow = {schemaVersion: 1, name: 'compare_plans', steps: [
+    {action: 'click', tag: 'button', locator: {strategy: 'css', selector: 'button:nth-child(1)'}, approved: true},
+    {action: 'download', tag: 'a', locator: {strategy: 'css', selector: 'a:nth-child(2)'}, approved: true},
+    {action: 'download', tag: 'a', locator: {strategy: 'css', selector: 'a:nth-child(3)'}, approved: true},
+  ]};
+  const plan = readCrossDocumentPlan(crossDocumentFixture, workflow);
+  const suite: TestSuite = {schemaVersion: 1, name: 'cross_document_suite', baseUrlVariable: 'POM_BASE_URL',
+    mode: 'standalone', fixture: 'paths', cases: [defaultTestCase(workflow, false, plan)]};
+  const sync = generatePytest(suite, generationProfiles[0]);
+  const async = generatePytest(suite, generationProfiles[2]);
+  const existing = generatePytest({...suite, mode: 'existing'}, generationProfiles[0]);
+  existing['pom_pages/__init__.py'] = sync['pom_pages/__init__.py'];
+  existing['pom_pages/compare_plans.py'] = sync['pom_pages/compare_plans.py'];
+  existing['tests/conftest.py'] = sync['tests/conftest.py'] +
+    '\nfrom pom_pages.compare_plans import RecordedWorkflow\n\n@pytest.fixture\ndef paths(pom_workflow_page):\n    return RecordedWorkflow(pom_workflow_page)\n';
+  const python = process.env.POM_PYTHON || (process.platform === 'win32' ? 'py' : 'python3');
+  const result = spawnSync(python, [fileURLToPath(new URL('../cross-document/run_generated_cross_document.py', import.meta.url))], {
+    input: JSON.stringify([sync, async, existing]), encoding: 'utf8', timeout: 100_000,
+  });
+  expect(result.status, result.error?.message ?? result.stdout + result.stderr).toBe(0);
+  expect(result.stdout.match(/Generated run verified:/g)).toHaveLength(6);
+}, 105_000);
 
 it('checks real XLSX downloads in generated sync, async and existing-fixture tests', () => {
   const workflow = {schemaVersion: 1 as const, name: 'review_workbook', steps: [

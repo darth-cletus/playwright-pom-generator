@@ -112,6 +112,8 @@ Review a workflow, open **Generate pytest suite**, and select **Add reviewed wor
 
 Extract a standalone project into its own directory. Install the generated requirements, run `python -m playwright install chromium`, and check discovery with `python -m pytest --collect-only`. Set the variables listed in the generated README before running `python -m pytest` against an application you are authorized to test. [Examples and verification](docs/pom-011-verification.md)
 
+To reconcile PDF and XLSX downloads in the same case, use **Configure cross-document assertions**. Export the pytest project to run the same comparisons with local files or real downloads. [Authoring, schema, and local command](docs/pom-011c-verification.md)
+
 ## Review completed pytest runs
 
 To review completed pytest runs in the extension, open **Test run history** and import the XML produced by `python -m pytest --junitxml=results.xml`. Select a saved run to filter results, compare a baseline, review run attachments, or export normalized results. Test and parameter names can contain sensitive data. [Reporting scope and retention](docs/pom-011f-verification.md)

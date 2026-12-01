@@ -28,6 +28,8 @@ The npm audit found critical test-toolchain advisories on the baseline. Updating
 
 ## Verification against the candidate
 
+POM-011C adds PDF and XLSX cross-document validation and extends the existing regression and candidate workflows. Its candidate, hosted, and manual checks are tracked in the milestone report. Public release gates remain open. [POM-011C verification](../pom-011c-verification.md)
+
 The local production build, 63 Vitest tests, 23 companion tests and Ruff check and format checks passed. All 40 Chromium tests passed in 105 seconds against the extracted `b10ff0b` ZIP. The suite covers the DEF-001 startup guard, SPA and context behavior, recording interruption, live companion evidence, and execution of generated sync and async Python and pytest projects. The package checks also cover wrong-commit and checksum rejection.
 
 The hosted candidate workflow built and verified the merge revision of the draft PR and uploaded the exact tested package. The first hosted Windows run revealed a temporary-directory path alias mismatch in the component ZIP test helper. The helper now canonicalizes the temporary root before checking extracted file paths. [Candidate workflow](https://github.com/darth-cletus/playwright-pom-generator/actions/runs/46230425056) [Initial Windows and Linux CI](https://github.com/darth-cletus/playwright-pom-generator/actions/runs/46230073300)

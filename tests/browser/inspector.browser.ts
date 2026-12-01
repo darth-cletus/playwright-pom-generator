@@ -1,3 +1,4 @@
+import crossDocumentFixture from '../cross-document/plan.json';
 import {spawn, spawnSync} from 'node:child_process';
 import {randomBytes} from 'node:crypto';
 import {cp, mkdir, mkdtemp, readFile, rm, writeFile} from 'node:fs/promises';
@@ -98,6 +99,59 @@ async function start() {
   await clickPanel('Start inspection');
   await expect.poll(() => section().getByRole('status').textContent()).toContain('Inspector active');
 }
+
+it('authors, saves, reloads and imports cross-document comparisons in the production panel', async () => {
+  const workflow = {schemaVersion: 1, name: 'compare_plans', steps: [
+    {action: 'click', tag: 'button', locator: {strategy: 'css', selector: 'button:nth-child(1)'}},
+    {action: 'download', tag: 'a', locator: {strategy: 'css', selector: 'a:nth-child(2)'}},
+    {action: 'download', tag: 'a', locator: {strategy: 'css', selector: 'a:nth-child(3)'}},
+  ]};
+  await panel.getByText('Record workflow', {exact: true}).click();
+  await panel.getByLabel('Import workflow JSON').setInputFiles({
+    name: 'reviewed.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(workflow)),
+  });
+  for (const step of [1, 2, 3]) await panel.getByLabel(`Approve recorded target for step ${step}`).check();
+  await panel.getByText('Generate pytest suite', {exact: true}).click();
+  await panel.getByText('Configure cross-document assertions', {exact: true}).click();
+  await clickPanel('Bind reviewed download step 2');
+  await clickPanel('Bind reviewed download step 3');
+  await panel.getByLabel('Artifact extraction JSON').fill(JSON.stringify(crossDocumentFixture.artifacts));
+  await panel.getByLabel('Left artifact').selectOption('summary');
+  await panel.getByLabel('Right artifact').selectOption('workbook');
+  await panel.getByLabel('Comparison mode').selectOption('exact');
+  await clickPanel('Add comparison');
+  const mappings = panel.getByLabel('Assertion mappings JSON');
+  await expect.poll(() => mappings.inputValue()).toContain('comparison_1');
+  await mappings.fill(JSON.stringify([{...crossDocumentFixture.assertions[0],
+    fields: [{left: 'premium', right: 'cost', operator: 'equals', tolerance: '-1'}]}]));
+  await panel.getByText('Use a nonnegative decimal tolerance for numeric equality.', {exact: true}).waitFor();
+  expect(await panelButton('Apply cross-document assertions').isEnabled()).toBe(false);
+  await mappings.fill(JSON.stringify(crossDocumentFixture.assertions));
+  await clickPanel('Apply cross-document assertions');
+  await panel.getByText('Cross-document assertions applied to the suite.', {exact: true}).waitFor();
+  await clickPanel('Save test suite draft');
+  await panel.getByText('Test suite draft saved.', {exact: true}).waitFor();
+  await panel.reload();
+  await panel.getByText('Generate pytest suite', {exact: true}).click();
+  await clickPanel('Load test suite draft');
+  await panel.getByText('Test suite draft loaded.', {exact: true}).waitFor();
+  const exported = panel.waitForEvent('download');
+  await clickPanel('Export test suite JSON');
+  const path = await (await exported).path();
+  expect(path).toBeTruthy();
+  await panel.getByLabel('Import test suite').setInputFiles(path!);
+  await panel.getByText('Test suite imported. Review the cases before generating.', {exact: true}).waitFor();
+  await panel.getByText('Configure cross-document assertions', {exact: true}).click();
+  await panel.getByLabel('Cross-document case', {exact: true}).selectOption('compare_plans');
+  const [assertion] = JSON.parse(await mappings.inputValue());
+  await mappings.fill(JSON.stringify([{...assertion, id: 'edited_comparison'}]));
+  await clickPanel('Apply cross-document assertions');
+  await clickPanel('Preview pytest project');
+  const preview = panel.getByRole('textbox', {name: 'Pytest file preview'});
+  await expect.poll(() => preview.inputValue()).toContain('edited_comparison');
+  expect(await preview.inputValue()).not.toContain('coverage_start');
+  await clickPanel('Delete saved test suite draft');
+}, 25_000);
 
 it.each([
   {name: 'PDF', helper: 'validate_pdf', requirement: 'pypdf==7.2.0'},

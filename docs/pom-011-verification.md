@@ -1,5 +1,7 @@
 # POM-011 verification
 
+POM-011C extends the suite with cross-document assertions and tracks its own acceptance evidence. [Verification](pom-011c-verification.md)
+
 Extension v0.11.0 adds pytest authoring and export from reviewed workflow snapshots. This is a partial milestone. The acceptance matrix tracks all 234 criteria, including missing capabilities and unverified release checks.
 
 ## Implementation status

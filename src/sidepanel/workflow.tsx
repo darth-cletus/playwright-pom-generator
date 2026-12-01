@@ -187,7 +187,7 @@ export function WorkflowControls({recorder, profile, open, ready, save, associat
         {step.locator && <details><summary>Target selector</summary><code>{pythonLocator(step.locator)}</code></details>}
         {step.locator && checked?.workflow === workflow && checked.epoch === observationEpoch && checked.results.has(index) &&
           <p>Playwright {checked.results.get(index)!.status} · Target identity unconfirmed</p>}
-        {step.locator && step.action !== 'download' && <label><input type="checkbox" checked={!!step.approved}
+        {step.locator && <label><input type="checkbox" checked={!!step.approved}
           onChange={event => change(workflow.steps.map((item, position) => position === index ?
             {...item, approved: event.target.checked} : item))}/> Approve recorded target for step {index + 1}</label>}
         {['fill', 'select', 'upload'].includes(step.action) && <label>Parameter for step {index + 1}

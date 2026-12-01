@@ -206,7 +206,7 @@ def typed(raw, kind, code, subject, native=False):
         raise XlsxValidationError(code, subject) from None
 
 
-def check_document(body, profile, values):
+def check_document(body, profile, values, extract=False):
     os.environ["OPENPYXL_LXML"] = "False"
     os.environ["OPENPYXL_DEFUSEDXML"] = "True"
     try:
@@ -342,6 +342,9 @@ def check_document(body, profile, values):
                     for column, col, value in cells
                     if value is not None and value != ""
                 }
+                if extract:
+                    records[row] = record
+                    continue
                 if any(key not in record for key in rule["key"]):
                     raise XlsxValidationError("missing", subject)
                 identity = tuple(record[key][0] for key in rule["key"])
@@ -352,6 +355,10 @@ def check_document(body, profile, values):
                 raise XlsxValidationError("assertion", subject)
             tables[subject] = (rule, records)
         evaluate_checks(profile["checks"], values, fields, tables)
+        if extract:
+            return shared.exchange(
+                fields, {name: rows.values() for name, (_, rows) in tables.items()}
+            )
         return {
             "schemaVersion": 1,
             "status": "passed",
@@ -394,9 +401,9 @@ def evaluate_checks(checks, values, fields, tables):
             raise XlsxValidationError("assertion", subject, row)
 
 
-def validate_xlsx(path, profile, values):
+def validate_xlsx(path, profile, values, *, extract=False):
     return shared.validate_document(
-        path, profile, values, Path(__file__), XlsxValidationError
+        path, profile, values, Path(__file__), XlsxValidationError, extract=extract
     )
 
 
