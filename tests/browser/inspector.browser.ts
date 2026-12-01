@@ -99,7 +99,10 @@ async function start() {
   await expect.poll(() => section().getByRole('status').textContent()).toContain('Inspector active');
 }
 
-it('applies a portable PDF profile to a reviewed download case in the production panel', async () => {
+it.each([
+  {name: 'PDF', helper: 'validate_pdf', requirement: 'pypdf==7.2.0'},
+  {name: 'XLSX', helper: 'validate_xlsx', requirement: 'openpyxl==3.1.5'},
+])('applies a portable $name profile to a reviewed download case in the production panel', async ({name, helper, requirement}) => {
   const suite = {
     schemaVersion: 1, name: 'pdf_suite', baseUrlVariable: 'POM_BASE_URL', mode: 'standalone', fixture: 'workflow_page',
     cases: [{
@@ -111,14 +114,14 @@ it('applies a portable PDF profile to a reviewed download case in the production
   };
   await panel.getByText('Generate pytest suite', {exact: true}).click();
   await panel.getByRole('textbox', {name: 'Test suite JSON'}).fill(JSON.stringify(suite));
-  await panel.getByText('Configure PDF download validation', {exact: true}).click();
+  await panel.getByText(`Configure ${name} download validation`, {exact: true}).click();
   await expect.poll(() => panel.getByLabel('Download case').inputValue()).toBe('download_plan');
-  await clickPanel('Apply PDF profile to download');
-  await panel.getByText('PDF profile applied to the selected download.', {exact: true}).waitFor();
+  await clickPanel(`Apply ${name} profile to download`);
+  await panel.getByText(`${name} profile applied to the selected download.`, {exact: true}).waitFor();
   await clickPanel('Preview pytest project');
-  await expect.poll(() => panel.getByRole('textbox', {name: 'Pytest file preview'}).inputValue()).toContain('validate_pdf');
+  await expect.poll(() => panel.getByRole('textbox', {name: 'Pytest file preview'}).inputValue()).toContain(helper);
   await panel.getByLabel('Pytest output file').selectOption('requirements.txt');
-  await expect.poll(() => panel.getByRole('textbox', {name: 'Pytest file preview'}).inputValue()).toContain('pypdf==7.2.0');
+  await expect.poll(() => panel.getByRole('textbox', {name: 'Pytest file preview'}).inputValue()).toContain(requirement);
 });
 
 it('imports actual pytest results, compares history and checks attachment persistence', async () => {

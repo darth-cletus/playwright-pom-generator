@@ -21,6 +21,38 @@ declare global {
 
 let browser: Browser;
 
+it('checks real XLSX downloads in generated sync, async and existing-fixture tests', () => {
+  const workflow = {schemaVersion: 1 as const, name: 'review_workbook', steps: [
+    {action: 'click' as const, tag: 'button', locator: {strategy: 'css' as const, selector: 'button:nth-child(1)'}, approved: true},
+    {action: 'download' as const, tag: 'a', locator: {strategy: 'css' as const, selector: 'a:nth-child(2)'}},
+  ]};
+  const suite: TestSuite = {schemaVersion: 1, name: 'xlsx_suite', baseUrlVariable: 'POM_BASE_URL', mode: 'standalone',
+    fixture: 'workflow_page', cases: [{...defaultTestCase(workflow, true), variants: [
+      {id: 'standard', variables: {}}, {id: 'alternate', variables: {},
+        xlsxVariables: {POM_REGION: 'POM_ALT_REGION', POM_PREMIUM: 'POM_ALT_PREMIUM'}},
+    ], download: {maxBytes: 100_000, xlsx: {schemaVersion: 1, formulas: 'reject', worksheets: ['Plans'], fields: [],
+      tables: [{id: 'plans', sheet: 'Plans', range: 'A1:C3', key: ['plan', 'region'], columns: [
+        {id: 'plan', header: 'Plan', type: 'string'}, {id: 'region', header: 'Region', type: 'string'},
+        {id: 'premium', header: 'Premium', type: 'currency'},
+      ]}], checks: [{target: {table: 'plans', column: 'premium', keyVariables: ['POM_PLAN', 'POM_REGION']},
+        operator: 'equals', variable: 'POM_PREMIUM'}]}}}]};
+  const sync = generatePytest(suite, generationProfiles[0]);
+  const async = generatePytest(suite, generationProfiles[2]);
+  const existing = generatePytest({...suite, mode: 'existing'}, generationProfiles[0]);
+  existing['pom_pages/__init__.py'] = sync['pom_pages/__init__.py'];
+  existing['pom_pages/review_workbook.py'] = sync['pom_pages/review_workbook.py'];
+  existing['tests/conftest.py'] = sync['tests/conftest.py'] +
+    '\nfrom pom_pages.review_workbook import RecordedWorkflow\n\n@pytest.fixture\ndef workflow_page(pom_workflow_page):\n    return RecordedWorkflow(pom_workflow_page)\n';
+  expect(sync['requirements.txt']).toContain('openpyxl==3.1.5');
+  expect(sync['requirements.txt']).not.toContain('pypdf');
+  const python = process.env.POM_PYTHON || (process.platform === 'win32' ? 'py' : 'python3');
+  const result = spawnSync(python, [fileURLToPath(new URL('../xlsx/run_generated_xlsx.py', import.meta.url))], {
+    input: JSON.stringify([sync, async, existing]), encoding: 'utf8', timeout: 65_000,
+  });
+  expect(result.status, result.error?.message ?? result.stdout + result.stderr).toBe(0);
+  expect(result.stdout.match(/2 passed/g)).toHaveLength(3);
+}, 70_000);
+
 it('validates real downloaded PDF records in generated sync, async and existing-fixture projects', () => {
   const workflow = {schemaVersion: 1 as const, name: 'review_plans', steps: [
     {action: 'click' as const, tag: 'button', locator: {strategy: 'css' as const, selector: 'button:nth-child(1)'}, approved: true},

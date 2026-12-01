@@ -31,13 +31,13 @@ jobs:
         with:
           python-version: '3.13'
       - run: python -m pip install -c companion/constraints.txt -e './companion[dev]'
-      - run: python -m ruff check companion scripts tests/pdf src/core/pdf_validation.py tests/browser/run_component_package.py
-      - run: python -m ruff format --check companion scripts tests/pdf src/core/pdf_validation.py tests/browser/run_component_package.py
+      - run: python -m ruff check companion scripts tests/pdf tests/xlsx src/core/document_validation.py src/core/pdf_validation.py src/core/xlsx_validation.py tests/browser/run_component_package.py
+      - run: python -m ruff format --check companion scripts tests/pdf tests/xlsx src/core/document_validation.py src/core/pdf_validation.py src/core/xlsx_validation.py tests/browser/run_component_package.py
       - run: npx playwright install --with-deps chromium
         if: runner.os == 'Linux'
       - run: npx playwright install chromium
         if: runner.os == 'Windows'
-      - run: python -m pytest companion tests/pdf -q -s
+      - run: python -m pytest companion tests/pdf tests/xlsx -q -s
       - run: npm run test:browser
         env:
           POM_PYTHON: python

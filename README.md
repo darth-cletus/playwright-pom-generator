@@ -120,6 +120,10 @@ To review completed pytest runs in the extension, open **Test run history** and 
 
 Add a reviewed workflow with a terminal download to a pytest suite. Open **Configure PDF download validation**, apply a profile to the case, then preview and export the project. On the machine running pytest, install the generated requirements and provide the expected values through the named environment variables. For an existing local PDF, use the exported runtime with an explicit file and profile. [PDF profiles and limitations](docs/pom-011a-verification.md)
 
+## Validate a downloaded workbook
+
+Add a terminal download case to a pytest suite, open **Configure XLSX download validation**, and apply a profile for the required worksheets, cells, or keyed table records. Export the project and supply expected values through environment variables. The exported helper also accepts an explicitly selected local workbook. [XLSX profiles and formula policies](docs/pom-011b-verification.md)
+
 ## Release candidates
 
 Use the [installation guide](docs/release/installation.md) to verify candidate files, load an unpacked Chrome build, or install the optional companion. The [readiness report](docs/release/readiness.md) records the supported scope and open gates.
