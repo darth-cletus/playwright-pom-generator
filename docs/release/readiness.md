@@ -28,6 +28,8 @@ The npm audit found critical test-toolchain advisories on the baseline. Updating
 
 ## Verification against the candidate
 
+POM-013 integrated authoring is a mandatory public release gate. Verify project isolation and preservation, two-page authoring and generation, locator repair, upgrade and recovery, installed browsers, supported platforms, and the exact archive. [POM-013 acceptance evidence](../pom-013-verification.md)
+
 POM-011C adds PDF and XLSX cross-document validation. The Windows candidate from `4191a60` passed archive verification, a fresh companion wheel smoke and all 47 Chromium tests against the exact extracted ZIP. The local extension ZIP rebuilt byte for byte. Hosted Windows and Linux tests and installed-browser manual acceptance remain open. Public release remains no-go. [POM-011C verification](../pom-011c-verification.md)
 
 The local production build, 63 Vitest tests, 23 companion tests and Ruff check and format checks passed. All 40 Chromium tests passed in 105 seconds against the extracted `b10ff0b` ZIP. The suite covers the DEF-001 startup guard, SPA and context behavior, recording interruption, live companion evidence, and execution of generated sync and async Python and pytest projects. The package checks also cover wrong-commit and checksum rejection.

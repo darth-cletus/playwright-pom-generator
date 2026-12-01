@@ -1,3 +1,4 @@
+import {Projects} from './projects';
 import {useEffect, useRef, useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {defaultSettings, parseSettings, selectedCandidate, type LocatorSettings} from '../core/locator';
@@ -357,6 +358,7 @@ function App() {
 
   return <>
     <h1>Page Object Generator</h1>
+    <Projects scan={model} workflow={recorder.workflow} download={download}/>
     {settings && <Settings settings={settings} onSave={saveSettings}/>}
     <RuntimeControls runtime={runtime} extensionId={chrome.runtime.id}/>
     <GenerationControls generation={generation} download={save} model={model}/>

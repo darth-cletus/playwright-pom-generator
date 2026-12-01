@@ -15,7 +15,7 @@ export interface RecordedStep {
   parameter?: string;
   approved?: boolean;
 }
-export interface Workflow {schemaVersion: 1; name: string; description?: string; steps: RecordedStep[]}
+export interface Workflow {schemaVersion: 1 | 2; name: string; description?: string; steps: RecordedStep[]}
 export type RecordingCommand = {version: 1; session: string; type: 'start' | 'pause' | 'resume' | 'stop' | 'assert'};
 export type RecordingEvent =
   | {version: 1; session: string; type: 'step'; sequence: number; step: RecordedStep}
@@ -39,13 +39,13 @@ function readLocator(value: unknown, depth = 0): Locator | undefined {
   }
 }
 
-export function readRecordedStep(value: unknown): RecordedStep {
+export function readRecordedStep(value: unknown, portable = false): RecordedStep {
   if (!object(value) || typeof value.action !== 'string' || !(actions as readonly string[]).includes(value.action)) {
     throw Error('Unsupported workflow action.');
   }
   const action = value.action as RecordedAction;
   if (action === 'navigation') return {action};
-  const locator = readLocator(value.locator);
+  const locator = portable && locatorIsValid(value.locator as Locator) ? value.locator as Locator : readLocator(value.locator);
   if (!locator || !locatorIsValid(locator) || typeof value.tag !== 'string' || !/^[a-z][a-z0-9-]{0,63}$/.test(value.tag)) {
     throw Error('Invalid workflow target.');
   }
@@ -59,13 +59,13 @@ export function readRecordedStep(value: unknown): RecordedStep {
 }
 
 export function readWorkflow(value: unknown): Workflow {
-  if (!object(value) || value.schemaVersion !== 1 || !validName(value.name) ||
+  if (!object(value) || (value.schemaVersion !== 1 && value.schemaVersion !== 2) || !validName(value.name) ||
     !Array.isArray(value.steps) || value.steps.length > workflowLimit) throw Error('Invalid workflow file.');
   if (value.description !== undefined && (typeof value.description !== 'string' || value.description.length > 300)) {
     throw Error('Use a workflow description under 300 characters.');
   }
-  return {schemaVersion: 1, name: value.name, ...(typeof value.description === 'string' ? {description: value.description} : {}),
-    steps: value.steps.map(readRecordedStep)};
+  return {schemaVersion: value.schemaVersion, name: value.name, ...(typeof value.description === 'string' ? {description: value.description} : {}),
+    steps: value.steps.map(step => readRecordedStep(step, value.schemaVersion === 2))};
 }
 
 export function workflowModel(workflow: Workflow): PageModel {

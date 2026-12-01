@@ -1,3 +1,4 @@
+import type {Project} from '../../src/core/project';
 import crossDocumentFixture from '../cross-document/plan.json';
 import {spawn, spawnSync} from 'node:child_process';
 import {randomBytes} from 'node:crypto';
@@ -43,9 +44,12 @@ beforeAll(async () => {
   const scoped = await readFile(new URL('../../fixtures/contexts.html', import.meta.url));
   const nested = await readFile(new URL('../../fixtures/context-frame.html', import.meta.url));
   const workflow = await readFile(new URL('../../fixtures/workflow.html', import.meta.url));
+  const productSearch = await readFile(new URL('../../fixtures/product-search.html', import.meta.url));
+  const productResults = await readFile(new URL('../../fixtures/product-results.html', import.meta.url));
   server = createServer((request, response) => {
     response.setHeader('Content-Type', 'text/html; charset=utf-8');
-    response.end(request.url === '/workflow' ? workflow : request.url === '/login' ? login : request.url?.startsWith('/components') ? components :
+    response.end(request.url?.startsWith('/product-search') ? productSearch : request.url?.startsWith('/product-results') ? productResults :
+      request.url === '/workflow' ? workflow : request.url === '/login' ? login : request.url?.startsWith('/components') ? components :
       request.url?.startsWith('/dynamic') ? dynamic :
       request.url?.startsWith('/contexts') ? scoped :
       request.url?.startsWith('/context-') ? nested : fixture);
@@ -65,6 +69,11 @@ beforeAll(async () => {
   manifest.permissions.push('webNavigation');
   manifest.optional_permissions = manifest.optional_permissions.filter((permission: string) => permission !== 'webNavigation');
   await writeFile(manifestPath, JSON.stringify(manifest));
+  await launchExtension();
+});
+
+async function launchExtension() {
+  const extension = join(temp, 'extension');
   debugPort = await freePort();
   context = await chromium.launchPersistentContext(join(temp, 'profile'), {
     channel: 'chromium', headless: true, viewport: {width: 1050, height: 760},
@@ -73,7 +82,7 @@ beforeAll(async () => {
   });
   const worker = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker');
   extensionUrl = worker.url().replace(/\/background\.js$/, '/sidepanel.html');
-});
+}
 
 beforeEach(async () => {
   const old = context.pages();
@@ -99,6 +108,205 @@ async function start() {
   await clickPanel('Start inspection');
   await expect.poll(() => section().getByRole('status').textContent()).toContain('Inspector active');
 }
+
+it('authors and executes a saved two-page project, then repairs the locator through the library', async () => {
+  const projects = () => panel.locator('details').filter({has: panel.getByText('Automation projects', {exact: true})});
+  const input = (name: string) => projects().getByLabel(name, {exact: true});
+  const status = (message: string) => panel.getByText(message, {exact: true}).waitFor();
+  const openProjects = () => panel.getByText('Automation projects', {exact: true}).click();
+  async function selected(label: string, text: string) {
+    await projects().getByRole('combobox', {name: label}).selectOption({label: text});
+  }
+  async function scan() {
+    await app.bringToFront();
+    await clickPanel('Scan active page');
+    await panel.getByLabel('Python class').waitFor();
+  }
+  async function rename(label: string, value: string) {
+    const line = panel.locator('article').filter({has: panel.getByRole('checkbox', {name: label, exact: true})});
+    await line.getByLabel('Python element name').fill(value);
+  }
+  async function savePage(name: string) {
+    await input('Page object name').fill(name);
+    await clickPanel('Save current scan as new page object');
+    await status('Page object saved.');
+  }
+  async function exportZip() {
+    const event = panel.waitForEvent('download');
+    await clickPanel('Export pytest automation');
+    const result = await (await event).path();
+    if (!result) throw Error('No automation package downloaded');
+    return result;
+  }
+  async function run(zip: string, revision: string, outcome: string) {
+    return await new Promise<string>((resolve, reject) => {
+      const child = spawn(python, [fileURLToPath(new URL('./run_project_automation.py', import.meta.url)),
+        zip, fixtureUrl, revision, outcome], {windowsHide: true});
+      let out = '', error = '';
+      child.stdout.on('data', chunk => out += chunk.toString());
+      child.stderr.on('data', chunk => error += chunk.toString());
+      child.once('error', reject);
+      child.once('close', code => code === 0 ? resolve(out) : reject(Error(out + error)));
+    });
+  }
+  async function editProject(edit: (value: Project) => void) {
+    const title = panel.getByText('Edit project definitions as JSON', {exact: true});
+    if (!(await title.evaluate(element => (element.parentElement as HTMLDetailsElement).open))) await title.click();
+    await clickPanel('Open project definitions');
+    const field = panel.getByLabel('Project definition JSON');
+    const value: Project = JSON.parse(await field.inputValue());
+    edit(value);
+    await field.fill(JSON.stringify(value));
+    await clickPanel('Apply project definitions');
+    await status('Project definitions saved.');
+    return value;
+  }
+
+  await app.goto(fixtureUrl + '/product-search');
+  await openProjects();
+  await input('Project name').fill('Product Search Automation');
+  await clickPanel('Create project');
+  await status('Project created.');
+  await scan();
+  await rename('Product', 'search_input');
+  await rename('Search products', 'search_button');
+  await clickPanel('Select all');
+  await savePage('SearchPage');
+
+  await app.getByLabel('Product').fill('Laptop');
+  await app.getByRole('button', {name: 'Search products'}).click();
+  await app.waitForURL('**/product-results?*');
+  await scan();
+  await rename('Matching product count', 'result_count');
+  await rename('Submitted product', 'submitted_product');
+  await rename('Matching product', 'result_item');
+  await start();
+  await section().locator('select').first().selectOption('exact');
+  await app.getByRole('heading', {name: 'Product results'}).hover();
+  await expect.poll(() => target().textContent()).toContain('h1');
+  await clickPanel('Add target');
+  await rename('Product results', 'results_heading');
+  await clickPanel('Stop inspection');
+  await clickPanel('Select all');
+  await savePage('ResultsPage');
+
+  await panel.reload();
+  await openProjects();
+  await panel.getByRole('heading', {name: 'Product Search Automation'}).waitFor();
+  await selected('Saved page object', 'SearchPage');
+  await selected('Saved page object', 'ResultsPage');
+  await input('Workflow name').fill('SearchForProduct');
+  await clickPanel('Create workflow');
+  await status('Workflow created.');
+  async function step(page: string, element: string, action: string, parameter = '') {
+    await selected('Saved page object', page);
+    await selected('Saved element', element);
+    await selected('Step action', action);
+    await input('Step parameter').fill(parameter);
+    await clickPanel('Add step using saved element');
+    await status('Workflow step added.');
+  }
+  await step('SearchPage', 'search_input', 'fill', 'search_term');
+  await step('SearchPage', 'search_button', 'click');
+  await step('ResultsPage', 'results_heading', 'assert');
+  await input('Test case name').fill('VerifyProductSearch');
+  await clickPanel('Create test from selected workflow');
+  await status('Test case saved.');
+  await input('Test case name').fill('VerifyNoProduct');
+  await clickPanel('Create test from selected workflow');
+  await status('Test case saved.');
+  await input('Test suite name').fill('ProductSearchRegression');
+  await clickPanel('Create test suite');
+  await status('Test suite created.');
+  for (const name of ['verifyproductsearch', 'verifynoproduct']) {
+    const member = panel.getByRole('checkbox', {name, exact: true});
+    await member.click();
+    await expect.poll(() => member.isChecked()).toBe(true);
+  }
+  const initial = await editProject(project => {
+    project.profile.options.timeoutMs = 1500;
+    const results = project.pages.find(page => page.name === 'ResultsPage')!;
+    const count = results.model.elements.find(element => element.name === 'result_count')!;
+    for (const test of project.tests) {
+      const positive = test.definition.name === 'verifyproductsearch';
+      const submitted = results.model.elements.find(element => element.name === 'submitted_product')!;
+      const item = results.model.elements.find(element => element.name === 'result_item')!;
+      test.assertions = [{kind: 'text', page: results.id, element: count.id, variable: positive ? 'POM_ONE' : 'POM_ZERO'},
+        {kind: 'text', page: results.id, element: submitted.id, parameter: 'search_term'},
+        {kind: positive ? 'visible' : 'hidden', page: results.id, element: item.id}];
+      const dataset = project.datasets.find(item => item.id === test.dataset)!;
+      dataset.variants = (positive ? ['PRODUCT', 'MONITOR', 'KEYBOARD'] : ['ABSENT']).map(value => ({
+        id: value.toLowerCase(), variables: {search_term: 'POM_' + value},
+      }));
+    }
+  });
+  await selected('Generate test or suite', 'ProductSearchRegression');
+  const original = await exportZip();
+  const passed = await run(original, '1', 'passing');
+  await run(original, '1', 'wrong');
+  await run(original, '2', 'broken');
+  await app.goto(fixtureUrl + '/product-search/v2');
+  await scan();
+  await rename('Find products', 'new_search_button');
+  await selected('Saved page object', 'SearchPage');
+  await selected('Saved element', 'search_button');
+  await selected('Scanned replacement element', 'new_search_button');
+  await clickPanel('Update saved element locator');
+  await status('Saved element locator updated.');
+  expect(await panelButton('Delete saved page').isEnabled()).toBe(false);
+  await input('Page object name').fill('UpdatedSearchPage');
+  await clickPanel('Rename saved page');
+  await status('Page object renamed.');
+  await run(await exportZip(), '2', 'passing');
+  await selected('Project Python profile', 'Basic asynchronous');
+  await status('Project generation profile saved.');
+  await run(await exportZip(), '2', 'passing');
+  const updated = await editProject(project => {
+    project.mode = 'existing';
+    project.profile.options.execution = 'sync';
+  });
+  await run(await exportZip(), '2', 'passing');
+  expect(updated.pages.find(page => page.name === 'UpdatedSearchPage')?.id).toBe(initial.pages[0].id);
+  expect(updated.workflows[0].steps[1]).toEqual(initial.workflows[0].steps[1]);
+
+  const report = passed.match(/^REPORT:(.*)$/m)?.[1];
+  expect(report).toBeTruthy();
+  const xml = Buffer.from(report!, 'base64');
+  await panel.getByText('Test run history', {exact: true}).click();
+  await panel.getByLabel('Import JUnit XML').setInputFiles({
+    name: 'product-search.xml', mimeType: 'application/xml', buffer: xml,
+  });
+  await panel.getByText(/4 passed.*0 failed/).waitFor();
+  await clickPanel('Delete saved run');
+  await clickPanel('Confirm delete saved run and attachments');
+
+  const originalProject = await panel.getByLabel('Active project').inputValue();
+  await input('Project name').fill('Independent Project');
+  await clickPanel('Create project');
+  await status('Project created.');
+  await savePage('SearchPage');
+  await panel.getByLabel('Active project').selectOption(originalProject);
+  await status('Project switched.');
+  await selected('Saved page object', 'UpdatedSearchPage');
+
+  const backup = await download('Export automation project');
+  await panel.getByLabel('Import automation project').setInputFiles({name: 'project.json',
+    mimeType: 'application/json', buffer: Buffer.from(backup)});
+  await status('Project imported as an independent copy.');
+  expect(await panel.getByLabel('Active project').inputValue()).not.toBe(originalProject);
+  await panel.getByLabel('Active project').selectOption(originalProject);
+  await status('Project switched.');
+  await context.close();
+  await launchExtension();
+  panel = await context.newPage();
+  panel.setDefaultTimeout(4000);
+  await panel.goto(extensionUrl);
+  await openProjects();
+  await selected('Saved page object', 'UpdatedSearchPage');
+  await selected('Saved page object', 'ResultsPage');
+  await selected('Saved workflow', 'SearchForProduct');
+  await selected('Saved test suite', 'ProductSearchRegression');
+}, 180_000);
 
 it('authors, saves, reloads and imports cross-document comparisons in the production panel', async () => {
   const workflow = {schemaVersion: 1, name: 'compare_plans', steps: [

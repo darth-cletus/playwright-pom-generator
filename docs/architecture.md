@@ -1,5 +1,7 @@
 # Locator engine architecture
 
+The project catalog owns reusable automation definitions and assembles existing pytest models by reference at generation time. [Project authoring decision](decisions/0014-project-automation-authoring.md)
+
 Cross-document pytest cases compose reviewed download bindings and versioned extraction profiles. The exported Python workers exchange bounded typed records with a shared comparator. [Cross-document decision](decisions/0013-cross-document-validation.md)
 
 The content script orchestrates a scan of the top-level document. Discovery covers the existing native controls and content-editable elements, plus additional interactive ARIA roles such as switches, tabs, and menu items. Static headings, images, dialogs, and tables are available for role analysis and validation. The scan still focuses on interactive controls.

@@ -1,5 +1,7 @@
 # Current state
 
+POM-013 introduces local automation projects with a page object library, reusable workflows and integrated pytest export. [Integrated authoring verification](pom-013-verification.md)
+
 POM-011C adds cross-document PDF and XLSX assertions to reviewed pytest suites and the exported local validation runtime. [Cross-document verification](pom-011c-verification.md)
 
 POM-011B adds XLSX checks for selected cells and bounded table ranges in generated pytest projects and a local workbook command. PDF and XLSX share normalization, comparison and worker transport. [XLSX verification](pom-011b-verification.md)

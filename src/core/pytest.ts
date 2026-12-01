@@ -8,14 +8,17 @@ import {readXlsxProfile, xlsxDependencies, xlsxVariables, type XlsxProfile} from
 import xlsxRuntime from './xlsx_validation.py?raw';
 import {generate, pythonLocator, quote} from './python';
 import {identifier} from './python-names';
+import {locatorIsValid, type Locator} from './locator';
 import {readWorkflow, workflowModel, type Workflow} from './workflow';
 
 export interface TestVariant {id: string; variables: Record<string, string>; pdfVariables?: Record<string, string>; xlsxVariables?: Record<string, string>}
+type CheckTarget = {step: number} | {locator: Locator};
 export type TestCheck =
-  | {kind: 'visible' | 'hidden'; step: number}
+  | ({kind: 'visible' | 'hidden'} & CheckTarget)
   | {kind: 'title'; variable: string}
-  | {kind: 'text'; step: number; variable: string}
-  | {kind: 'count'; step: number; count: number};
+  | {kind: 'url'; variable: string}
+  | ({kind: 'text'} & ({variable: string} | {parameter: string}) & CheckTarget)
+  | ({kind: 'count'; count: number} & CheckTarget);
 export interface TestDownload {maxBytes: number; sha256Variable?: string; pdf?: PdfProfile; xlsx?: XlsxProfile}
 export interface TestCase {name: string; workflow: Workflow; markers: string[]; variants: TestVariant[]; checks?: TestCheck[];
   download?: TestDownload; crossDocument?: CrossDocumentPlan}
@@ -36,20 +39,24 @@ const prohibitedFixtures = new Set(['case_id', 'case_vars', 'request', 'pytestco
   'capsys', 'capfd', 'record_property', 'pom_workflow_page']);
 const prohibitedMarkers = new Set(['parametrize', 'usefixtures', 'filterwarnings', 'skip', 'skipif', 'xfail', 'asyncio']);
 
-function readChecks(value: unknown, workflow: Workflow): TestCheck[] {
+function readChecks(value: unknown, workflow: Workflow, parameters: string[]): TestCheck[] {
   if (value === undefined) return [];
   if (!Array.isArray(value) || value.length > 20) throw Error('Use at most 20 test checks per case.');
   return value.map(check => {
     if (!object(check)) throw Error('Invalid test check.');
-    if (check.kind === 'title' && environment(check.variable)) return {kind: check.kind, variable: check.variable};
-    const {step} = check;
-    if (typeof step !== 'number' || !Number.isSafeInteger(step) || step < 1 || !workflow.steps[step - 1]?.locator) {
-      throw Error('Choose a recorded target step for the test check.');
-    }
-    if (check.kind === 'text' && environment(check.variable)) return {kind: check.kind, step, variable: check.variable};
+    if ((check.kind === 'title' || check.kind === 'url') && environment(check.variable)) return {kind: check.kind, variable: check.variable};
+    const {step, locator} = check;
+    const target: CheckTarget = workflow.schemaVersion === 2 && step === undefined && locatorIsValid(locator as Locator)
+      ? {locator: locator as Locator}
+      : typeof step === 'number' && Number.isSafeInteger(step) && step >= 1 && workflow.steps[step - 1]?.locator
+        ? {step} : (() => {throw Error('Choose a recorded target step or a valid saved locator for the test check.');})();
+
+    if (check.kind === 'text' && environment(check.variable)) return {kind: check.kind, ...target, variable: check.variable};
+    if (check.kind === 'text' && workflow.schemaVersion === 2 && typeof check.parameter === 'string' &&
+      parameters.includes(check.parameter)) return {kind: check.kind, ...target, parameter: check.parameter};
     if (check.kind === 'count' && typeof check.count === 'number' && Number.isSafeInteger(check.count) &&
-      check.count >= 0 && check.count <= 10000) return {kind: check.kind, step, count: check.count};
-    if (check.kind === 'visible' || check.kind === 'hidden') return {kind: check.kind, step};
+      check.count >= 0 && check.count <= 10000) return {kind: check.kind, ...target, count: check.count};
+    if (check.kind === 'visible' || check.kind === 'hidden') return {kind: check.kind, ...target};
     throw Error('Unsupported test check or expected value.');
   });
 }
@@ -131,7 +138,7 @@ export function readTestSuite(value: unknown): TestSuite {
     });
     if (new Set(variants.map(variant => variant.id)).size !== variants.length) throw Error('Use distinct variant identifiers.');
     return {name: item.name, workflow, markers: [...new Set<string>(item.markers)].sort(), variants,
-      checks: readChecks(item.checks, workflow), ...(download ? {download} : {}), ...(crossDocument ? {crossDocument} : {})};
+      checks: readChecks(item.checks, workflow, parameters), ...(download ? {download} : {}), ...(crossDocument ? {crossDocument} : {})};
   });
   if (new Set(cases.map(item => item.name)).size !== cases.length) throw Error('Use distinct test case names.');
   if (cases.reduce((sum, item) => sum + item.workflow.steps.length * item.variants.length, 0) > 6000) {
@@ -161,7 +168,7 @@ def pom_base_url():
     return value
 `;
 
-function testModule(test: TestCase, suite: TestSuite, async: boolean, navigation: boolean) {
+function testModule(test: TestCase, suite: TestSuite, async: boolean, navigation: boolean, fixturePage: boolean) {
   const existing = suite.mode === 'existing';
   const imports = ['import os', ...(async ? ['import asyncio'] : []), '', 'import pytest'];
   if (test.download?.sha256Variable) imports.unshift('import hashlib');
@@ -172,7 +179,7 @@ function testModule(test: TestCase, suite: TestSuite, async: boolean, navigation
   if (test.crossDocument) imports.push('import json as _document_json',
     'from pom_support.cross_document import validate_cross_documents as _compare_documents, failure_summary as _comparison_failure');
   if (test.checks?.length) imports.push(`from playwright.${async ? 'async' : 'sync'}_api import expect`);
-  if (!existing) {
+  if (!existing || fixturePage) {
     imports.push(`from pom_pages.${test.name} import RecordedWorkflow`);
     if (async) imports.push('from playwright.async_api import async_playwright');
   }
@@ -182,6 +189,7 @@ function testModule(test: TestCase, suite: TestSuite, async: boolean, navigation
   const lines = [...imports, '', '', valuesHelper, '', ...test.markers.map(marker => '@pytest.mark.' + marker),
     `@pytest.mark.parametrize("${format ? 'case_vars,_document_vars' : 'case_vars'}", [`, ...cases, '])',
     `def test_${test.name}(${fixture}, case_vars${format ? ', _document_vars' : ''}${test.download || test.crossDocument ? ', tmp_path' : ''}):`,
+    ...(fixturePage ? [`    _fixture_page = ${fixture}`] : []),
     '    values = {parameter: _workflow_env(variable) for parameter, variable in case_vars.items()}'];
   const method = test.workflow.name;
   const safe = (indent: string, body: string[]) => [
@@ -190,9 +198,10 @@ function testModule(test: TestCase, suite: TestSuite, async: boolean, navigation
   ];
   const checks = (page: string) => (test.checks ?? []).map(check => {
     const prefix = async ? 'await ' : '';
-    if (check.kind === 'title') return `${prefix}expect(${page}).to_have_title(_workflow_env(${quote(check.variable)}))`;
-    const locator = pythonLocator(test.workflow.steps[check.step - 1].locator!, page);
-    const assertion = check.kind === 'text' ? `to_have_text(_workflow_env(${quote(check.variable)}))` :
+    if (check.kind === 'title' || check.kind === 'url') return `${prefix}expect(${page}).to_have_${check.kind}(_workflow_env(${quote(check.variable)}))`;
+    const locator = pythonLocator('locator' in check ? check.locator : test.workflow.steps[check.step - 1].locator!, page);
+    const assertion = check.kind === 'text' ? `to_have_text(${'parameter' in check
+      ? 'values[' + quote(check.parameter) + ']' : '_workflow_env(' + quote(check.variable) + ')'})` :
       check.kind === 'count' ? `to_have_count(${check.count})` : `to_be_${check.kind}()`;
     return `${prefix}expect(${page}.${locator}).${assertion}`;
   });
@@ -240,7 +249,11 @@ function testModule(test: TestCase, suite: TestSuite, async: boolean, navigation
       ] : []),
       ...documentCheck, 'finally:', '    path.unlink(missing_ok=True)'];
   };
-  if (existing) lines.push(...safe('    ', [`${fixture}.${method}(**values)`, ...checks(fixture + '.page'), ...artifact(fixture + '.page')]));
+  if (existing && fixturePage) {
+    lines.push(...safe('    ', ['_workflow = RecordedWorkflow(_fixture_page)',
+      ...(navigation ? ['_workflow.navigate()'] : []), `_workflow.${method}(**values)`,
+      ...checks('_fixture_page'), ...artifact('_fixture_page')]));
+  } else if (existing) lines.push(...safe('    ', [`${fixture}.${method}(**values)`, ...checks(fixture + '.page'), ...artifact(fixture + '.page')]));
   else if (!async) {
     lines.push(...safe('    ', ['workflow = RecordedWorkflow(pom_workflow_page)',
       ...(navigation ? ['workflow.navigate()'] : []), `workflow.${method}(**values)`,
@@ -259,7 +272,7 @@ function testModule(test: TestCase, suite: TestSuite, async: boolean, navigation
   return lines.join('\n') + '\n';
 }
 
-export function generatePytest(suite: TestSuite, profile: GenerationProfile, standaloneCi = false) {
+export function generatePytest(suite: TestSuite, profile: GenerationProfile, standaloneCi = false, fixturePage = false) {
   const resolved = readTestSuite(suite);
   if (!resolved.cases.length) throw Error('Add at least one reviewed workflow.');
   const options = resolveGeneration(profile.options);
@@ -287,11 +300,12 @@ export function generatePytest(suite: TestSuite, profile: GenerationProfile, sta
   if (usesCrossDocument) files['pom_support/cross_document.py'] = crossDocumentRuntime.replace(/\r\n/g, '\n');
   for (const test of resolved.cases) {
     if (test.crossDocument) files[`document-plans/${test.name}.json`] = JSON.stringify(test.crossDocument, null, 2) + '\n';
-    if (resolved.mode === 'standalone') {
+    if (resolved.mode === 'standalone' || fixturePage) {
       files[`pom_pages/${test.name}.py`] = generate(workflowModel(executableWorkflow(test.workflow, test.download, test.crossDocument)), 'browser', profile);
     }
-    files[`tests/test_${test.name}.py`] = testModule(test, resolved, async, !!options.navigationPath);
+    files[`tests/test_${test.name}.py`] = testModule(test, resolved, async, !!options.navigationPath, fixturePage);
   }
+  if (fixturePage && resolved.mode === 'existing') files['pom_pages/__init__.py'] = '';
   const markers = [...new Set(resolved.cases.flatMap(test => test.markers))].sort();
   if (resolved.mode === 'standalone') {
     const lines = ['import os', 'from urllib.parse import urlsplit', '', 'import pytest'];
@@ -332,14 +346,15 @@ def pom_workflow_page(pom_base_url):
   const variables = [...new Set([...resolved.cases.flatMap(test =>
     [...test.variants.flatMap(variant => [...Object.values(variant.variables), ...Object.values(variant.pdfVariables ?? {}),
       ...Object.values(variant.xlsxVariables ?? {})]), ...(test.checks ?? []).flatMap(check =>
-      check.kind === 'title' || check.kind === 'text' ? [check.variable] : []),
+      'variable' in check ? [check.variable] : []),
     ...(test.download?.sha256Variable ? [test.download.sha256Variable] : []),
     ...documentVariables(test.download)]),
   ...(resolved.mode === 'standalone' ? [resolved.baseUrlVariable] : [])])].sort();
   files['README.md'] = [`# ${resolved.name}`, '', ...(resolved.mode === 'standalone' ? [
     'Install the generated requirements and run `python -m playwright install chromium`.',
     'Set environment variables before running `python -m pytest` against an authorized application.',
-  ] : ['Copy the test modules into your project and supply the configured pytest fixture.',
+  ] : [fixturePage ? 'Copy the test modules and pom_pages package into your project. The configured fixture supplies a synchronous Playwright Page.' :
+      'Copy the test modules into your project and supply the configured pytest fixture.',
     `Register the generated markers in your existing pytest configuration: ${markers.join(', ') || 'none'}.`]),
   '', 'Use `python -m pytest --collect-only` to check discovery and `python -m pytest --junitxml=results.xml` for a local JUnit report.',
   'Treat reports and browser artifacts as sensitive. Use trusted dependencies and fixtures.',

@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Product results</title>
+<h1>Product results</h1>
+<button type="button" data-testid="product-count" aria-label="Matching product count"></button>
+<button type="button" data-testid="submitted-product" aria-label="Submitted product"></button>
+<a href="/product-search" data-testid="result-item" aria-label="Matching product" hidden></a>
+<script>
+const product = new URLSearchParams(location.search).get('product') ?? '';
+const found = ['Laptop', 'Monitor', 'Keyboard'].includes(product);
+document.querySelector('[data-testid="product-count"]').textContent = found ? '1' : '0';
+const result = document.querySelector('[data-testid="result-item"]');
+result.hidden = !found;
+result.textContent = product;
+document.querySelector('[data-testid="submitted-product"]').textContent = product;
+</script>
+</html>

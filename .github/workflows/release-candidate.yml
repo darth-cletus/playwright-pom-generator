@@ -40,8 +40,8 @@ jobs:
           audit_python="$RUNNER_TEMP/pom-audit/bin/python"
           "$audit_python" -m pip install pip-audit==2.10.1
           "$audit_python" -m pip_audit -r companion/constraints.txt --no-deps --disable-pip
-      - run: python -m ruff check companion scripts tests/pdf tests/xlsx tests/cross-document src/core/document_validation.py src/core/pdf_validation.py src/core/xlsx_validation.py src/core/cross_document.py tests/browser/run_component_package.py
-      - run: python -m ruff format --check companion scripts tests/pdf tests/xlsx tests/cross-document src/core/document_validation.py src/core/pdf_validation.py src/core/xlsx_validation.py src/core/cross_document.py tests/browser/run_component_package.py
+      - run: python -m ruff check companion scripts tests/pdf tests/xlsx tests/cross-document src/core/document_validation.py src/core/pdf_validation.py src/core/xlsx_validation.py src/core/cross_document.py tests/browser/run_component_package.py tests/browser/run_project_automation.py
+      - run: python -m ruff format --check companion scripts tests/pdf tests/xlsx tests/cross-document src/core/document_validation.py src/core/pdf_validation.py src/core/xlsx_validation.py src/core/cross_document.py tests/browser/run_component_package.py tests/browser/run_project_automation.py
       - run: npx playwright install --with-deps chromium
       - run: python -m pytest companion tests/pdf tests/xlsx tests/cross-document -q
       - run: python scripts/release.py prepare --candidate 1

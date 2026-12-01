@@ -15,6 +15,7 @@
 | POM-011A | Structured PDF checks for reviewed downloads and explicitly selected local files. General visual table discovery and inspection remain open. [PDF verification](pom-011a-verification.md) |
 | POM-011B | Structured XLSX checks for selected cells and explicit table ranges. Workbook inspection and automatic table discovery remain open. [XLSX verification](pom-011b-verification.md) |
 | POM-011F | Offline JUnit reporting, saved history, comparison and manual artifact retention. Live events, reruns and automatic artifact capture depend on POM-011E. [Verification](pom-011f-verification.md) |
+| POM-013 | Persistent local projects, page libraries, reusable multi-page workflows, and integrated test authoring. [Requirements](pom-013-requirements.md) ? [Verification](pom-013-verification.md) |
 | POM-012 | Release candidate packaging and integrity checks. Installed Chrome and Edge acceptance and unresolved release gates remain open. [Readiness](release/readiness.md) |
 
 Prioritize broadening the semantic comparison fixtures as differences emerge between the browser estimates and actual Playwright matching.

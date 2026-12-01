@@ -7,9 +7,9 @@ export function pythonPackageZip(files: Readonly<Record<string, string>>): Blob 
 export function pytestPackageZip(files: Readonly<Record<string, string>>): Blob {
   const metadata = new Set(['pytest.ini', 'requirements.txt', 'requirements-pdf.txt', 'README.md', 'test-manifest.json',
     'pom_support/__init__.py', 'pom_support/document_validation.py', 'pom_support/pdf_validation.py',
-    'pom_support/xlsx_validation.py', 'requirements-xlsx.txt',
+    'pom_support/xlsx_validation.py', 'pom_support/cross_document.py', 'requirements-xlsx.txt',
     '.github/workflows/pytest-collection.yml']);
-  return packageZip(files, path => metadata.has(path) || /^(?:tests|pom_pages)\/[a-z_][a-z0-9_]*\.py$/.test(path));
+  return packageZip(files, path => metadata.has(path) || /^document-plans\/[a-z][a-z0-9_]*\.json$/.test(path) || /^(?:tests|pom_pages)\/[a-z_][a-z0-9_]*\.py$/.test(path));
 }
 
 export function reportBundleZip(files: Readonly<Record<string, string | ArrayBuffer>>): Blob {
