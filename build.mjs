@@ -6,5 +6,5 @@ const pkg = JSON.parse(await readFile('package.json', 'utf8'));
 if (manifest.version !== pkg.version) throw new Error('Package and extension version must agree.');
 await mkdir('dist',{recursive:true});
 for(const f of ['manifest.json','sidepanel.html','style.css', ...Object.values(manifest.icons)]) await copyFile(f,'dist/'+f);
-const options={entryPoints:{background:'src/background/index.ts',content:'src/content/index.ts',sidepanel:'src/sidepanel/index.tsx'},bundle:true,outdir:'dist',format:'iife',target:'chrome116',sourcemap:watch,minify:!watch};
+const options={entryPoints:{background:'src/background/index.ts',content:'src/content/index.ts',sidepanel:'src/sidepanel/index.tsx'},bundle:true,outdir:'dist',format:'iife',target:'chrome116',sourcemap:watch,minify:!watch,loader:{'.py':'text'}};
 if(watch) await (await context(options)).watch(); else await build(options);

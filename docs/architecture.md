@@ -98,3 +98,11 @@ A document-scoped port controls passive recording. A transport-safe workflow kee
 ## Pytest generation
 
 Suite schema v1 embeds reviewed workflow snapshots and lists environment variable names, markers, named variants, and expected results. The generator reuses the Python renderer for workflow methods and adds pytest wrappers, package metadata and an optional collection workflow. The side panel keeps authoring and export local. [Pytest generation decision](decisions/0008-pytest-generation.md)
+
+## Imported run reporting
+
+The side panel normalizes a bounded JUnit subset into run reports. One extension-origin IndexedDB database stores reports, attachment metadata and binary contents. Transactional operations relate attachments to a retained run and remove them when that run is deleted. [Reporting decision](decisions/0010-offline-run-reporting.md)
+
+## PDF validation
+
+The pytest generator embeds a versioned PDF profile and exports one Python runtime when a case requests document validation. The runtime sends bounded PDF bytes and expectations to a fixed local worker. It returns redacted diagnostics or counts and leaves Playwright download ownership with the existing fixture. [PDF architecture decision](decisions/0011-structured-pdf-validation.md)

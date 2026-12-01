@@ -5,21 +5,27 @@ export function pythonPackageZip(files: Readonly<Record<string, string>>): Blob 
 }
 
 export function pytestPackageZip(files: Readonly<Record<string, string>>): Blob {
-  const metadata = new Set(['pytest.ini', 'requirements.txt', 'README.md', 'test-manifest.json',
-    '.github/workflows/pytest-collection.yml']);
+  const metadata = new Set(['pytest.ini', 'requirements.txt', 'requirements-pdf.txt', 'README.md', 'test-manifest.json',
+    'pom_support/__init__.py', 'pom_support/pdf_validation.py', '.github/workflows/pytest-collection.yml']);
   return packageZip(files, path => metadata.has(path) || /^(?:tests|pom_pages)\/[a-z_][a-z0-9_]*\.py$/.test(path));
 }
 
-function packageZip(files: Readonly<Record<string, string>>, allowed: (path: string) => boolean): Blob {
+export function reportBundleZip(files: Readonly<Record<string, string | ArrayBuffer>>): Blob {
+  const metadata = new Set(['report.json', 'report.xml', 'summary.txt', 'artifact-manifest.json']);
+  return packageZip(files, path => metadata.has(path) ||
+    /^artifacts\/[a-f0-9]{64}\.(?:png|zip|webm|pdf|xlsx)$/.test(path));
+}
+
+function packageZip(files: Readonly<Record<string, string | ArrayBuffer>>, allowed: (path: string) => boolean): Blob {
   const encoder = new TextEncoder();
   const parts: ArrayBuffer[] = [];
   const directory: ArrayBuffer[] = [];
   let offset = 0;
   let centralSize = 0;
   for (const [path, source] of Object.entries(files).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)) {
-    if (!allowed(path)) throw Error('Invalid Python package path.');
+    if (!allowed(path)) throw Error('Invalid package path.');
     const name = encoder.encode(path);
-    const bytes = encoder.encode(source);
+    const bytes = typeof source === 'string' ? encoder.encode(source) : new Uint8Array(source);
     let crc = 0xffffffff;
     for (const byte of bytes) {
       crc ^= byte;
@@ -52,7 +58,7 @@ function packageZip(files: Readonly<Record<string, string>>, allowed: (path: str
     centralSize += central.byteLength + name.length;
   }
   const count = directory.length / 2;
-  if (count > 65535 || offset + centralSize > 0xffffffff) throw Error('The Python package is too large.');
+  if (count > 65535 || offset + centralSize > 0xffffffff) throw Error('The package is too large.');
   const ending = new ArrayBuffer(22);
   const record = new DataView(ending);
   record.setUint32(0, 0x06054b50, true);

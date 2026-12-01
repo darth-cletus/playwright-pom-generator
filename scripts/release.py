@@ -482,7 +482,14 @@ def prepare(candidate):
                 "sourceCommit": commit,
                 "buildId": os.environ.get("GITHUB_RUN_ID", "local"),
                 "protocol": 1,
-                "schemas": {"workflow": 1, "testSuite": 1, "generationProfile": 1},
+                "schemas": {
+                    "workflow": 1,
+                    "testSuite": 1,
+                    "generationProfile": 1,
+                    "runReport": 1,
+                    "runArtifact": 1,
+                    "pdfProfile": 1,
+                },
                 "sboms": {"extension": SBOMS[0], "companion": SBOMS[1]},
                 "artifacts": artifacts,
                 "verification": {
