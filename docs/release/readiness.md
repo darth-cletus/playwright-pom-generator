@@ -28,7 +28,7 @@ The npm audit found critical test-toolchain advisories on the baseline. Updating
 
 ## Verification against the candidate
 
-POM-013C adds project-scoped recording, candidate review and popup replay to the integrated authoring gate. [Recording verification](../pom-013c-verification.md)
+The POM-013C Windows candidate from `5213f9a` passed all 51 Chromium checks against the exact extracted ZIP. It covers project-scoped recording, candidate review, recovery, same-origin popup replay and all three generated pytest modes in the two-page scenario. Installed-browser manual acceptance and hosted checks remain open. [Recording verification](../pom-013c-verification.md)
 
 POM-013 integrated authoring is a mandatory public release gate. The Windows candidate from `f608a48` passed all 48 Chromium checks against the extracted ZIP, including the two-page authoring and generation journey, an actual browser restart, backup import, locator repair, and project isolation. Upgrades with existing user data, installed browsers, and hosted platform verification remain open. [POM-013 acceptance evidence](../pom-013-verification.md)
 

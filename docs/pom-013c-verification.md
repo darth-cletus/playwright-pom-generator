@@ -2,7 +2,7 @@
 
 ## Baseline and architecture
 
-Started at `50dfe9a` on `feature/POM-013-integrated-test-authoring`, clean and aligned with its tracked remote. The checkout already included the persistent library, manual multi-page composition, named datasets, all three pytest modes, document validation, and offline reporting. The isolated baseline Vitest run passed 80 tests. The parent milestone recorded 48 Chromium tests against its packaged candidate. [Parent verification](pom-013-verification.md)
+Started at `50dfe9a` on `feature/POM-013-integrated-test-authoring`, clean and aligned with its tracked remote. The checkout already included the persistent library, manual multi-page composition, named datasets, all three pytest modes, document validation, and offline reporting. The final implementation source revision is `5213f9a9e4e00016e2e8aa32163a2fd0be692f95`. The isolated baseline Vitest run passed 80 tests. The parent milestone recorded 48 Chromium tests against its packaged candidate. [Parent verification](pom-013-verification.md)
 
 The existing content recorder already normalized fresh trusted events, used bounded structural selectors, flushed pending actions at page hide, and observed SPA navigation through the shared application lifecycle. The panel managed one document port at a time and supported explicit same-tab continuation. Automatic continuation, per-step route hints and reviewable new targets were missing. Existing project binding required a single matching saved element or manual target assignment. [Recorder baseline](pom-010-verification.md)
 
@@ -12,7 +12,7 @@ The existing content recorder already normalized fresh trusted events, used boun
 2. Interact with the same-origin application. Document navigation is observed automatically. Wait for the recording status before interacting on a newly loaded document. **Pause project recording** and **Resume project recording** keep normalized actions in order.
 3. For a popup, click its opener control and wait for that click to appear, then click **Attach newly opened popup**. Interact with the popup, then click **Close recorded popup and return** to flush its capture and return to the opener.
 4. Click **Stop project recording**. In **Record workflow**, approve the recorded targets and name any input parameters. For an observed same-tab transition, keep the default marker, choose a destination wait, or explicitly navigate to its relative path. Use **Review recording targets** to resolve ambiguous bindings.
-5. Enter the workflow name in **Automation projects** and click **Review recorded library changes**. Review the proposed additions and use **Accept changes and save reusable workflow**. This commits the additions and workflow together. Rename saved candidates in the library if useful.
+5. For older library entries that lack matching structural locator evidence, assign the saved target in **Review recording targets**. Enter the workflow name in **Automation projects** and click **Review recorded library changes**. Review the proposed additions and use **Accept changes and save reusable workflow**. This commits the additions and workflow together. Rename saved candidates in the library if useful.
 6. Create a project test from the saved workflow, add data or assertions, and export pytest automation using the desired project profile. Existing fixture mode still accepts a synchronous Playwright Page fixture.
 
 An explicitly selected project owns the recording even when the active project changes. A same-window panel can recover checkpointed steps for that browser session. Recovery is interrupted by design and requires review or manual continuation. The recorder strips URL queries and fragments and continues to capture parameters without reading field values. [Architecture decision](decisions/0015-project-recording.md)
@@ -48,6 +48,26 @@ An explicitly selected project owns the recording even when the active project c
 | L | Existing parent browser scenario still verifies locator repair and regeneration across stable references. |
 | M | A synthetic quota error rejected the catalog write. The browser exported the unchanged project, then successfully retried the same proposal. Crash interruption during a write remains open. |
 | N | Switched to another project after recovery and verified the recording could only be reviewed and committed in the original project. |
+
+## Local verification
+
+| Command | Result |
+| --- | --- |
+| `npm test` in the clean candidate checkout | 82 passed across 16 files. The baseline was 80. |
+| `npm run build` | TypeScript checks and the production bundle passed. |
+| `npm run test:browser -- -t 'records a project journey'` | Passed the hardened two-page journey, including paused reinjection, checkpoint recovery, project switching, a rejected write and retry, and three generated pytest modes. |
+| `python -m pytest -p no:cacheprovider -q --basetemp .venv/pom-013c-python companion tests/pdf tests/xlsx tests/cross-document --tb=short` | 76 passed and 1 skipped. Windows did not permit symlink creation. |
+| `POM_EXTENSION_DIR=<extracted ZIP> npm run test:browser` | 51 passed across two files in 193 seconds against the final retained candidate. The three recording scenarios executed six passing generated pytest runs. |
+| Ruff check and format check | Passed. |
+| `npm audit --audit-level=high` and `python -m pip_audit -r companion/constraints.txt --no-deps --disable-pip` | No known vulnerabilities reported for the checked dependencies. |
+
+A 200-step repeating fixture resolved and prepared its reviewed workflow in 7.67 ms in one local in-memory sample. It retained a single saved page and target. The sample excludes browser IPC, rendering and disk I/O.
+
+## Candidate identity
+
+The clean Windows build used `python scripts/release.py prepare --candidate 1`. The retained bundle is `release/v1.0.0-rc1-5213f9a`. It includes the Chrome ZIP, companion wheel and source archive, SBOMs, notices and checksums. The wheel passed a fresh installation, dependency check and CLI smoke. The archive verifier accepted the exact commit and rejected both a wrong revision and a changed ZIP.
+
+The Chrome archive SHA-256 is `2f1ef3bfe0f2d67a4eccc646b33fba10a559a1c506b045a1b9e8838f7c9100a9`. Rebuilding the extension from the same commit reproduced the identical ZIP.
 
 ## Release gates
 
