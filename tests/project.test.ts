@@ -177,6 +177,22 @@ it('proposes scoped recording candidates, reuses dynamic route targets, and neve
     {0: {page: saved.id, element: saved.model.elements[0].id}}).project.workflows).toHaveLength(1);
   expect(() => recordingProposal(project, {...workflow, steps: [{...open, route: 'https://example.test/new', approved: false}]},
     'Unapproved')).toThrow(/Approve/);
+  const newTarget: Workflow = {...workflow, steps: [{...open, route: 'https://example.test/products/3',
+    locator: {strategy: 'css', selector: 'button:nth-child(2)'}}]};
+  const added = recordingProposal(project, newTarget, 'Add a target');
+  expect(added.changes).toEqual([{page: 'Products', route: '/products/3', added: false, elements: ['button_2']}]);
+  expect(added.project.pages[0].model.elements[0].id).toBe(saved.model.elements[0].id);
+  const duplicate = {...saved.model.elements[0], id: newArtifactId()};
+  const ambiguous = {...project, pages: [{...project.pages[0], model: {
+    ...saved.model, elements: [...saved.model.elements, duplicate],
+  }}]};
+  expect(() => recordingProposal(ambiguous, {...workflow, steps: workflow.steps.slice(0, 1)}, 'Ambiguous element')).toThrow(/ambiguous/);
+
+  const start = performance.now();
+  const long = recordingProposal(project, {...workflow, steps: Array.from({length: 200}, () => workflow.steps[0])}, 'Long recording');
+  expect(long.project.pages).toHaveLength(1);
+  expect(long.workflow.steps).toHaveLength(200);
+  console.info('Review of 200 recorded steps in ms', (performance.now() - start).toFixed(2));
 });
 
 it('renders reviewed navigation and popup transitions through the existing workflow generator', async () => {

@@ -22,12 +22,12 @@ An explicitly selected project owns the recording even when the active project c
 | Requirements | Implementation and tests | Scope |
 | --- | --- | --- |
 | R01–R03 | `Recorder`, `useWorkflow`, `recordingTargets`, baseline Vitest | Preserved recorder and authoring boundaries. Baseline browser evidence came from the parent packaged run. |
-| R04–R08 | `useWorkflow.startProject`, window lease, session checkpoint, project controls | Two-page browser test exercises ownership, pause, stop and recovery after reload. Browser restart clears the recording checkpoint. |
+| R04–R08 | `useWorkflow.startProject`, window lease, session checkpoint, project controls | Two-page browser test exercises ownership, pause across document replacement, stop and recovery after panel reload. Browser restart clears the recording checkpoint. |
 | R09–R12 | `Recorder`, per-document session and sequence checks, owner tab guard | Existing normalization regressions, unrelated-tab exclusion during real capture, and synthetic fixture data. |
 | R13–R18 | `continuation`, `ApplicationLifecycle`, `recordingRoute`, `pageMatchesUrl`, shared navigation renderer | Traditional and SPA fixtures, reviewed destination wait, and named dynamic path segments. Cross-origin continuation and independently replayed history entries remain open. |
 | R19–R32 | `recordingProposal`, `recordingTargets`, shared structural candidates and saved model reader | Proposal tests cover ambiguity, exact and pattern associations, deduplication, and source immutability. Browser test saves two candidate pages from an empty library. |
 | R33–R38 | `attachPopup`, `closePopup`, opener metadata checks, `workflowModel`, `configuredMethods` | Same-origin opener and child popup verified through sync and async generated projects. Nested, cross-origin, and opener-less targets remain unsupported. |
-| R39–R46 | Review controls, `bindRecording`, revision-checked project commit, stable IDs | Approval and parameter review, atomic proposal save, and reload recovery exercised in Chromium. Injected storage write failure and custom candidate renaming before acceptance remain open. |
+| R39–R46 | Review controls, `bindRecording`, revision-checked project commit, stable IDs | Approval and parameter review, atomic proposal save, and reload recovery exercised in Chromium. A rejected quota write leaves the project unchanged and preserves the proposal for retry. Custom candidate renaming before acceptance remains open. |
 | R47–R52 | `newProjectTest`, `generateProject`, existing pytest pipeline | Real recorded sync and async replay. Parent fixture and locator maintenance regressions preserve the existing path. The two-page recording is also exercised in existing fixture mode. |
 
 ## Acceptance scenarios
@@ -35,7 +35,10 @@ An explicitly selected project owns the recording even when the active project c
 | Scenario | Evidence and limits |
 | --- | --- |
 | A | Empty-project two-page recording, automatic discovery, candidate review and sync, async and existing-fixture pytest replay. No manual page creation, reconstruction, individual export, Python assembly, import repair, navigation edits, or generated source edits were required. |
-| B–E | Unit proposal tests cover existing target reuse, ambiguity and explicit assignment. New elements are appended to a uniquely associated saved page without changing existing IDs. Independent browser journeys for each ambiguity and extension path remain open. |
+| B | SPA browser scenario reused the saved page and element IDs and added the next page on replay. |
+| C | Unit proposal test appends a newly observed target to a uniquely associated saved page and verifies the existing element ID. A separate browser journey remains open. |
+| D | Unit resolver rejects overlapping page patterns and accepts an explicitly assigned target. A separate browser journey remains open. |
+| E | Unit resolver rejects two same-page elements with an indistinguishable recorded target. The explicit assignment UI uses the same resolver input. |
 | F | Same-document History API transition captured and replayed with a reviewed destination wait. Hash-only path association and independent back/forward replay remain open. |
 | G | Dynamic path association, origin scoping and overlapping-pattern ambiguity tested through the project resolver. |
 | H | Explicit same-origin opener association, recorded popup interaction, closure and return to opener replayed in generated sync and async tests. |
@@ -43,8 +46,8 @@ An explicitly selected project owns the recording even when the active project c
 | J | Checkpoint recovery after panel reload. Browser restart and resuming an already attached popup after panel closure remain open. |
 | K | Values omitted at capture and project export. Legacy recording privacy regressions also apply. URL paths are retained as review hints. |
 | L | Existing parent browser scenario still verifies locator repair and regeneration across stable references. |
-| M | Review does not modify the catalog and a save uses one validated revision-checked write. Simulated interruption or quota failure during commit remains open. |
-| N | Project-scoped lookup and owner-gated review. Existing parent browser scenario verifies project isolation. |
+| M | A synthetic quota error rejected the catalog write. The browser exported the unchanged project, then successfully retried the same proposal. Crash interruption during a write remains open. |
+| N | Switched to another project after recovery and verified the recording could only be reviewed and committed in the original project. |
 
 ## Release gates
 

@@ -42,6 +42,11 @@ export class Recorder {
 
   constructor(private readonly emit: (event: RelativeEvent) => void) {}
 
+  start(paused = false) {
+    if (paused) this.emit({type: 'state', state: 'paused'});
+    else this.resume();
+  }
+
   resume() {
     if (this.state === 'recording' || this.state === 'stopped') return;
     this.state = 'recording';

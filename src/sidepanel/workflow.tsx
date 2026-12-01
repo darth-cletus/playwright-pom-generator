@@ -185,7 +185,6 @@ export function useWorkflow() {
     });
     setMessage('');
     send('start');
-    if (integrated?.paused) send('pause');
   }
 
   continuation.current = async (tab, url) => {
@@ -323,7 +322,8 @@ export function useWorkflow() {
     }
     try {
       if (type === 'stop') bound.stopping = true;
-      bound.port.postMessage({version: 1, session: bound.session, type} satisfies RecordingCommand);
+      bound.port.postMessage({version: 1, session: bound.session, type,
+        ...(type === 'start' && journey.current?.paused ? {paused: true as const} : {})} satisfies RecordingCommand);
     } catch {
       disconnect('interrupted');
     }

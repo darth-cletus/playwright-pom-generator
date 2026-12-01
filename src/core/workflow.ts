@@ -20,7 +20,7 @@ export interface RecordedStep {
   path?: string;
 }
 export interface Workflow {schemaVersion: 1 | 2; name: string; description?: string; steps: RecordedStep[]}
-export type RecordingCommand = {version: 1; session: string; type: 'start' | 'pause' | 'resume' | 'stop' | 'assert'};
+export type RecordingCommand = {version: 1; session: string; type: 'start' | 'pause' | 'resume' | 'stop' | 'assert'; paused?: true};
 export type RecordingEvent =
   | {version: 1; session: string; type: 'step'; sequence: number; step: RecordedStep}
   | {version: 1; session: string; type: 'diagnostic'; reason: 'target-unavailable'}

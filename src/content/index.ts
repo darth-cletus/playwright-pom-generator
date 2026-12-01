@@ -141,7 +141,7 @@ function install() {
             unsubscribe();
             if (recording?.port === port) recording = undefined;
           }};
-          recorder.resume();
+          recorder.start(command.paused === true);
         } else if (recording?.port === port && session === command.session) {
           const {recorder, dispose} = recording;
           if (command.type === 'pause') recorder.pause();

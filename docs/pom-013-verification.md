@@ -53,7 +53,7 @@ The Chrome archive SHA-256 is `287b7df2023f5797317c406ae33059196b0725bb1e5cd3650
 
 - Automated Chromium restart verifies the persistent browser profile, project library, workflow, and suite. Installed Chrome and Edge workflows, supported upgrades with existing user data, accessibility review, and manual acceptance remain open.
 - The project editor supports advanced composition and PDF, XLSX, and cross-document configuration via validated JSON. Dedicated project forms for those document profiles and in-sequence assertions beyond visibility remain open.
-- URL associations use exact origin and pathname. Dynamic patterns, popup ownership, and automatic creation of newly discovered workflow targets remain open.
+- POM-013C adds named path segments, explicitly attached same-origin popups and reviewed additions for newly discovered targets. Cross-origin, nested and opener-less targets remain open.
 - JUnit import remains available through offline reporting. Automatic association of an imported run with a project is open. The manifest provides stable IDs for a future runner and reporting adapter.
 - Generation exports a complete or selected dependency closure to a ZIP. Incremental file-level patching, conflict resolution for manual edits, and a cross-version project backup and restore exercise remain open.
 - Hosted Windows and Linux checks require separate authorization for external source transfer. The POM-012 public release remains no-go.
