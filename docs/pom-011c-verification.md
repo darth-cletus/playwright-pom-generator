@@ -4,7 +4,7 @@ POM-011C binds two to eight reviewed downloads to named PDF or XLSX extraction p
 
 ## Baseline
 
-Started from `feature/POM-011B-xlsx-validation` at `a8eebb3` with a clean working tree. The feature branch is `feature/POM-011C-cross-document-validation`. Git history confirms pytest generation (`ae922cc`), offline reporting (`67e7be4`), PDF validation (`bb77673`), and XLSX validation (`a8eebb3`) are ancestors. No prerequisite merge was needed. Before the change, Vitest passed all 72 tests. Prior recorded milestones supply the historical Chromium and Python evidence. [POM-011](pom-011-verification.md) · [PDF](pom-011a-verification.md) · [XLSX](pom-011b-verification.md) · [Reporting](pom-011f-verification.md)
+Started from `feature/POM-011B-xlsx-validation` at `a8eebb3` with a clean working tree. The feature branch is `feature/POM-011C-cross-document-validation`. Git history confirms pytest generation (`ae922cc`), offline reporting (`67e7be4`), PDF validation (`bb77673`), and XLSX validation (`a8eebb3`) are ancestors. No prerequisite merge was needed. Implementation and candidate source commit is `4191a60f069a9e934507295ecd1c648edde0f219`. Before the change, Vitest passed all 72 tests. Prior recorded milestones supply the historical Chromium and Python evidence. [POM-011](pom-011-verification.md) · [PDF](pom-011a-verification.md) · [XLSX](pom-011b-verification.md) · [Reporting](pom-011f-verification.md)
 
 ## Author and run a comparison
 
@@ -48,6 +48,34 @@ python scripts/release.py verify release/v1.0.0-rc1 --commit COMMIT
 ```
 
 The packaged extension is exercised by setting `POM_EXTENSION_DIR` to its extracted ZIP. Both hosted workflows include the cross-document Python suite, Ruff and the Chromium tests. Candidate and CI evidence is recorded separately from the historical POM-012 results. [Release readiness](release/readiness.md)
+
+## Local evidence and candidate
+
+| Check | Result |
+| --- | --- |
+| `npm test` | 74 passed across 15 files. |
+| `npm run build` | Passed TypeScript checking and production bundling. Windows sandbox path restrictions required an escalated build. |
+| `python -m pytest -p no:cacheprovider -q --basetemp .venv/pom-c-full companion tests/pdf tests/xlsx tests/cross-document --tb=short` | 76 passed, 1 skipped. The skip covers symlink creation, which requires Windows privileges unavailable in this environment. |
+| `POM_EXTENSION_DIR=<extracted ZIP> npm run test:browser` | 47 passed across two files in 121 seconds. The side panel authoring scenario passed and all six generated pytest executions returned the expected status. |
+| Ruff check and format check | Passed across the companion, release scripts, format fixtures and validation helpers. |
+| `npm audit --audit-level=high` | Zero vulnerabilities reported by the npm registry. |
+| `python -m pip_audit -r companion/constraints.txt --no-deps --disable-pip` | No known vulnerabilities reported for the pinned Python dependencies. |
+| Release preparation and verification | Passed on Windows. Produced the Chrome ZIP, companion wheel and sdist, SBOMs, third-party notices and checksums. Fresh wheel installation, `pip check` and CLI smoke passed. The verifier rejected a wrong revision and a modified archive. A second build reproduced the extension ZIP byte for byte. |
+| Hosted Windows and Linux CI | Blocked pending explicit authorization to push the private feature branch to the configured GitHub origin. Automatic review rejected the push because the requested testing did not authorize that source transfer. |
+
+The retained bundle is `release/v1.0.0-rc1-4191a60`. Its Chrome ZIP is `playwright-pom-generator-chrome-1.0.0-rc1.zip`, SHA-256 `4a8ecf1eb2b7624d179c9ec1c401b2e03d2f71857c770be2e0aa7f02d7f45042`. The bundle manifest identifies the implementation revision. The initial isolated checkout used a different directory name and npm emitted that name as the SBOM root. Candidate creation succeeded from the same commit in a correctly named checkout.
+
+## Acceptance status
+
+| Area | Status |
+| --- | --- |
+| Download bindings, extraction reuse, scalar and keyed comparisons, mappings, Decimal tolerance, bounded redacted diagnostics | Verified with the synthetic documents and generated pytest runs. |
+| Typed blanks and explicit null values | Partial. Missing fields, invalid types, extraction failure, zero and false are distinguishable. The existing extraction profiles treat blank fields as missing and do not expose a separate null literal or selectable empty strings. |
+| Side-panel authoring and suite compatibility | Verified for adding, editing, removing an assertion from a multi-assertion plan, saving across panel reload, exporting, importing, and v1 regression suites. JSON duplication uses the same bounds and unique-ID validation. |
+| Local validation and reporting | Verified using explicit path bindings, shared result semantics, generated JUnit failures, and the offline reporting browser regressions. Structured live reporting remains a future integration. |
+| Safety and resource constraints | Verified for size limits, path-bearing configuration rejection, invalid operators, malformed documents, and bounded diagnostics. Symlink test skipped on Windows. |
+| Exact packaged candidate | Verified locally. Retained ZIP matches the commit-bound checksums and passed all Chromium tests. |
+| Hosted checks and installed-browser manual acceptance | Hosted checks blocked pending source transfer authorization. Manual acceptance remains open. |
 
 ## Remaining acceptance and handoffs
 
