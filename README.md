@@ -105,3 +105,9 @@ Use **Configured methods JSON** to describe explicit actions on selected element
 Open **Record workflow** on a regular web page and select **Start recording**. The recording banner appears in the active tab. Use **Pause recording** to exclude actions, **Stop recording** to review the timeline, and **Save workflow draft** to recover it later.
 
 Review selectors and name parameters before previewing Python. Recorded input and selection values are supplied by the caller at runtime. The recorder captures upload intent without collecting the filename or file contents. [Recording verification and supported actions](docs/pom-010-verification.md)
+
+## Generate pytest tests
+
+Review a workflow, open **Generate pytest suite**, and select **Add reviewed workflow as test**. Edit the suite JSON to name cases, add markers, map variants to environment variable names and configure expected results. Save a local draft or export the suite JSON for reuse. Pick a sync or async Python profile, preview the output, then export the project ZIP.
+
+Extract a standalone project into its own directory. Install the generated requirements, run `python -m playwright install chromium`, and check discovery with `python -m pytest --collect-only`. Set the variables listed in the generated README before running `python -m pytest` against an application you are authorized to test. [Examples and verification](docs/pom-011-verification.md)
