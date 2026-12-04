@@ -111,3 +111,7 @@ Review selectors and name parameters before previewing Python. Recorded input an
 Review a workflow, open **Generate pytest suite**, and select **Add reviewed workflow as test**. Edit the suite JSON to name cases, add markers, map variants to environment variable names and configure expected results. Save a local draft or export the suite JSON for reuse. Pick a sync or async Python profile, preview the output, then export the project ZIP.
 
 Extract a standalone project into its own directory. Install the generated requirements, run `python -m playwright install chromium`, and check discovery with `python -m pytest --collect-only`. Set the variables listed in the generated README before running `python -m pytest` against an application you are authorized to test. [Examples and verification](docs/pom-011-verification.md)
+
+## Release candidates
+
+Use the [installation guide](docs/release/installation.md) to verify candidate files, load an unpacked Chrome build, or install the optional companion. The [readiness report](docs/release/readiness.md) records the supported scope and open gates.

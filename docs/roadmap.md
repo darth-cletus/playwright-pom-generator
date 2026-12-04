@@ -12,7 +12,7 @@
 | POM-009 | Portable generation profiles, sync and async Python, framework constructors, package layouts, and declarative templates. |
 | POM-010 | Consent-based interaction recording and workflow modeling. Special browser interactions and installed-browser acceptance remain open. |
 | POM-011 | Workflow-based pytest project export. Structured document validation, framework discovery and controlled local execution remain open. [Verification](pom-011-verification.md) |
-| POM-012 | Automated release packaging, installed Chrome and Edge acceptance, and review of outstanding POM-011 security and runtime work. |
+| POM-012 | Release candidate packaging and integrity checks. Installed Chrome and Edge acceptance and unresolved release gates remain open. [Readiness](release/readiness.md) |
 
 Prioritize broadening the semantic comparison fixtures as differences emerge between the browser estimates and actual Playwright matching.
 ## POM-006 dynamic application support

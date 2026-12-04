@@ -1,6 +1,10 @@
 import {build,context} from 'esbuild';
-import {mkdir,copyFile} from 'node:fs/promises';
+import {mkdir,copyFile,readFile} from 'node:fs/promises';
+const watch = process.argv.includes('--watch');
+const manifest = JSON.parse(await readFile('manifest.json', 'utf8'));
+const pkg = JSON.parse(await readFile('package.json', 'utf8'));
+if (manifest.version !== pkg.version) throw new Error('Package and extension version must agree.');
 await mkdir('dist',{recursive:true});
-for(const f of ['manifest.json','sidepanel.html','style.css']) await copyFile(f,'dist/'+f);
-const options={entryPoints:{background:'src/background/index.ts',content:'src/content/index.ts',sidepanel:'src/sidepanel/index.tsx'},bundle:true,outdir:'dist',format:'iife',target:'chrome114',sourcemap:true};
-if(process.argv.includes('--watch')) await (await context(options)).watch(); else await build(options);
+for(const f of ['manifest.json','sidepanel.html','style.css', ...Object.values(manifest.icons)]) await copyFile(f,'dist/'+f);
+const options={entryPoints:{background:'src/background/index.ts',content:'src/content/index.ts',sidepanel:'src/sidepanel/index.tsx'},bundle:true,outdir:'dist',format:'iife',target:'chrome116',sourcemap:watch,minify:!watch};
+if(watch) await (await context(options)).watch(); else await build(options);
