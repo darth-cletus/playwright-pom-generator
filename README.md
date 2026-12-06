@@ -108,29 +108,35 @@ Review selectors and name parameters before previewing Python. Recorded input an
 
 ## Author automation in a project
 
-Open **Automation projects**. Create a project and save scans as named page objects. Use saved elements to compose a workflow, create tests with environment-backed datasets, and export a suite as a complete pytest ZIP. Repair a saved locator from a later scan to update dependent automation. [Authoring guide](docs/pom-013-verification.md)
+Use **Automation projects** to manage tests that share saved page objects and datasets.
 
-Use **Start project recording** to capture a same-origin journey, then review targets and library additions before saving the workflow. [Project recording guide](docs/pom-013c-verification.md)
+Use **Pages** to create and maintain shared page objects and elements independently of tests. Review additions from a scan before committing, check live locator matches and inspect which tests use a target. [Pages workspace guide](docs/milestones/pom-014/page-object-workspace-guide.md)
 
-## Generate pytest tests
+In **Tests**, choose **New and record test**, or open an existing test draft, choose a recording position and select **Record test**. Stop recording, choose **Use suggested targets** to accept discovery proposals, and resolve any remaining target choices before applying the capture. Add assertions and commit the test before exporting pytest automation. [Test recording guide](docs/milestones/pom-014/test-owned-recording-design.md) · [Discovery review](docs/milestones/pom-014/discovery-review-design.md)
+
+To save a reusable workflow from a same-origin journey, use **Start project recording** under **Reusable workflows**. You can also create a test from a saved workflow. [Workflow recording guide](docs/pom-013c-verification.md) · [Workflow-based test guide](docs/pom-013-verification.md#create-a-project-test)
+
+## Generate pytest tests from a workflow draft
+
+**Generate pytest suite** keeps its own suite draft. Use it to package a reviewed workflow directly. To manage tests in a saved project, use **Automation projects**.
 
 Review a workflow, open **Generate pytest suite**, and select **Add reviewed workflow as test**. Edit the suite JSON to name cases, add markers, map variants to environment variable names and configure expected results. Save a local draft or export the suite JSON for reuse. Pick a sync or async Python profile, preview the output, then export the project ZIP.
 
 Extract a standalone project into its own directory. Install the generated requirements, run `python -m playwright install chromium`, and check discovery with `python -m pytest --collect-only`. Set the variables listed in the generated README before running `python -m pytest` against an application you are authorized to test. [Examples and verification](docs/pom-011-verification.md)
 
-To reconcile PDF and XLSX downloads in the same case, use **Configure cross-document assertions**. Export the pytest project to run the same comparisons with local files or real downloads. [Authoring, schema, and local command](docs/pom-011c-verification.md)
+In **Generate pytest suite**, use **Configure cross-document assertions** to reconcile PDF and XLSX downloads in the same case. Saved project tests use the [project JSON editor for document checks](docs/pom-013-verification.md#configure-document-checks-in-a-project). Export the pytest project to run the same comparisons with local files or real downloads. [Authoring, schema, and local command](docs/pom-011c-verification.md)
 
 ## Review completed pytest runs
 
-To review completed pytest runs in the extension, open **Test run history** and import the XML produced by `python -m pytest --junitxml=results.xml`. Select a saved run to filter results, compare a baseline, review run attachments, or export normalized results. Test and parameter names can contain sensitive data. [Reporting scope and retention](docs/pom-011f-verification.md)
+Run exported tests with pytest or in CI. To publish standard JUnit results to an external reporting system, run `python -m pytest --junitxml=results.xml` in the extracted project. [Authoring and execution boundary](docs/milestones/pom-014/authoring-execution-boundary.md)
 
 ## Validate a downloaded PDF
 
-Add a reviewed workflow with a terminal download to a pytest suite. Open **Configure PDF download validation**, apply a profile to the case, then preview and export the project. On the machine running pytest, install the generated requirements and provide the expected values through the named environment variables. For an existing local PDF, use the exported runtime with an explicit file and profile. [PDF profiles and limitations](docs/pom-011a-verification.md)
+In **Generate pytest suite**, add a reviewed workflow with a terminal download. Open **Configure PDF download validation**, apply a profile to the case, then preview and export the project. On the machine running pytest, install the generated requirements and provide the expected values through the named environment variables. For an existing local PDF, use the exported runtime with an explicit file and profile. [PDF profiles and limitations](docs/pom-011a-verification.md)
 
 ## Validate a downloaded workbook
 
-Add a terminal download case to a pytest suite, open **Configure XLSX download validation**, and apply a profile for the required worksheets, cells, or keyed table records. Export the project and supply expected values through environment variables. The exported helper also accepts an explicitly selected local workbook. [XLSX profiles and formula policies](docs/pom-011b-verification.md)
+In **Generate pytest suite**, add a terminal download case, open **Configure XLSX download validation**, and apply a profile for the required worksheets, cells, or keyed table records. Export the project and supply expected values through environment variables. The exported helper also accepts an explicitly selected local workbook. [XLSX profiles and formula policies](docs/pom-011b-verification.md)
 
 ## Release candidates
 

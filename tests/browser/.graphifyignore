@@ -1,0 +1,26 @@
+*.md
+*.pdf
+*.png
+*.jpg
+*.svg
+*.xlsx
+*.doc
+*.docx
+docs/
+node_modules/
+dist/
+build/
+coverage/
+*.lock
+# Prevent recursive graph analysis
+graphify-out/
+
+# Agent instructions
+AGENTS.md
+
+# Generated build and verification artifacts
+node_modules/
+.venv/
+dist/
+release/
+coverage/

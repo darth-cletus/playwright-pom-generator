@@ -1,0 +1,5 @@
+# Accessibility and responsive verification
+
+The header exposes a labelled project selector and a navigation landmark. The workspace controls are native buttons, mark the selected view using `aria-current`, and work with standard Tab and Enter navigation. Only the current workspace is in the accessibility tree. Status updates use status and alert roles according to action type. The recording review shortcut opens the relevant disclosure and focuses its summary.
+
+The layout uses a single column, a three-column navigation row, wrapping action groups, and resilient text and form widths. Long diagnostic and identity text can wrap. The Chromium shell test exercises 280, 340 and 480 pixel viewports, compares document scroll width with the viewport, and selects Pages using the keyboard. Existing browser tests continue exercising the retained controls through their new workspace routes. Installed-browser side-panel and assistive-technology acceptance remain separate from Chromium fixture coverage.

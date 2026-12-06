@@ -1,5 +1,7 @@
 # Offline run reporting
 
+Superseded by ADR-014-015 in POM-014F.1. This record describes the retired subsystem. [Current boundary](../milestones/pom-014/authoring-execution-boundary.md)
+
 The POM-012 baseline includes a generated pytest command for JUnit XML. It has no POM-011E execution service, authorization plan, event stream or run IDs supplied by a runner. Implement independent reporting of selected JUnit files and manually attached files. The future live adapter can consume pytest reports ordered by run and test identity when an authorized execution lifecycle exists. JUnit skips and failures alone cannot recover pytest phase reports, full node IDs, expected-failure semantics or exit status. [Pytest reporting hooks](https://docs.pytest.org/en/9.0.x/reference/reference.html#pytest-runtest-logreport) [Pytest JUnit implementation](https://docs.pytest.org/en/9.0.x/_modules/_pytest/junitxml.html)
 
 Extension-origin IndexedDB supports binary Blob storage and atomic updates across run, metadata and content stores. Chrome storage is suitable for settings and small JSON drafts, while storing binary data there would require encoding and duplicating files. Companion filesystem or SQLite storage would require a service, root registration and an authorized retrieval and cleanup protocol that are absent at baseline. [IndexedDB transactions](https://developer.mozilla.org/en-US/docs/Web/API/IndexedDB_API/Using_IndexedDB) [Chrome extension storage](https://developer.chrome.com/docs/extensions/develop/concepts/storage-and-cookies)

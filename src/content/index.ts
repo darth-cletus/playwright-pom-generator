@@ -13,7 +13,7 @@ import {readContextPath} from '../core/context';
 import {locatorIsValid, type Locator} from '../core/locator';
 import {createDomMatcher} from './validation';
 import {Recorder} from './recorder';
-import {readRecordedStep, recordingPort, workflowLimit, type RecordingCommand} from '../core/workflow';
+import {readRecordedStep, recordingPort, recordingRoute, recordingToken, workflowLimit, type RecordingCommand} from '../core/workflow';
 
 function install() {
   const collection = new ElementCollection();
@@ -58,7 +58,9 @@ function install() {
         const page = collection.scan(settings, message.embedded === true ? 500 : undefined, path);
         const staleIds = Array.isArray(message.tracked) ? message.tracked.filter((id: unknown) =>
           typeof id === 'string' && id.startsWith(collection.documentKey + ':') && !collection.get(id)) : [];
-        reply({...page, staleIds});
+        const route = recordingRoute(page.url);
+        const stateLabel = recordingToken(document.documentElement.getAttribute('data-pom-page'));
+        reply({...page, staleIds, ...(route && stateLabel ? {application: {route, stateLabel}} : {})});
       }
     } else if (message?.type === 'POM_WORKFLOW_MATCH' && sender.id === chrome.runtime.id &&
       message.documentKey === collection.documentKey && Array.isArray(message.steps) && message.steps.length <= workflowLimit) {
@@ -78,7 +80,13 @@ function install() {
       message.locators.every((locator: Locator) => locatorIsValid(locator))) {
       const match = createDomMatcher(document);
       reply(message.locators.map((locator: Locator) => {
-        try {return match(locator).length;} catch {return null;}
+        try {
+          const nodes = match(locator);
+          if (message.highlight === true && message.locators.length === 1 && nodes.length) {
+            highlights.flashComponents(nodes.slice(0, 30));
+          }
+          return nodes.length;
+        } catch {return null;}
       }));
     } else if (message?.type === 'POM_COMPONENT_DISCOVER' && message.documentKey === collection.documentKey) {
       const settings = readSettings(message.settings);
@@ -135,7 +143,7 @@ function install() {
           const recorder = new Recorder(event => {
             try {port.postMessage({...event, version: 1, session});}
             catch {recorder.stop();}
-          });
+          }, command.discovery === true);
           const unsubscribe = lifecycle.subscribe(batch => recorder.changed(!!batch.contextsChanged));
           recording = {port, recorder, dispose: () => {
             unsubscribe();

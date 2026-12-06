@@ -1,0 +1,130 @@
+{
+  "schemaVersion": 1,
+  "revision": 3,
+  "active": "f0000000-0000-4000-8000-000000000001",
+  "projects": [
+    {
+      "id": "f0000000-0000-4000-8000-000000000001",
+      "name": "Legacy project",
+      "baseUrlVariable": "POM_BASE_URL",
+      "mode": "standalone",
+      "fixture": "workflow_page",
+      "pages": [
+        {
+          "id": "f0000000-0000-4000-8000-000000000002",
+          "name": "Login",
+          "model": {
+            "url": "https://fixture.test/login",
+            "className": "LoginPage",
+            "elements": [
+              {
+                "id": "f0000000-0000-4000-8000-000000000003",
+                "name": "email",
+                "label": "Email",
+                "tag": "input",
+                "action": "fill",
+                "selected": true,
+                "choice": null,
+                "candidates": [
+                  {
+                    "id": "css",
+                    "locator": {
+                      "strategy": "css",
+                      "selector": "#email"
+                    },
+                    "score": 90,
+                    "basis": "Fixture target",
+                    "warnings": [],
+                    "explanations": [],
+                    "validation": {
+                      "method": "dom-css",
+                      "status": "unique-target"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "workflows": [
+        {
+          "id": "f0000000-0000-4000-8000-000000000004",
+          "name": "fill_email",
+          "steps": [
+            {
+              "action": "fill",
+              "page": "f0000000-0000-4000-8000-000000000002",
+              "element": "f0000000-0000-4000-8000-000000000003",
+              "parameter": "email"
+            }
+          ]
+        }
+      ],
+      "datasets": [
+        {
+          "id": "f0000000-0000-4000-8000-000000000005",
+          "name": "Login variants",
+          "variants": [
+            {
+              "id": "primary",
+              "variables": {
+                "email": "POM_EMAIL"
+              }
+            },
+            {
+              "id": "alternate",
+              "variables": {
+                "email": "POM_ALT_EMAIL"
+              }
+            }
+          ]
+        }
+      ],
+      "tests": [
+        {
+          "id": "f0000000-0000-4000-8000-000000000006",
+          "workflow": "f0000000-0000-4000-8000-000000000004",
+          "dataset": "f0000000-0000-4000-8000-000000000005",
+          "definition": {
+            "name": "login",
+            "markers": [
+              "smoke"
+            ],
+            "checks": [
+              {
+                "kind": "visible",
+                "step": 1
+              }
+            ]
+          },
+          "assertions": [
+            {
+              "kind": "count",
+              "page": "f0000000-0000-4000-8000-000000000002",
+              "element": "f0000000-0000-4000-8000-000000000003",
+              "count": 1
+            }
+          ]
+        }
+      ],
+      "suites": [
+        {
+          "id": "f0000000-0000-4000-8000-000000000007",
+          "name": "login_suite",
+          "tests": [
+            "f0000000-0000-4000-8000-000000000006"
+          ]
+        }
+      ],
+      "profile": {
+        "schemaVersion": 1,
+        "id": "fixture",
+        "name": "Fixture",
+        "description": "Synthetic profile",
+        "revision": 1,
+        "options": {}
+      }
+    }
+  ]
+}

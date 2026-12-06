@@ -105,9 +105,9 @@ A document-scoped port controls passive recording. A transport-safe workflow kee
 
 Suite schema v1 embeds reviewed workflow snapshots and lists environment variable names, markers, named variants, and expected results. The generator reuses the Python renderer for workflow methods and adds pytest wrappers, package metadata and an optional collection workflow. The side panel keeps authoring and export local. [Pytest generation decision](decisions/0008-pytest-generation.md)
 
-## Imported run reporting
+## External execution and reporting
 
-The side panel normalizes a bounded JUnit subset into run reports. One extension-origin IndexedDB database stores reports, attachment metadata and binary contents. Transactional operations relate attachments to a retained run and remove them when that run is deleted. [Reporting decision](decisions/0010-offline-run-reporting.md)
+The project application owns automation definitions and draft recovery. Run generated pytest externally and use standard JUnit XML for external reporting. [Authoring and execution boundary](milestones/pom-014/authoring-execution-boundary.md)
 
 ## PDF validation
 

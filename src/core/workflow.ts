@@ -7,6 +7,18 @@ export const recordingPort = 'pom-record-v1';
 export const workflowLimit = 250;
 const actions = ['click', 'dblclick', 'fill', 'clear', 'check', 'uncheck', 'select', 'assert', 'navigation', 'upload', 'download', 'key'] as const;
 export type RecordedAction = typeof actions[number];
+export interface RecordingIdentity {testId?: string; state?: string; repeated?: true}
+export function recordingToken(value: unknown): string | undefined {
+  return typeof value === 'string' && /^[A-Za-z][A-Za-z0-9_-]{0,47}$/.test(value) ? value : undefined;
+}
+
+export function readRecordingIdentity(value: unknown): RecordingIdentity | undefined {
+  if (!object(value)) return;
+  const testId = recordingToken(value.testId), state = recordingToken(value.state);
+  const repeated = value.repeated === true;
+  if (testId || state || repeated) return {...(testId && !repeated && {testId}), ...(state && {state}), ...(repeated && {repeated: true})};
+}
+
 export interface RecordedStep {
   action: RecordedAction;
   locator?: Locator;
@@ -18,9 +30,10 @@ export interface RecordedStep {
   popup?: 'open' | 'close';
   navigation?: 'goto' | 'wait';
   path?: string;
+  identity?: RecordingIdentity;
 }
 export interface Workflow {schemaVersion: 1 | 2; name: string; description?: string; steps: RecordedStep[]}
-export type RecordingCommand = {version: 1; session: string; type: 'start' | 'pause' | 'resume' | 'stop' | 'assert'; paused?: true};
+export type RecordingCommand = {version: 1; session: string; type: 'start' | 'pause' | 'resume' | 'stop' | 'assert'; paused?: true; discovery?: true};
 export type RecordingEvent =
   | {version: 1; session: string; type: 'step'; sequence: number; step: RecordedStep}
   | {version: 1; session: string; type: 'diagnostic'; reason: 'target-unavailable'}

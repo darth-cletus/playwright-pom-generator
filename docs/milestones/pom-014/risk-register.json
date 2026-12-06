@@ -1,0 +1,107 @@
+[
+  {
+    "id": "R01",
+    "severity": "High",
+    "risk": "Catalog v1 backups and independent drafts become unreadable",
+    "mitigation": "The v1 backup projection omits independently versioned local checkpoints and receipts. Verify legacy fixtures and retain pre-conversion backups for downgrade.",
+    "milestone": "B/J"
+  },
+  {
+    "id": "R02",
+    "severity": "Critical",
+    "risk": "Review commits into wrong project/test or uses stale revision",
+    "mitigation": "Application uses explicit project, reserved or existing test and draft identities. Capture and commit enforce catalog and checkpoint versions under the existing project Web Lock.",
+    "milestone": "C/F"
+  },
+  {
+    "id": "R03",
+    "severity": "Critical",
+    "risk": "Capture or probe unauthorized tab/frame or persist sensitive data",
+    "mitigation": "Retain bounded capture and explicit origin/document authorization. Verify redaction and containment.",
+    "milestone": "F/G/M"
+  },
+  {
+    "id": "R04",
+    "severity": "High",
+    "risk": "Two logical states reuse incorrect target",
+    "mitigation": "Conservative evidence, narrow exact/template/state predicates, alternate-locator consent, fixture for ambiguity.",
+    "milestone": "G"
+  },
+  {
+    "id": "R05",
+    "severity": "High",
+    "risk": "Temporary popup or worker loss breaks timeline ordering",
+    "mitigation": "Keep document sequence and checkpoints. Recover explicitly and test extension lifecycle without implicit reconnect.",
+    "milestone": "F/M"
+  },
+  {
+    "id": "R06",
+    "severity": "High",
+    "risk": "Generated source overwrites maintained files",
+    "mitigation": "Keep ZIP default, compare manifest hashes, produce reviewed conflict report. Direct writes separate approval.",
+    "milestone": "K"
+  },
+  {
+    "id": "R07",
+    "severity": "Medium",
+    "risk": "Hidden controls or switching workspace discard edits",
+    "mitigation": "Accessible workflows, local dirty indication, context preserved above view routes.",
+    "milestone": "D/E"
+  },
+  {
+    "id": "R08",
+    "severity": "High",
+    "risk": "Standalone fixture or document exports regress during consolidation",
+    "mitigation": "Keep existing renderers and fixture contracts. Execute sync, async, existing fixture and format matrix per stage.",
+    "milestone": "B/I/K/M"
+  },
+  {
+    "id": "R09",
+    "severity": "Medium",
+    "risk": "Whole catalog revalidation stalls panel at scale",
+    "mitigation": "Measure supported-size imports and transaction costs, then optimize derived indexes before storage changes.",
+    "milestone": "C/J"
+  },
+  {
+    "id": "R10",
+    "severity": "High",
+    "risk": "Candidate tests treated as store approval",
+    "mitigation": "Separate exact archive, native installed Chrome/Edge, hosted and licensing gates.",
+    "milestone": "N"
+  },
+  {
+    "id": "R-D-01",
+    "severity": "Medium",
+    "risk": "Workspace routing can obscure retained authoring actions or context.",
+    "mitigation": "Verify shell routes, native keyboard navigation and mounted recorder lifetime with the packaged extension.",
+    "milestone": "D/E/F"
+  },
+  {
+    "id": "R-E-01",
+    "severity": "High",
+    "risk": "Sequence edits silently change positional bindings or overwrite a newer test.",
+    "mitigation": "Require explicit check rebinding and stable case/workflow digest on rebase. Preserve unsupported-binding diagnostics.",
+    "milestone": "E/I"
+  },
+  {
+    "id": "R-F-01",
+    "severity": "High",
+    "risk": "Browser termination can lose the captured suffix that storage has not acknowledged.",
+    "mitigation": "Coalesce live snapshots, flush pause and stop, show acknowledged counts and errors, and offer bounded retry and explicit recovery of the saved prefix.",
+    "milestone": "F/J"
+  },
+  {
+    "id": "R-F1-01",
+    "severity": "Medium",
+    "risk": "Legacy reports or attachments lost during upgrade",
+    "mitigation": "Leave retired IndexedDB stores and external files untouched. Verify profile storage and authored project import in Chromium.",
+    "milestone": "F.1"
+  },
+  {
+    "id": "R-G-01",
+    "severity": "High",
+    "risk": "Changed or repeated application targets can resemble a prior locator.",
+    "mitigation": "Require compatible route and state evidence, actual unique test ID, and deliberate exception review. Keep shared locator repair explicit.",
+    "milestone": "G/H"
+  }
+]

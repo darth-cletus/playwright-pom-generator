@@ -1,7 +1,7 @@
 import {Projects} from './projects';
 import {useEffect, useRef, useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import {defaultSettings, parseSettings, selectedCandidate, type LocatorSettings} from '../core/locator';
+import {defaultSettings, parseSettings, selectedCandidate, type Locator, type LocatorSettings} from '../core/locator';
 import {mergePage, serializePage, type ElementModel, type PageModel} from '../core/model';
 import {artifactHashes, generate, generateIntegrationSnippet, generatePackage, generationManifest} from '../core/python';
 import {pythonPackageZip} from '../core/python-package';
@@ -18,11 +18,13 @@ import {resolveGeneration, type GenerationOptions} from '../core/generation-prof
 import {WorkflowControls, useWorkflow} from './workflow';
 import {associateWorkflow} from '../core/workflow';
 import {PytestControls} from './pytest';
-import {ReportControls} from './reports';
+import {projectsApplication} from '../infrastructure/projects';
+import type {CaptureStart} from '../core/test-capture';
+import {useCaptureCheckpoint} from './capture-checkpoint';
 
 const settingsKey = 'locatorSettings';
 type PageIntent = 'scan' | 'inspect' | 'live' | 'record' | 'append-record';
-type SiteAccess = {site: string; intent: PageIntent; tab: number; owner?: string};
+type SiteAccess = {site: string; intent: PageIntent; tab: number; owner?: string; capture?: CaptureStart};
 
 function App() {
   const [model, setModel] = useState<PageModel | null>(null);
@@ -36,6 +38,8 @@ function App() {
   const [file, setFile] = useState('');
   const generation = useGeneration();
   const recorder = useWorkflow();
+  const captureCheckpoint = useCaptureCheckpoint(recorder, recorder.testCapture);
+  const recordingReview = useRef<HTMLDetailsElement>(null);
   const [compareProfile, setCompareProfile] = useState('');
   const [artifactCheck, setArtifactCheck] = useState<{source: string; pythonMinor: number; message: string}>();
   const [embedded, setEmbedded] = useState<FrameScan[]>([]);
@@ -171,7 +175,7 @@ function App() {
     }
   }
 
-  async function openPage(intent: PageIntent, approved?: SiteAccess, path?: ContextBoundary[], owner = approved?.owner) {
+  async function openPage(intent: PageIntent, approved?: SiteAccess, path?: ContextBoundary[], owner = approved?.owner, capture = approved?.capture) {
     if (running.current || !settings) return;
     running.current = true;
     setBusy(true);
@@ -207,7 +211,7 @@ function App() {
           throw Error('Enable Allow access to file URLs in the extension details, then click the toolbar icon and scan again.');
         }
         if (site && !(await chrome.permissions.contains({origins: [site]}))) {
-          setSiteAccess({site, intent, tab: active.id, owner});
+          setSiteAccess({site, intent, tab: active.id, owner, capture});
           setError('Allow access to this site to continue.');
           return;
         }
@@ -218,7 +222,20 @@ function App() {
       if (intent === 'record' || intent === 'append-record') {
         const [current] = await chrome.tabs.query({active: true, currentWindow: true});
         if (current?.id !== active.id || current.url !== active.url) throw Error('The active page changed. Start recording again.');
-        if (owner && intent === 'record') await recorder.startProject(active.id, url.origin, documentId, owner, active.windowId);
+        if (capture && intent === 'record') {
+          if (recorder.owner || ['connecting', 'recording', 'paused'].includes(recorder.phase)) throw Error('Review the current recording first.');
+          const started = await projectsApplication.beginCapture(capture);
+          if (!started.ok) throw Error(started.error.diagnostics?.[0]?.message ?? started.error.message);
+          try {
+            const [authorized] = await chrome.tabs.query({active: true, currentWindow: true});
+            if (authorized?.id !== active.id || authorized.url !== active.url) throw Error('The intended tab changed before recording.');
+            await recorder.startProject(active.id, url.origin, documentId, capture.project, active.windowId, started.value);
+          } catch (error) {
+            const session = started.value;
+            await projectsApplication.reviewCapture({...session, capture: session.id}, {kind: 'discard'});
+            throw error;
+          }
+        } else if (owner && intent === 'record') await recorder.startProject(active.id, url.origin, documentId, owner, active.windowId);
         else recorder.start(active.id, url.origin, documentId, intent === 'append-record', undefined, url.origin + url.pathname);
         return;
       }
@@ -247,8 +264,9 @@ function App() {
       setTab(active.id);
       setModel(current => {
         const merged = mergePage(current, path ? {...result, contexts: current?.contexts} : result);
-        if (!staleIds?.length) return merged;
-        return {...merged, elements: merged.elements.map(element =>
+        const snapshot = path ? merged : {...merged, application: result.application};
+        if (!staleIds?.length) return snapshot;
+        return {...snapshot, elements: snapshot.elements.map(element =>
           element.referenceId && staleIds.includes(element.referenceId) ? {...element, stale: true} : element)};
       });
     } catch (cause) {
@@ -341,6 +359,17 @@ function App() {
     }
   }
 
+  async function observeLocators(locators: Locator[], highlight = false): Promise<(number | null)[]> {
+    if (tab === null || !model?.documentKey) throw Error('Scan the target page first.');
+    const [active] = await chrome.tabs.query({active: true, currentWindow: true});
+    if (active?.id !== tab) throw Error('Switch to the scanned tab before checking locators.');
+    const counts: unknown = await chrome.tabs.sendMessage(tab,
+      {type: 'POM_IMPORTED_CHECK', documentKey: model.documentKey, locators, highlight}, {frameId: 0});
+    if (!Array.isArray(counts) || counts.length !== locators.length || !counts.every(count =>
+      count === null || (Number.isSafeInteger(count) && count >= 0))) throw Error('The scan is stale. Scan the page again.');
+    return counts;
+  }
+
   function reorder(id: string, offset: number) {
     setModel(current => {
       if (!current) return current;
@@ -357,16 +386,12 @@ function App() {
     setModel(current => current && ({...current, elements: id ? current.elements.filter(element => element.id !== id) : []}));
   }
 
-  return <>
-    <h1>Page Object Generator</h1>
-    <Projects scan={model} workflow={recorder.workflow} download={download} recorder={recorder}
-      startRecording={project => void openPage('record', undefined, undefined, project)}/>
-    {settings && <Settings settings={settings} onSave={saveSettings}/>}
-    <RuntimeControls runtime={runtime} extensionId={chrome.runtime.id}/>
-    <GenerationControls generation={generation} download={save} model={model}/>
-    <PytestControls workflow={recorder.workflow} profile={generation.profile} download={download}/>
-    <ReportControls download={download}/>
-    <WorkflowControls recorder={recorder} profile={generation.profile} ready={!!settings && !busy}
+  const projectTools = <>
+    <h3>Project tools</h3>
+  </>;
+  const testsTools = <>
+    {!recorder.testCapture && <PytestControls workflow={recorder.workflow} profile={generation.profile} download={download}/>}
+    {!recorder.testCapture && <WorkflowControls detailsRef={recordingReview} recorder={recorder} profile={generation.profile} ready={!!settings && !busy}
       open={append => void openPage(append ? 'append-record' : 'record')} save={save}
       validate={runtime.status?.connected && !runtime.busy && model?.documentKey ? runtime.validateImported : undefined}
       observationEpoch={runtime.observationEpoch}
@@ -381,21 +406,18 @@ function App() {
         if (latestValidation.current.model !== model) throw Error('The page model changed. Review the workflow again.');
         const next = associateWorkflow(workflow, model, result, generation.profile.options.methods);
         setModel(current => current === model ? next : current);
-      } : undefined}/>
+      } : undefined}/>}
+  </>;
+  const pagesTools = <>
+    <h3>Inspect the active page</h3>
+    <RuntimeControls runtime={runtime} extensionId={chrome.runtime.id}/>
+    <GenerationControls generation={generation} download={save} model={model}/>
+    {settings && <Settings settings={settings} onSave={saveSettings}/>}
     <Review model={model} setModel={setModel} operation={runtime.sourceOperation} download={save}
       onProfileSuggestion={generation.setSuggestion}
       frameworkOptions={frameworkOptions}
       runtimeCheck={runtime.status?.connected ? runtime.validateImported : undefined} observationEpoch={runtime.observationEpoch}
-      observe={async locators => {
-      if (tab === null || !model?.documentKey) throw Error('Scan the target page first.');
-      const [active] = await chrome.tabs.query({active: true, currentWindow: true});
-      if (active?.id !== tab) throw Error('Switch to the scanned tab before checking locators.');
-      const counts: unknown = await chrome.tabs.sendMessage(tab,
-        {type: 'POM_IMPORTED_CHECK', documentKey: model.documentKey, locators}, {frameId: 0});
-      if (!Array.isArray(counts) || counts.length !== locators.length || !counts.every(count =>
-        count === null || (Number.isSafeInteger(count) && count >= 0))) throw Error('The scan is stale. Scan the page again.');
-      return counts;
-    }}/>
+      observe={observeLocators}/>
     <button disabled={!settings || busy || inspector.state === 'active' || inspector.state === 'starting'}
       onClick={() => void openPage('scan')}>Scan active page</button>
     <InspectorControls inspector={inspector} ready={!!settings && !busy} start={() => void openPage('inspect')}/>
@@ -429,8 +451,6 @@ function App() {
         </p>)}
       </details>}
     </section>
-    {siteAccess && <button onClick={() => void grantSiteAccess(siteAccess)}>Allow access to this site</button>}
-    {error && <p className="error">{error}</p>}
     {pick && model?.elements.some(element => element.id === pick.id) &&
       <small role="status">{pick.duplicate ? 'Element already in collection.' : 'Element added to collection.'}</small>}
     {model && <>
@@ -577,6 +597,21 @@ function App() {
       </div>
     </>}
   </>;
+  return <Projects scan={model} observeLocators={observeLocators} workflow={recorder.workflow} download={download} recorder={recorder}
+    recordingReady={!!settings && !busy} startRecording={project => void openPage('record', undefined, undefined, project)}
+    startTestRecording={request => {void openPage('record', undefined, undefined, request.project, request);}}
+    continueCapture={() => void openPage('append-record')}
+    captureCheckpoint={captureCheckpoint}
+    openReview={() => {
+      if (!recordingReview.current) return;
+      recordingReview.current.open = true;
+      recordingReview.current.querySelector('summary')?.focus();
+    }}
+    browserFeedback={<>
+    {siteAccess && <button onClick={() => void grantSiteAccess(siteAccess)}>Allow access to this site</button>}
+    {error && <p className="error">{error}</p>}
+    </>}
+    testsTools={testsTools} pagesTools={pagesTools} projectTools={projectTools}/>;
 }
 
 function save(name: string, body: string, type = 'text/plain') {

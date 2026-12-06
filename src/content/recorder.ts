@@ -3,7 +3,7 @@ import {interactive, inspectable} from './elements';
 import {structuralSelector} from './candidates';
 import {createDomMatcher} from './validation';
 import type {Locator} from '../core/locator';
-import {readRecordedStep, recordingRoute, workflowLimit, type RecordedAction, type RecordedStep, type RecordingEvent} from '../core/workflow';
+import {readRecordedStep, recordingRoute, recordingToken, workflowLimit, type RecordedAction, type RecordedStep, type RecordingEvent} from '../core/workflow';
 
 function structural(node: Element): Locator | undefined {
   const selector = structuralSelector(node);
@@ -40,7 +40,7 @@ export class Recorder {
   private matcher?: ReturnType<typeof createDomMatcher>;
   private state: 'recording' | 'paused' | 'stopped' = 'paused';
 
-  constructor(private readonly emit: (event: RelativeEvent) => void) {}
+  constructor(private readonly emit: (event: RelativeEvent) => void, private readonly discovery = false) {}
 
   start(paused = false) {
     if (paused) this.emit({type: 'state', state: 'paused'});
@@ -192,7 +192,14 @@ export class Recorder {
       this.matcher ??= createDomMatcher(document);
       const matches = this.matcher(locator);
       if (matches.length !== 1 || matches[0] !== target) return;
-      return {...readRecordedStep({action, locator, tag: target.localName, key}), route: recordingRoute(location.href)};
+      const step = {...readRecordedStep({action, locator, tag: target.localName, key}), route: recordingRoute(location.href)};
+      if (!this.discovery) return step;
+      const state = recordingToken(document.documentElement.getAttribute('data-pom-page'));
+      const testId = locator.strategy === 'css' ? recordingToken(target.getAttribute('data-testid')) : undefined;
+      const semantic = testId ? this.matcher({strategy: 'test-id', attribute: 'data-testid', value: testId}) : [];
+      return {...step,
+        identity: {state, testId: semantic.length === 1 && semantic[0] === target ? testId : undefined,
+          repeated: semantic.length > 1 ? true : undefined}};
     } catch {
       return;
     }

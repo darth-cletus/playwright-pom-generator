@@ -10,7 +10,48 @@ Open **Automation projects** and create a project. Scan an application page, cho
 
 Create a workflow, choose a saved page and element for each step, and supply environment-backed parameter names as appropriate. Use a destination element assertion on the same browser page to wait for the next state. To use a recording, approve its targets and review suggested assignments. Resolve ambiguous step matches explicitly before saving the workflow.
 
-Create a test from the workflow. Use the test controls to edit dataset variants and add visibility, text, count, title or URL assertions. Use the project definition editor for advanced composition, navigation profile settings, and existing document validation definitions. Dataset values are environment variable names. Add tests to one or more suites and choose a profile and generation target. Preview or export the complete pytest ZIP. Individual page object export remains available from the page library. Locator repair and **Export affected automation** use the same dependency resolver.
+### Create a project test
+
+These steps cover creating a test from a reusable workflow. For the test-first path, including recording directly into an existing or new test, see [Test-owned recording](milestones/pom-014/test-owned-recording-design.md).
+
+1. In **Reusable workflows**, select the **Saved workflow** you want to test. Under **Tests and suites**, enter a **Test case name** and click **Create test from selected workflow**. The project selects the new test and creates a default dataset.
+2. Select a **Saved test case** to manage it. Use **Test dataset** to assign an existing dataset, or **Edit dataset variants** to update the assigned dataset. Changes to a shared dataset affect every test that uses it. Keep one entry per variant and map every required workflow parameter to an environment variable name. Click **Save dataset variants**.
+3. Choose a **Test assertion** and click **Add test assertion**. For visibility, text, or count checks, first select a **Saved page object** and **Saved element**. A count check takes an exact count. Text can compare with an environment variable or a workflow parameter. Title and URL checks take an expected-value environment variable.
+4. To group tests, enter a **Test suite name**, click **Create test suite**, and select its members under **Suite test cases**. The same test can belong to multiple suites. Remove it from its suites before deleting it.
+5. Set the **Python generation profile**. In **Generate test or suite**, select a test, a suite, or **Complete project**. Use **Preview pytest automation** to inspect the files and **Export pytest automation** to download the ZIP.
+
+For a workflow with a single parameter named `search_term`, **Dataset variants JSON** can contain:
+
+```json
+[
+  {"id": "laptop", "variables": {"search_term": "POM_LAPTOP"}},
+  {"id": "monitor", "variables": {"search_term": "POM_MONITOR"}}
+]
+```
+
+Set `POM_LAPTOP` and `POM_MONITOR` to the actual values in the environment where pytest runs. The exported README lists the required environment variable names, including the base URL variable for standalone generation.
+
+### Configure document checks in a project
+
+Open **Edit project definitions as JSON** and click **Open project definitions**. Find the saved case in `tests` by its `definition.name`. Edit that test and its referenced dataset, then click **Apply project definitions** and preview the selected test or suite.
+
+- **PDF or XLSX:** Use a workflow with a terminal download. Keep `definition.download.maxBytes` and add the profile under `definition.download.pdf` or `definition.download.xlsx`. Use one format per download. If variants need different expectations, put the `pdfVariables` or `xlsxVariables` maps on the variants in the referenced dataset. [PDF profile examples](pom-011a-verification.md) ? [XLSX profile examples](pom-011b-verification.md)
+- **Cross-document:** Use `definition.crossDocument` and remove `definition.download` from that case. The plan binds consecutive final download steps by their one-based positions in the resolved workflow. If the create-test button rejects a workflow that already ends in several downloads, create the test from its setup workflow first, then point the test's `workflow` reference at the saved multi-download workflow and add the plan in the same JSON edit. Keep the referenced dataset aligned with the workflow parameters. [Cross-document plan and reference rules](pom-011c-verification.md)
+
+For dedicated document profile controls, use the separate **Generate pytest suite** editor. Applying a profile there updates that suite draft.
+
+### Run and review
+
+Extract a standalone ZIP into its own directory. Install its requirements, provision Playwright Chromium, and set the environment variables listed in the generated README. Run these commands in the extracted directory:
+
+```sh
+python -m pip install -r requirements.txt
+python -m playwright install chromium
+python -m pytest --collect-only
+python -m pytest --junitxml=results.xml
+```
+
+For an existing-fixture export, use the generated README to integrate the modules and supply the configured synchronous Playwright Page fixture. Keep `results.xml` with the external execution system or CI report. [Authoring and execution boundary](milestones/pom-014/authoring-execution-boundary.md)
 
 ## Traceability
 
@@ -54,6 +95,6 @@ The Chrome archive SHA-256 is `287b7df2023f5797317c406ae33059196b0725bb1e5cd3650
 - Automated Chromium restart verifies the persistent browser profile, project library, workflow, and suite. Installed Chrome and Edge workflows, supported upgrades with existing user data, accessibility review, and manual acceptance remain open.
 - The project editor supports advanced composition and PDF, XLSX, and cross-document configuration via validated JSON. Dedicated project forms for those document profiles and in-sequence assertions beyond visibility remain open.
 - POM-013C adds named path segments, explicitly attached same-origin popups and reviewed additions for newly discovered targets. Cross-origin, nested and opener-less targets remain open.
-- JUnit import remains available through offline reporting. Automatic association of an imported run with a project is open. The manifest provides stable IDs for a future runner and reporting adapter.
+- POM-014F.1 retired JUnit import and run history. The generated manifest still identifies authored automation and external tools can consume standard pytest results.
 - Generation exports a complete or selected dependency closure to a ZIP. Incremental file-level patching, conflict resolution for manual edits, and a cross-version project backup and restore exercise remain open.
 - Hosted Windows and Linux checks require separate authorization for external source transfer. The POM-012 public release remains no-go.

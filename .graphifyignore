@@ -1,0 +1,12 @@
+# Generated Graphify output, including nested milestone snapshots
+graphify-out/
+graph.json
+GRAPH_REPORT.md
+graph.html
+
+# Local dependencies, environments and build output
+node_modules/
+.venv/
+dist/
+release/
+coverage/

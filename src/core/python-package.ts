@@ -12,13 +12,7 @@ export function pytestPackageZip(files: Readonly<Record<string, string>>): Blob 
   return packageZip(files, path => metadata.has(path) || /^document-plans\/[a-z][a-z0-9_]*\.json$/.test(path) || /^(?:tests|pom_pages)\/[a-z_][a-z0-9_]*\.py$/.test(path));
 }
 
-export function reportBundleZip(files: Readonly<Record<string, string | ArrayBuffer>>): Blob {
-  const metadata = new Set(['report.json', 'report.xml', 'summary.txt', 'artifact-manifest.json']);
-  return packageZip(files, path => metadata.has(path) ||
-    /^artifacts\/[a-f0-9]{64}\.(?:png|zip|webm|pdf|xlsx)$/.test(path));
-}
-
-function packageZip(files: Readonly<Record<string, string | ArrayBuffer>>, allowed: (path: string) => boolean): Blob {
+function packageZip(files: Readonly<Record<string, string>>, allowed: (path: string) => boolean): Blob {
   const encoder = new TextEncoder();
   const parts: ArrayBuffer[] = [];
   const directory: ArrayBuffer[] = [];
@@ -27,7 +21,7 @@ function packageZip(files: Readonly<Record<string, string | ArrayBuffer>>, allow
   for (const [path, source] of Object.entries(files).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)) {
     if (!allowed(path)) throw Error('Invalid package path.');
     const name = encoder.encode(path);
-    const bytes = typeof source === 'string' ? encoder.encode(source) : new Uint8Array(source);
+    const bytes = encoder.encode(source);
     let crc = 0xffffffff;
     for (const byte of bytes) {
       crc ^= byte;

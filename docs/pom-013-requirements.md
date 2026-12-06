@@ -2,7 +2,7 @@
 
 Project recording acceptance has its own [evidence and outstanding scope](pom-013c-verification.md).
 
-The parent milestone establishes a local project that owns reusable automation definitions. The existing model, workflow, pytest, profile, and reporting contracts remain the integration points. See the [architecture decision](decisions/0014-project-automation-authoring.md) and [verification](pom-013-verification.md) for implementation and evidence.
+The parent milestone establishes a local project that owns reusable automation definitions. The model, workflow, pytest and profile contracts remain the integration points. ADR-014-015 supersedes the offline reporting portion of the original scope. [Architecture decision](decisions/0014-project-automation-authoring.md) · [POM-013 verification](pom-013-verification.md) · [Current boundary](milestones/pom-014/authoring-execution-boundary.md)
 
 | Requirement | Workstream | Acceptance |
 | --- | --- | --- |
@@ -15,7 +15,7 @@ The parent milestone establishes a local project that owns reusable automation d
 | POM-013C.2 | C | Reuse recording targets, surface ambiguity, allow explicit assignments and verify same-tab transitions with destination expectations. |
 | POM-013D.1 | D | Build tests from workflows, parameterize reusable datasets, bind assertions and organize independently reusable suite members. |
 | POM-013D.2 | D | Resolve missing dependencies, name collisions and invalid definitions before generating complete sync, async or supported fixture-based pytest automation. |
-| POM-013D.3 | D | Preserve existing document validation, generation modes and offline reporting. |
+| POM-013D.3 | D | Preserve existing document validation and generation modes. The original offline reporting clause was retired by POM-014F.1. |
 | POM-013E.1 | E | Show affected dependencies, block broken references and propagate locator changes through regeneration. |
 | POM-013E.2 | E | Generate selected dependency closures, identify owned output and protect manually maintained files. |
 | POM-013F.1 | F | Verify the two-page authoring, execution, failure, repair and isolation journey through the extension. |

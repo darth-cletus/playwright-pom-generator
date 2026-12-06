@@ -1,5 +1,6 @@
 import type {Project} from '../../src/core/project';
 import crossDocumentFixture from '../cross-document/plan.json';
+import legacyEditorFixture from '../test-drafts/legacy-library.json';
 import {spawn, spawnSync} from 'node:child_process';
 import {randomBytes} from 'node:crypto';
 import {cp, mkdir, mkdtemp, readFile, rm, writeFile} from 'node:fs/promises';
@@ -7,10 +8,19 @@ import {createServer, type Server} from 'node:http';
 import {tmpdir} from 'node:os';
 import {dirname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {chromium, type BrowserContext, type Page} from 'playwright';
+import {chromium, type BrowserContext, type Locator, type Page} from 'playwright';
 import {afterAll, beforeAll, beforeEach, expect, it} from 'vitest';
 import type {PageModel} from '../../src/core/model';
 import {defaultSettings} from '../../src/core/locator';
+import {build} from 'esbuild';
+import type {ProjectApplication} from '../../src/application/projects';
+
+declare global {
+  interface Window {
+    authoringFixture: {projectsApplication: ProjectApplication};
+    releaseShellRead?: () => void;
+  }
+}
 
 let context: BrowserContext;
 let server: Server;
@@ -21,11 +31,44 @@ let extensionUrl: string;
 let fixtureUrl: string;
 let debugPort: number;
 const panelButton = (name: string) => panel.getByRole('button', {name, exact: true});
-const clickPanel = (name: string) => panelButton(name).evaluate((element: HTMLButtonElement) => element.click());
+async function goWorkspace(name: string) {
+  const tab = panel.getByRole('navigation', {name: 'Workspaces'}).getByRole('button', {name, exact: true});
+  if (await tab.getAttribute('aria-current') !== 'page') await tab.evaluate((element: HTMLButtonElement) => element.click());
+}
+async function showControl(locator: Locator) {
+  const workspace = await locator.evaluate(element => element.closest<HTMLElement>('[data-workspace]')?.dataset.workspace);
+  if (workspace) await goWorkspace(workspace);
+}
+async function clickPanel(name: string) {
+  await showControl(panel.getByRole('button', {name, exact: true, includeHidden: true}));
+  await panelButton(name).evaluate((element: HTMLButtonElement) => element.click());
+}
+async function openTool(name: string) {
+  const title = panel.getByText(name, {exact: true});
+  await showControl(title);
+  await title.click();
+}
 const section = () => panel.getByRole('region', {name: 'Element inspector'});
 const target = () => section().locator('article strong');
 const field = () => panel.getByRole('textbox', {name: 'Python element name'});
 const python = process.env.POM_PYTHON ?? (process.platform === 'win32' ? 'py' : 'python3');
+
+async function executeProjectArchive(path: string, expected: string) {
+  await new Promise<void>((resolve, reject) => {
+    const child = spawn(python, [fileURLToPath(new URL('./run_project_automation.py', import.meta.url)),
+      path, fixtureUrl, '1', expected], {windowsHide: true});
+    let output = '';
+    const timeout = setTimeout(() => child.kill(), 30_000);
+    child.stdout.on('data', chunk => output += chunk.toString());
+    child.stderr.on('data', chunk => output += chunk.toString());
+    child.once('error', error => {clearTimeout(timeout); reject(error);});
+    child.once('close', code => {
+      clearTimeout(timeout);
+      if (code === 0) resolve();
+      else reject(Error(output || 'Generated pytest did not complete.'));
+    });
+  });
+}
 
 async function freePort() {
   const listener = createServer();
@@ -112,6 +155,7 @@ beforeEach(async () => {
   await app.goto(fixtureUrl);
   await panel.goto(extensionUrl);
   await app.bringToFront();
+  await goWorkspace('Pages');
   await panelButton('Start inspection').waitFor();
   await expect.poll(() => panelButton('Start inspection').isEnabled()).toBe(true);
 });
@@ -127,16 +171,738 @@ async function start() {
   await expect.poll(() => section().getByRole('status').textContent()).toContain('Inspector active');
 }
 
+it('opens the project shell on Tests and keeps narrow navigation and external updates usable', async () => {
+  await panel.reload();
+  const nav = panel.getByRole('navigation', {name: 'Workspaces'});
+  const tab = (name: string) => nav.getByRole('button', {name, exact: true});
+  expect(await tab('Tests').getAttribute('aria-current')).toBe('page');
+  await panel.getByRole('heading', {name: 'Start with a project'}).waitFor();
+  await panel.getByLabel('Project name', {exact: true}).fill('Workspace navigation fixture');
+  await clickPanel('Create project');
+  await panel.getByText('Project created.', {exact: true}).waitFor();
+  const saved = () => panel.evaluate(async () => (await chrome.storage.local.get('pom.projects.v1'))['pom.projects.v1']);
+  const before = await saved();
+  for (const width of [280, 340, 480]) {
+    await panel.setViewportSize({width, height: 700});
+    await tab('Tests').focus();
+    await panel.keyboard.press('Tab');
+    expect(await tab('Pages').evaluate(element => document.activeElement === element)).toBe(true);
+    await panel.keyboard.press('Enter');
+    await panel.getByRole('region', {name: 'Pages workspace'}).waitFor();
+    expect(await panel.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await tab('Project').click();
+    await panel.getByRole('region', {name: 'Project workspace'}).waitFor();
+    expect(await panel.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await tab('Tests').click();
+    await panel.getByRole('region', {name: 'Tests workspace'}).waitFor();
+    expect(await panel.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+  expect(await saved()).toEqual(before);
+  await tab('Project').click();
+  await panel.getByText('Edit project definitions as JSON', {exact: true}).click();
+  await clickPanel('Open project definitions');
+  const input = panel.getByLabel('Project definition JSON', {exact: true});
+  const local = JSON.parse(await input.inputValue());
+  local.name = 'Unsaved local change';
+  await input.fill(JSON.stringify(local));
+  const peer = await context.newPage();
+  await peer.goto(extensionUrl);
+  await peer.getByRole('button', {name: 'Project', exact: true}).click();
+  await panel.evaluate(() => {
+    const storage = chrome.storage.local;
+    const original = storage.get as (key: string) => Promise<Record<string, unknown>>;
+    Object.defineProperty(storage, 'get', {configurable: true, value: (key: string) => {
+      if (key !== 'pom.projects.v1') return original.call(storage, key);
+      Object.defineProperty(storage, 'get', {configurable: true, writable: true, value: original});
+      return original.call(storage, key).then(value => new Promise(resolve => {
+        window.releaseShellRead = () => resolve(value);
+      }));
+    }});
+  });
+  await peer.getByLabel('Project name', {exact: true}).fill('First external update');
+  await peer.getByRole('button', {name: 'Rename project', exact: true}).click();
+  await panel.waitForFunction(() => Boolean(window.releaseShellRead));
+  await peer.getByLabel('Project name', {exact: true}).fill('Updated from another panel');
+  await peer.getByRole('button', {name: 'Rename project', exact: true}).click();
+  const activeName = () => panel.getByLabel('Active project').locator('option:checked').textContent();
+  await expect.poll(activeName).toBe('Updated from another panel');
+  await panel.evaluate(() => {window.releaseShellRead?.();});
+  await expect.poll(activeName).toBe('Updated from another panel');
+  await panel.getByText('The saved project changed. Copy any unsaved edits before reopening the definitions.').waitFor();
+  expect(await input.inputValue()).toContain('Unsaved local change');
+  expect(await panelButton('Apply project definitions').isEnabled()).toBe(false);
+  await tab('Pages').click();
+  await tab('Project').click();
+  expect(await input.inputValue()).toContain('Unsaved local change');
+  await peer.close();
+}, 30_000);
+
+it('coordinates two extension contexts and recovers a test-owned draft across Chromium restart', async () => {
+  const extension = join(temp, 'extension');
+  await build({entryPoints: ['src/infrastructure/projects.ts'], bundle: true, format: 'iife', loader: {'.py': 'text'},
+    globalName: 'authoringFixture', outfile: join(extension, 'authoring-fixture.js')});
+  await writeFile(join(extension, 'authoring-fixture.html'), '<script src="authoring-fixture.js"></script>');
+  const open = async () => {
+    const page = await context.newPage();
+    await page.goto(new URL('authoring-fixture.html', extensionUrl).href);
+    await page.waitForFunction(() => Boolean(window.authoringFixture));
+    return page;
+  };
+  const first = await open();
+  const request = await first.evaluate(async () => {
+    const service = window.authoringFixture.projectsApplication;
+    const current = await service.catalog();
+    if (!current.ok) throw Error(current.error.message);
+    const stored = await service.execute({kind: 'create-project', name: 'Draft recovery fixture', expectedRevision: current.value.revision});
+    if (!stored.ok) throw Error(stored.error.message);
+    const project = stored.value.active!;
+    const expectedRevision = stored.value.revision;
+    const created = await service.createDraft({project, expectedRevision, target: {
+      kind: 'new', test: crypto.randomUUID(), name: 'restart_fixture', dataset: crypto.randomUUID(), datasetMode: 'new',
+    }});
+    if (!created.ok) throw Error(created.error.message);
+    const draft = created.value.draft.id;
+    const begin = await service.updateDraft({kind: 'begin-editing', project, draft, version: created.value.version});
+    if (!begin.ok) throw Error(begin.error.message);
+    const page = crypto.randomUUID(), element = crypto.randomUUID();
+    const staged = await service.updateDraft({kind: 'edit', project, draft, version: begin.value.version, changes: {
+      discoveries: [{kind: 'page', page, route: 'https://fixture.test/'}, {kind: 'element', page, element,
+        observation: {tag: 'button', action: 'click', locator: {strategy: 'css', selector: 'button:nth-child(1)'}}}],
+      steps: [{id: crypto.randomUUID(), kind: 'action', action: {action: 'click', page, element}}],
+    }});
+    if (!staged.ok) throw Error(staged.error.message);
+    const reviewed = await service.updateDraft({kind: 'review', project, draft, version: staged.value.version});
+    if (!reviewed.ok) throw Error(reviewed.error.message);
+    return {project, draft, expectedRevision, version: reviewed.value.version};
+  });
+  await context.close();
+  await launchExtension();
+  panel = await context.newPage();
+  panel.setDefaultTimeout(5000);
+  await panel.goto(extensionUrl);
+  await panel.getByRole('button', {name: 'Recoverable drafts (1)', exact: true}).click();
+  const checkpoint = panel.getByLabel('Recoverable draft', {exact: true});
+  await checkpoint.selectOption(request.draft);
+  await panel.getByText('restart_fixture', {exact: true}).waitFor();
+  const observed = await panel.evaluate(async () => (await chrome.storage.local.get('pom.projects.v1'))['pom.projects.v1']);
+  expect(observed.revision).toBe(request.expectedRevision);
+  expect(observed.authoring.checkpoints[0]).toMatchObject({id: request.draft, version: request.version});
+  const peers = await Promise.all([open(), open()]);
+  const recovered = await peers[0].evaluate(({project, draft}) => window.authoringFixture.projectsApplication.draft(project, draft), request);
+  expect(recovered).toMatchObject({ok: true, value: {draft: {status: 'ready'}, version: request.version}});
+  const holder = await open();
+  await holder.evaluate(() => {
+    void navigator.locks.request('pom.projects.v1', () => new Promise<void>(() => {}));
+  });
+  await holder.waitForFunction(async () => (await navigator.locks.query()).held?.some(lock => lock.name === 'pom.projects.v1'));
+  const blocked = await peers[0].evaluate(command => window.authoringFixture.projectsApplication.commitDraft(command), request);
+  expect(blocked).toMatchObject({ok: false, error: {code: 'lock-unavailable'}});
+  await holder.close();
+  const attempts = await Promise.all(peers.map(peer => peer.evaluate(command =>
+    window.authoringFixture.projectsApplication.commitDraft(command), request)));
+  expect(attempts.every(attempt => attempt.ok)).toBe(true);
+  expect(attempts.flatMap(attempt => attempt.ok ? [attempt.value.duplicate] : []).sort()).toEqual([false, true]);
+  const persisted = await peers[1].evaluate(project => window.authoringFixture.projectsApplication.workspace(project), request.project);
+  if (!persisted.ok) throw Error(persisted.error.message);
+  expect(persisted.value.library.revision).toBe(request.expectedRevision + 1);
+  const project = persisted.value.library.projects.find(item => item.id === request.project)!;
+  expect({tests: project.tests.length, pages: project.pages.length, workflows: project.workflows.length}).toEqual({tests: 1, pages: 1, workflows: 0});
+  expect(persisted.value.drafts.recoverable).toEqual([]);
+  expect(persisted.value.drafts.committed).toHaveLength(1);
+}, 30_000);
+
+it('authors a workflow-free test, recovers its entries and executes sync and async pytest', async () => {
+  const editor = () => panel.getByRole('region', {name: 'Integrated test editor'});
+  const catalog = () => panel.evaluate(async () => (await chrome.storage.local.get('pom.projects.v1'))['pom.projects.v1']);
+  await app.goto(fixtureUrl + '/product-search/v1');
+  await goWorkspace('Project');
+  await panel.getByLabel('Project name', {exact: true}).fill('Direct editor fixture');
+  await clickPanel('Create project');
+  await panel.getByText('Project created.', {exact: true}).waitFor();
+  await app.bringToFront();
+  await clickPanel('Scan active page');
+  await panel.getByLabel('Python class', {exact: true}).waitFor();
+  await clickPanel('Select all');
+  await panel.getByLabel('Page object name', {exact: true}).fill('Manual search page');
+  await clickPanel('Save current scan as new page object');
+  await clickPanel('Commit reviewed discoveries');
+  await panel.getByText('Page object saved.', {exact: true}).waitFor();
+  const cube = await catalog();
+  const project: Project = cube.projects.find((item: Project) => item.id === cube.active);
+  const page = project.pages[0];
+  const product = page.model.elements.find(item => item.tag === 'input')!;
+  const submit = page.model.elements.find(item => item.tag === 'button')!;
+
+  await goWorkspace('Tests');
+  await panel.setViewportSize({width: 340, height: 720});
+  await editor().getByRole('button', {name: 'New test', exact: true}).click();
+  await editor().getByLabel('Draft test name', {exact: true}).fill('Manual search');
+  await editor().getByLabel('Pytest markers', {exact: true}).fill('smoke');
+  const add = editor().getByRole('button', {name: 'Append entry', exact: true});
+  await add.focus();
+  await panel.keyboard.press('Enter');
+  await editor().getByLabel('Entry type').selectOption('fill');
+  await editor().getByLabel('Target page').selectOption(page.id);
+  await editor().getByLabel('Target element').selectOption(product.id);
+  await editor().getByLabel('Input parameter').fill('product');
+  await clickPanel('Add entry');
+  await clickPanel('Insert before');
+  await editor().getByLabel('Entry type').selectOption('navigation');
+  await editor().getByLabel('Same-origin path').fill('/product-search/v1');
+  await clickPanel('Add entry');
+  await clickPanel('Append entry');
+  await editor().getByLabel('Entry type').selectOption('check');
+  await editor().getByLabel('Target page').selectOption(page.id);
+  await editor().getByLabel('Target element').selectOption(submit.id);
+  await clickPanel('Add entry');
+  await clickPanel('Save checkpoint');
+  await editor().getByText('Draft checkpoint saved (version 1).', {exact: true}).waitFor();
+  const saved = await catalog();
+  expect(saved.revision).toBe(cube.revision);
+  expect(saved.projects.find((item: Project) => item.id === project.id).tests).toHaveLength(0);
+  const checkpoint = JSON.parse(saved.authoring.checkpoints.find((item: {id: string; serialized: string}) =>
+    JSON.parse(item.serialized).project === project.id).serialized);
+  expect(checkpoint.steps.map((item: {kind: string}) => item.kind)).toEqual(['action', 'action', 'assertion']);
+  expect(JSON.stringify(checkpoint)).not.toContain('Laptop');
+  for (const width of [280, 340, 480]) {
+    await panel.setViewportSize({width, height: 720});
+    expect(await panel.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+  await panel.setViewportSize({width: 340, height: 720});
+  if (process.env.POM_INSPECTOR_SCREENSHOTS) {
+    await mkdir(process.env.POM_INSPECTOR_SCREENSHOTS, {recursive: true});
+    await editor().screenshot({path: join(process.env.POM_INSPECTOR_SCREENSHOTS, 'test-editor-checkpoint.png')});
+  }
+  await goWorkspace('Pages');
+  await goWorkspace('Tests');
+  await editor().getByText(/Checkpoint version 1/).waitFor();
+  await context.close();
+  await launchExtension();
+  panel = await context.newPage();
+  panel.setDefaultTimeout(5000);
+  await panel.goto(extensionUrl);
+  await clickPanel('Recoverable drafts (1)');
+  await panel.getByLabel('Recoverable draft', {exact: true}).selectOption(checkpoint.id);
+  await clickPanel('Resume in Tests');
+  expect(await editor().getByLabel('Draft test name', {exact: true}).inputValue()).toBe('Manual search');
+  expect(await editor().getByRole('radio').count()).toBe(3);
+  await clickPanel('Validate test draft');
+  await editor().getByText('Draft validation passed.', {exact: true}).waitFor();
+  await clickPanel('Review test draft');
+  await editor().getByText('Draft ready to commit.', {exact: true}).waitFor();
+  await expect.poll(() => panelButton('Commit test draft').isEnabled()).toBe(true);
+  await clickPanel('Commit test draft');
+  await panel.getByText('Test draft committed.', {exact: true}).waitFor();
+  const committed: Project = (await catalog()).projects.find((item: Project) => item.id === project.id);
+  expect(committed.workflows).toHaveLength(0);
+  expect(committed.tests[0].sequence?.map(item => item.id)).toEqual(checkpoint.steps.map((item: {id: string}) => item.id));
+
+  for (const profile of ['Basic synchronous', 'Basic asynchronous']) {
+    await panel.getByLabel('Project Python profile', {exact: true}).selectOption({label: profile});
+    await panel.getByText('Project generation profile saved.', {exact: true}).waitFor();
+    await expect.poll(async () => (await catalog()).projects.find((item: Project) => item.id === project.id)?.profile.options.execution)
+      .toBe(profile === 'Basic synchronous' ? 'sync' : 'async');
+    const exported = panel.waitForEvent('download');
+    await clickPanel('Export pytest automation');
+    const path = await (await exported).path();
+    if (!path) throw Error('Missing generated test archive');
+    await new Promise<void>((resolve, reject) => {
+      const child = spawn(python, [fileURLToPath(new URL('./run_project_automation.py', import.meta.url)),
+        path, fixtureUrl, '1', 'recorded'], {windowsHide: true});
+      let output = '';
+      const timeout = setTimeout(() => child.kill(), 25_000);
+      child.stdout.on('data', chunk => output += chunk.toString());
+      child.stderr.on('data', chunk => output += chunk.toString());
+      child.once('error', error => {clearTimeout(timeout); reject(error);});
+      child.once('close', code => {
+        clearTimeout(timeout);
+        if (code === 0) resolve();
+        else reject(Error(output || 'Generated pytest did not complete.'));
+      });
+    });
+  }
+
+  await clickPanel('Edit selected test');
+  await editor().getByLabel('Draft test name').fill('Reviewed manual search');
+  await editor().getByRole('radio', {name: 'navigation /product-search/v1', exact: true}).check();
+  await clickPanel('Insert after');
+  await editor().getByLabel('Entry type').selectOption('navigation');
+  await editor().getByLabel('Navigation action').selectOption('wait');
+  await editor().getByLabel('Same-origin path').fill('/product-search/v1');
+  await clickPanel('Add entry');
+  const entries = editor().getByRole('radio');
+  await clickPanel('Move entry down');
+  expect(await entries.nth(2).isChecked()).toBe(true);
+  await clickPanel('Remove entry');
+  await clickPanel('Confirm entry removal');
+  expect(await entries.count()).toBe(3);
+  await clickPanel('Undo sequence change');
+  expect(await entries.count()).toBe(4);
+  await entries.nth(2).check();
+  await clickPanel('Remove entry');
+  await clickPanel('Confirm entry removal');
+  await entries.first().check();
+  await clickPanel('Edit entry');
+  await editor().getByLabel('Navigation action').selectOption('wait');
+  await clickPanel('Apply entry edit');
+  await clickPanel('Save checkpoint');
+  await editor().getByText('Draft checkpoint saved (version 1).', {exact: true}).waitFor();
+  await clickPanel('Review test draft');
+  await expect.poll(() => panelButton('Commit test draft').isEnabled()).toBe(true);
+  await clickPanel('Commit test draft');
+  await panel.getByText('Test draft committed.', {exact: true}).waitFor();
+  const updated: Project = (await catalog()).projects.find((item: Project) => item.id === project.id);
+  expect(updated.tests[0]).toMatchObject({id: committed.tests[0].id, definition: {name: 'reviewed_manual_search'}});
+  expect(updated.tests[0].sequence?.map(item => item.id)).toEqual(committed.tests[0].sequence?.map(item => item.id));
+}, 90_000);
+
+it('maintains a shared page independently and follows its element from a test', async () => {
+  const pages = () => panel.getByRole('region', {name: 'Pages workspace'});
+  const editor = () => panel.getByRole('region', {name: 'Integrated test editor'});
+  const catalog = async (): Promise<Project> => panel.evaluate(async () => {
+    const state = (await chrome.storage.local.get('pom.projects.v1'))['pom.projects.v1'];
+    return state.projects.find((project: Project) => project.id === state.active);
+  });
+  await goWorkspace('Project');
+  await panel.getByLabel('Project name', {exact: true}).fill('Shared maintenance fixture');
+  await clickPanel('Create project');
+  await panel.getByText('Project created.', {exact: true}).waitFor();
+  await goWorkspace('Pages');
+  await pages().getByLabel('Page object name', {exact: true}).fill('Catalog form');
+  await pages().getByLabel('New page class').fill('CatalogForm');
+  await pages().getByLabel('New page URL').fill(fixtureUrl + '/product-search/v1');
+  await clickPanel('Create manual page');
+  await panel.getByText('Page object saved.', {exact: true}).waitFor();
+  expect((await catalog()).tests).toHaveLength(0);
+  const initialPage = (await catalog()).pages[0];
+  await pages().getByLabel('Page description').fill('Search form shared by product tests');
+  await pages().getByLabel('Recording state marker').fill('product-search');
+  await clickPanel('Save page definition');
+  await panel.getByText('Page definition saved.', {exact: true}).waitFor();
+
+  await app.goto(fixtureUrl + '/product-search/v1');
+  await app.bringToFront();
+  await clickPanel('Scan active page');
+  await panel.getByLabel('Python class', {exact: true}).waitFor();
+  await clickPanel('New shared element');
+  await pages().getByLabel('Element name', {exact: true}).fill('product_input');
+  const locator = pages().getByLabel('Primary locator JSON');
+  for (const [selector, count] of [['.missing-target', 0], ['html, body', 2], ['input[name="product"]', 1]] as const) {
+    await locator.fill(JSON.stringify({strategy: 'css', selector}));
+    await clickPanel('Check live matches');
+    await pages().getByText(count === 1 ? '1 live match' : count + ' live matches', {exact: true}).waitFor();
+  }
+  await locator.fill(JSON.stringify({strategy: 'test-id', attribute: 'data-testid', value: 'product-input'}));
+  await clickPanel('Highlight live matches');
+  await pages().getByText('1 live match', {exact: true}).waitFor();
+  await clickPanel('Save element definition');
+  await panel.getByText('Element definition saved.', {exact: true}).waitFor();
+  const saved = (await catalog()).pages[0];
+  expect(saved.id).toBe(initialPage.id);
+  expect(saved.description).toBe('Search form shared by product tests');
+  const item = saved.model.elements[0];
+  await clickPanel('Select all');
+  await clickPanel('Review scan discoveries');
+  const review = () => panel.getByRole('region', {name: 'Scan discovery review'});
+  await review().getByText(/Shared match/).waitFor();
+  await clickPanel('Cancel discovery review');
+  expect((await catalog()).pages[0].model.elements).toHaveLength(1);
+  await clickPanel('Review scan discoveries');
+  await clickPanel('Commit reviewed discoveries');
+  await panel.getByText('Selected scanned elements added.', {exact: true}).waitFor();
+  const extended = (await catalog()).pages[0].model.elements;
+  expect(extended.map(element => element.id)).toHaveLength(2);
+  expect(extended[0].id).toBe(item.id);
+  await pages().getByLabel('Saved element', {exact: true}).selectOption(extended[1].id);
+  await clickPanel('Remove saved element');
+  await clickPanel('Confirm element removal');
+  await panel.getByText('Saved element removed.', {exact: true}).waitFor();
+
+  await goWorkspace('Tests');
+  await clickPanel('New test');
+  await editor().getByLabel('Draft test name').fill('Shared input check');
+  await clickPanel('Append entry');
+  await editor().getByLabel('Entry type').selectOption('click');
+  await editor().getByLabel('Target page').selectOption(saved.id);
+  await editor().getByLabel('Target element').selectOption(item.id);
+  await clickPanel('Add entry');
+  await clickPanel('Save checkpoint');
+  await editor().getByText(/Draft checkpoint saved/).waitFor();
+  await clickPanel('Review test draft');
+  await expect.poll(() => panelButton('Commit test draft').isEnabled()).toBe(true);
+  await clickPanel('Commit test draft');
+  await panel.getByText('Test draft committed.', {exact: true}).waitFor();
+  await editor().getByText('Committed sequence', {exact: true}).click();
+  await clickPanel('Open shared element');
+  await expect.poll(() => pages().getByLabel('Saved element', {exact: true}).inputValue()).toBe(item.id);
+  await pages().getByRole('list', {name: 'Element usage'}).getByText('Action 1', {exact: true}).waitFor();
+  expect(await panelButton('Delete saved page').isEnabled()).toBe(false);
+  expect(await panelButton('Remove saved element').isEnabled()).toBe(false);
+  await pages().getByLabel('Saved element name').fill('maintained_product');
+  await clickPanel('Rename saved element');
+  await panel.getByText('Saved element renamed.').waitFor();
+  expect((await catalog()).pages[0].model.elements[0]).toMatchObject({id: item.id, name: 'maintained_product'});
+  const replacement = {strategy: 'css', selector: 'input[name="product"]'};
+  await locator.fill(JSON.stringify(replacement));
+  await clickPanel('Check live matches');
+  await pages().getByText('1 live match', {exact: true}).waitFor();
+  await clickPanel('Save element definition');
+  await expect.poll(async () => {
+    const element = (await catalog()).pages[0].model.elements[0];
+    return element.candidates.find(candidate => candidate.id === element.choice)?.locator;
+  }).toEqual(replacement);
+  const repaired = (await catalog()).pages[0].model.elements[0];
+  expect(repaired.id).toBe(item.id);
+  expect(repaired.candidates.find(candidate => candidate.id === repaired.choice)?.locator).toEqual(replacement);
+  await goWorkspace('Tests');
+  await clickPanel('Edit selected test');
+  await editor().getByLabel('Draft test name').fill('Unsaved local edit');
+  await goWorkspace('Pages');
+  await pages().getByLabel('Page description').fill('Maintained independently of the draft');
+  await clickPanel('Save page definition');
+  await panel.getByText('Page definition saved.', {exact: true}).waitFor();
+  await goWorkspace('Tests');
+  expect(await editor().getByLabel('Draft test name').inputValue()).toBe('Unsaved local edit');
+  await panelButton('Rebase draft to current project').waitFor();
+  await clickPanel('Discard test draft');
+  await clickPanel('Confirm test draft discard');
+  await expect.poll(() => editor().getByLabel('Draft test name').count()).toBe(0);
+  await panel.reload();
+  await goWorkspace('Pages');
+  await pages().getByLabel('Saved page object', {exact: true}).selectOption(saved.id);
+  await pages().getByLabel('Saved element', {exact: true}).selectOption(item.id);
+  expect(await pages().getByLabel('Element name', {exact: true}).inputValue()).toBe('maintained_product');
+  for (const width of [280, 340, 480]) {
+    await panel.setViewportSize({width, height: 720});
+    expect(await panel.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+  if (process.env.POM_INSPECTOR_SCREENSHOTS) {
+    await mkdir(process.env.POM_INSPECTOR_SCREENSHOTS, {recursive: true});
+    await pages().screenshot({path: join(process.env.POM_INSPECTOR_SCREENSHOTS, 'page-workspace.png')});
+  }
+  await pages().getByLabel('Page object name', {exact: true}).fill('Unused page');
+  await pages().getByLabel('New page class').fill('UnusedPage');
+  await clickPanel('Create manual page');
+  await panel.getByText('Page object saved.', {exact: true}).waitFor();
+  await clickPanel('Delete saved page');
+  expect((await catalog()).pages).toHaveLength(2);
+  await clickPanel('Confirm page deletion');
+  await panel.getByText('Page object deleted.', {exact: true}).waitFor();
+  expect((await catalog()).pages.map(page => page.id)).toEqual([saved.id]);
+  expect((await catalog()).workflows).toHaveLength(0);
+  const exported = panel.waitForEvent('download');
+  await clickPanel('Export pytest automation');
+  const path = await (await exported).path();
+  if (!path) throw Error('Missing maintained test archive');
+  await executeProjectArchive(path, 'recorded');
+}, 45_000);
+
+it('discovers, reuses and extends workflow-free targets and executes the imported project', async () => {
+  const editor = () => panel.getByRole('region', {name: 'Integrated test editor'});
+  const review = () => panel.getByRole('region', {name: 'Test capture review'});
+  const catalog = () => panel.evaluate(async () => (await chrome.storage.local.get('pom.projects.v1'))['pom.projects.v1']);
+  const activeProject = async (): Promise<Project> => {
+    const state = await catalog();
+    return state.projects.find((item: Project) => item.id === state.active);
+  };
+  await goWorkspace('Project');
+  await panel.getByLabel('Project name', {exact: true}).fill('Test-owned product search');
+  await clickPanel('Create project');
+  await panel.getByText('Project created.', {exact: true}).waitFor();
+
+  let shared: {page: string; element: string}[] = [];
+  for (const name of ['First recorded search', 'Second recorded search', 'Dynamic recorded search']) {
+    const dynamic = name.startsWith('Dynamic');
+    const firstRecording = !shared.length;
+    await app.goto(fixtureUrl + '/product-search/v1');
+    await app.bringToFront();
+    await clickPanel('New and record test');
+    await panel.getByText(/Test recording recording/).waitFor();
+    if (dynamic) {
+      await app.goto(fixtureUrl + '/product-search/v3');
+      await panel.getByText('Test recording recording · 1 steps', {exact: true}).waitFor();
+      await app.getByRole('button', {name: 'Second offer'}).click();
+      await panel.getByText('Test recording recording · 2 steps', {exact: true}).waitFor();
+    }
+    await app.getByLabel('Product').fill('Laptop');
+    await app.getByRole('button', {name: 'Search products'}).click();
+    await app.waitForURL('**/product-results?*');
+    const transitionCount = dynamic ? 5 : 3;
+    await panel.getByText(`Test recording recording · ${transitionCount} steps`, {exact: true}).waitFor();
+    await app.getByRole('button', {name: 'Matching product count'}).click();
+    await panel.getByText(`Test recording recording · ${transitionCount + 1} steps`, {exact: true}).waitFor();
+    if (!dynamic) await app.getByRole('button', {name: firstRecording ? 'Matching product count' : 'Submitted product'}).click();
+    const capturedCount = dynamic ? 6 : 5;
+    await panel.getByText(`Test recording recording · ${capturedCount} steps`, {exact: true}).waitFor();
+    await panelButton('Stop project recording').focus();
+    await panel.keyboard.press('Enter');
+    await review().getByText(`${capturedCount} acknowledged actions · Ready for target review`, {exact: true}).waitFor();
+    const checkpoint = (await catalog()).authoring.checkpoints.map((item: {serialized: string}) => JSON.parse(item.serialized))
+      .find((item: {capture?: unknown}) => item.capture);
+    expect(checkpoint.capture.steps.map((item: {action: string}) => item.action)).toEqual(dynamic
+      ? ['navigation', 'click', 'fill', 'click', 'navigation', 'click'] : ['fill', 'click', 'navigation', 'click', 'click']);
+    expect(JSON.stringify(checkpoint)).not.toContain('Laptop');
+    expect((await activeProject()).workflows).toHaveLength(0);
+    await review().getByText(firstRecording ? /2 new pages · 3 new elements.*1 repeated targets/ :
+      dynamic ? /0 new pages · 0 new elements.*3 shared matches.*1 need review/ :
+      /0 new pages · 1 new elements.*3 shared matches/).waitFor();
+    await clickPanel('Use suggested targets');
+    if (firstRecording) {
+      for (const width of [280, 340, 480]) {
+        await panel.setViewportSize({width, height: 720});
+        expect(await panel.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      }
+    } else if (dynamic) {
+      expect(await review().getByLabel('Recorded target 2', {exact: true}).inputValue()).toBe('');
+      await review().getByLabel('Replay navigation 1').selectOption('goto');
+      await review().getByLabel('Stage target 2 on page').selectOption(shared[0].page);
+    }
+    await review().getByLabel(dynamic ? 'Capture parameter 3' : 'Capture parameter 1').fill('product');
+    await clickPanel('Save capture review');
+    await review().getByText('Capture review checkpoint saved.', {exact: true}).waitFor();
+    if (!shared.length) {
+      await panel.reload();
+      await editor().getByLabel('Open test draft').selectOption(checkpoint.id);
+      await review().getByText(/Ready for target review/).waitFor();
+      expect(await review().getByLabel('Capture parameter 1').inputValue()).toBe('product');
+      expect((await activeProject()).pages).toHaveLength(0);
+    }
+    await panelButton('Apply reviewed capture').focus();
+    await panel.keyboard.press('Enter');
+    await editor().getByLabel('Draft test name').fill(name);
+    const staged = (await catalog()).authoring.checkpoints.map((item: {serialized: string}) => JSON.parse(item.serialized))
+      .find((item: {id: string}) => item.id === checkpoint.id);
+    const targets = staged.steps.flatMap((item: {action?: {page?: string; element?: string}}) =>
+      item.action?.page ? [{page: item.action.page, element: item.action.element}] : []);
+    if (firstRecording) {
+      shared = targets.slice(0, 3);
+      expect(targets[3]).toEqual(shared[2]);
+    } else {
+      expect(dynamic ? targets.slice(1) : targets.slice(0, 3)).toEqual(shared);
+      expect(staged.discoveries.filter((item: {kind: string}) => item.kind === 'element')).toHaveLength(1);
+      expect(staged.discoveries.some((item: {kind: string}) => item.kind === 'page')).toBe(false);
+    }
+    await clickPanel('Append entry');
+    await editor().getByLabel('Entry type').selectOption('check');
+    await editor().getByLabel('Target page').selectOption(shared[2].page);
+    await editor().getByLabel('Target element').selectOption(shared[2].element);
+    await clickPanel('Add entry');
+    await clickPanel('Save checkpoint');
+    await editor().getByText(/Draft checkpoint saved/).waitFor();
+    await clickPanel('Validate test draft');
+    await editor().getByText('Draft validation passed.', {exact: true}).waitFor();
+    await clickPanel('Review test draft');
+    await expect.poll(() => panelButton('Commit test draft').isEnabled()).toBe(true);
+    await clickPanel('Commit test draft');
+    await panel.getByText('Test draft committed.', {exact: true}).waitFor();
+    if (firstRecording) {
+      await goWorkspace('Pages');
+      await panel.getByLabel('Saved page object').selectOption(shared[0].page);
+      await panel.getByLabel('Page route pattern').fill('/product-search/:version');
+      await clickPanel('Save page route association');
+      await panel.getByText('Page route association saved.', {exact: true}).waitFor();
+      await goWorkspace('Tests');
+    }
+  }
+  const beforeChangedLocator = await activeProject();
+  await app.goto(fixtureUrl + '/product-search/v2');
+  await app.bringToFront();
+  await clickPanel('New and record test');
+  await panel.getByText(/Test recording recording/).waitFor();
+  await app.getByRole('button', {name: 'Find products'}).click();
+  await app.waitForURL('**/product-results?*');
+  await panel.getByText('Test recording recording · 2 steps', {exact: true}).waitFor();
+  await clickPanel('Stop project recording');
+  await review().getByText('Ambiguous target or page. Choose explicitly.', {exact: true}).waitFor();
+  expect(await review().getByLabel('Recorded target 1', {exact: true}).inputValue()).toBe('');
+  expect(await panelButton('Apply reviewed capture').isEnabled()).toBe(false);
+  await clickPanel('Discard capture');
+  await clickPanel('Confirm capture discard');
+  await editor().getByLabel('Draft test name').waitFor();
+  await clickPanel('Discard test draft');
+  await clickPanel('Confirm test draft discard');
+  await expect.poll(() => editor().getByLabel('Draft test name').count()).toBe(0);
+  expect(await activeProject()).toEqual(beforeChangedLocator);
+
+  const first = beforeChangedLocator.tests.find(test => test.definition.name === 'first_recorded_search')!;
+  await panel.getByLabel('Saved test case').selectOption(first.id);
+  await clickPanel('Edit selected test');
+  await editor().getByRole('radio').nth(3).check();
+  await editor().getByLabel('Recording position').selectOption('after');
+  await app.bringToFront();
+  await clickPanel('Record test');
+  await panel.getByText(/Test recording recording/).waitFor();
+  await app.getByRole('button', {name: 'Matching product count'}).click();
+  await panel.getByText('Test recording recording · 1 steps', {exact: true}).waitFor();
+  await clickPanel('Stop project recording');
+  await review().getByText(/1 acknowledged actions · Ready for target review/).waitFor();
+  await review().getByLabel('Recorded target 1', {exact: true}).selectOption(shared[2].page + '/' + shared[2].element);
+  await clickPanel('Apply reviewed capture');
+  await editor().getByRole('radio').nth(5).waitFor();
+  await clickPanel('Review test draft');
+  await expect.poll(() => panelButton('Commit test draft').isEnabled()).toBe(true);
+  await clickPanel('Commit test draft');
+  await panel.getByText('Test draft committed.', {exact: true}).waitFor();
+
+  const original = await activeProject();
+  const extended = original.tests.find(test => test.id === first.id)!;
+  expect(extended.sequence).toHaveLength(first.sequence!.length + 1);
+  expect([...extended.sequence!.slice(0, 4), ...extended.sequence!.slice(5)]).toEqual(first.sequence);
+  expect(extended.sequence![4]).toMatchObject({kind: 'action', action: {...shared[2], action: 'click'}});
+  expect(original.tests).toHaveLength(3);
+  expect(original.pages).toHaveLength(2);
+  expect(original.pages.map(page => page.model.elements.length).sort()).toEqual([2, 3]);
+  expect(original.workflows).toHaveLength(0);
+  const backup = await download('Export automation project');
+  const portable = JSON.parse(backup);
+  expect(Object.keys(portable).sort()).toEqual(['project', 'schemaVersion']);
+  expect(Object.keys(portable.project).sort()).toEqual([
+    'baseUrlVariable', 'datasets', 'fixture', 'id', 'mode', 'name', 'pages', 'profile', 'suites', 'tests', 'workflows',
+  ]);
+  await panel.getByLabel('Import automation project').setInputFiles({
+    name: 'workflow-free.json', mimeType: 'application/json', buffer: Buffer.from(backup),
+  });
+  await panel.getByText('Project imported as an independent copy.', {exact: true}).waitFor();
+  const imported = await activeProject();
+  expect(imported.id).not.toBe(original.id);
+  expect(imported.tests).toHaveLength(3);
+  expect(imported.pages).toHaveLength(2);
+  expect(imported.workflows).toHaveLength(0);
+  await goWorkspace('Tests');
+  await panel.getByLabel('Generate test or suite').selectOption('');
+  for (const label of ['Basic synchronous', 'Basic asynchronous']) {
+    await panel.getByLabel('Project Python profile').selectOption({label});
+    await panel.getByText('Project generation profile saved.', {exact: true}).waitFor();
+    const exported = panel.waitForEvent('download');
+    await clickPanel('Export pytest automation');
+    const path = await (await exported).path();
+    if (!path) throw Error('Missing generated test archive');
+    await new Promise<void>((resolve, reject) => {
+      const child = spawn(python, [fileURLToPath(new URL('./run_project_automation.py', import.meta.url)),
+        path, fixtureUrl, '1', 'discovery'], {windowsHide: true});
+      let output = '';
+      const timeout = setTimeout(() => child.kill(), 30_000);
+      child.stdout.on('data', chunk => output += chunk.toString());
+      child.stderr.on('data', chunk => output += chunk.toString());
+      child.once('error', error => {clearTimeout(timeout); reject(error);});
+      child.once('close', code => {
+        clearTimeout(timeout);
+        if (code === 0) resolve();
+        else reject(Error(output || 'Generated pytest did not complete.'));
+      });
+    });
+  }
+}, 110_000);
+
+it('recovers acknowledged actions after restarting Chromium with a test capture open', async () => {
+  const review = () => panel.getByRole('region', {name: 'Test capture review'});
+  await goWorkspace('Project');
+  await panel.getByLabel('Project name', {exact: true}).fill('Interrupted capture fixture');
+  await clickPanel('Create project');
+  await panel.getByText('Project created.', {exact: true}).waitFor();
+  const recordingProject = await panel.getByLabel('Active project').inputValue();
+  await goWorkspace('Project');
+  await panel.getByLabel('Project name', {exact: true}).fill('Other capture project');
+  await clickPanel('Create project');
+  await expect.poll(() => panel.getByLabel('Active project').inputValue()).not.toBe(recordingProject);
+  const otherProject = await panel.getByLabel('Active project').inputValue();
+  await panel.getByLabel('Active project').selectOption(recordingProject);
+  await panel.getByText('Project switched.', {exact: true}).waitFor();
+  await app.goto(fixtureUrl + '/workflow');
+  await app.bringToFront();
+  await panelButton('New and record test').focus();
+  await panel.keyboard.press('Enter');
+  await panel.getByText(/Test recording recording/).waitFor();
+  await app.getByRole('button', {name: 'Submit'}).click();
+  await goWorkspace('Pages');
+  await panel.getByText('Test recording recording · 1 steps', {exact: true}).waitFor();
+  await goWorkspace('Project');
+  await panel.getByLabel('Active project').selectOption(otherProject);
+  await panel.getByText(/different from active project/).waitFor();
+  await clickPanel('Pause project recording');
+  await panel.getByText('Test recording paused · 1 steps', {exact: true}).waitFor();
+  await panel.getByText('1 steps checkpointed', {exact: true}).waitFor();
+  await clickPanel('Return to recording test');
+  await expect.poll(() => panel.getByLabel('Active project').inputValue()).toBe(recordingProject);
+  await review().getByText(/1 acknowledged actions · Capture open/).waitFor();
+  await context.close();
+  await launchExtension();
+  panel = await context.newPage();
+  await panel.goto(extensionUrl);
+  await clickPanel('Recoverable drafts (1)');
+  await panel.getByLabel('Recoverable draft', {exact: true}).selectOption({index: 1});
+  await clickPanel('Resume in Tests');
+  await review().getByText(/1 acknowledged actions · Recoverable capture/).waitFor();
+  await clickPanel('Review saved capture');
+  await review().getByText(/1 acknowledged actions · Ready for target review/).waitFor();
+  await clickPanel('Discard capture');
+  await clickPanel('Confirm capture discard');
+  await panel.getByLabel('Draft test name', {exact: true}).waitFor();
+  expect(await panel.getByRole('radio', {name: /click/}).count()).toBe(0);
+}, 30_000);
+
+it('requires a deliberate editor binding choice when insertion shifts a positional check', async () => {
+  await goWorkspace('Project');
+  await panel.getByLabel('Import automation project').setInputFiles({
+    name: 'legacy-editor-project.json', mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({schemaVersion: 1, project: legacyEditorFixture.projects[0]})),
+  });
+  await panel.getByText('Project imported as an independent copy.', {exact: true}).waitFor();
+  await goWorkspace('Tests');
+  await panel.getByRole('combobox', {name: 'Saved test case'}).selectOption({label: 'login'});
+  await clickPanel('Edit selected test');
+  const editor = panel.getByRole('region', {name: 'Integrated test editor'});
+  await editor.getByRole('radio', {name: /Workflow: fill_email/}).check();
+  await clickPanel('Insert before');
+  await editor.getByLabel('Entry type').selectOption('navigation');
+  await editor.getByLabel('Same-origin path').fill('/login');
+  await clickPanel('Add entry');
+  await clickPanel('Save checkpoint');
+  await editor.getByText('Draft checkpoint saved (version 1).', {exact: true}).waitFor();
+  await clickPanel('Validate test draft');
+  await editor.getByText('Preserve the positions of recorded checks, document downloads and implicit parameters.', {exact: true}).waitFor();
+  const bindings = editor.getByRole('combobox', {name: /Rebind visible check 1/});
+  await bindings.selectOption({index: 1});
+  await clickPanel('Save checkpoint');
+  await editor.getByText('Draft checkpoint saved (version 2).', {exact: true}).waitFor();
+  await clickPanel('Review test draft');
+  await expect.poll(() => panelButton('Commit test draft').isEnabled()).toBe(true);
+  await clickPanel('Commit test draft');
+  await panel.getByText('Test draft committed.', {exact: true}).waitFor();
+  const project = await panel.evaluate(async () => {
+    const saved = (await chrome.storage.local.get('pom.projects.v1'))['pom.projects.v1'];
+    return saved.projects.find((item: Project) => item.id === saved.active) as Project;
+  });
+  expect(project.tests[0].definition.checks?.[0]).toMatchObject({kind: 'visible', step: 2});
+  expect(project.workflows[0].steps).toEqual(legacyEditorFixture.projects[0].workflows[0].steps);
+  expect(project.datasets[0].variants).toEqual(legacyEditorFixture.projects[0].datasets[0].variants);
+});
+
 it('records a project journey across documents and saves newly discovered targets atomically', async () => {
   await app.goto(fixtureUrl + '/product-search');
-  const projects = () => panel.locator('details').filter({has: panel.getByText('Automation projects', {exact: true})});
-  await panel.getByText('Automation projects', {exact: true}).click();
+  const projects = () => panel.getByRole('main', {name: 'Automation projects'});
+  await goWorkspace('Project');
   await projects().getByLabel('Project name', {exact: true}).fill('Recorded product journey');
   await clickPanel('Create project');
   await projects().getByText('Project created.', {exact: true}).waitFor();
   await app.bringToFront();
   await clickPanel('Start project recording');
   await projects().getByText(/Project recording recording/).waitFor();
+  await goWorkspace('Pages');
+  await projects().getByText('Project recording recording · 0 steps', {exact: true}).waitFor();
+  await goWorkspace('Project');
+  await projects().getByText('Project recording recording · 0 steps', {exact: true}).waitFor();
+  await goWorkspace('Tests');
+  const currentProject = await panel.getByLabel('Active project').inputValue();
+  const anotherProject = await panel.getByLabel('Active project').locator('option').evaluateAll((options, current) =>
+    options.map(option => (option as HTMLOptionElement).value).find(value => value && value !== current), currentProject);
+  if (anotherProject) {
+    await panel.getByLabel('Active project').selectOption(anotherProject);
+    await projects().getByText(/different from active project/).waitFor();
+    await panel.getByLabel('Active project').selectOption(currentProject);
+    await projects().getByText('Project recording recording · 0 steps', {exact: true}).waitFor();
+    await expect.poll(() => projects().getByText(/different from active project/).count()).toBe(0);
+  }
   await clickPanel('Pause project recording');
   await projects().getByText('Project recording paused · 0 steps', {exact: true}).waitFor();
   await app.reload();
@@ -156,13 +922,13 @@ it('records a project journey across documents and saves newly discovered target
   await clickPanel('Stop project recording');
   await projects().getByText('Project recording stopped · 5 steps', {exact: true}).waitFor();
   await panel.reload();
-  await panel.getByText('Automation projects', {exact: true}).click();
+  await goWorkspace('Project');
   await projects().getByText('Project recording interrupted · 5 steps', {exact: true}).waitFor();
-  await panel.getByText('Record workflow', {exact: true}).click();
+  await openTool('Record workflow');
   const review = panel.locator('fieldset').filter({has: panel.getByText('Workflow review', {exact: true})});
   for (const index of [2, 3, 5]) await review.getByLabel(`Approve recorded target for step ${index}`).check();
   await review.getByLabel('Parameter for step 2').fill('search_term');
-  await projects().getByLabel('Workflow name', {exact: true}).fill('Recorded Product Search');
+  await projects().locator('#workspace-tests > label').filter({hasText: 'Workflow name'}).getByRole('textbox').fill('Recorded Product Search');
   await clickPanel('Review recorded library changes');
   const changes = panel.getByRole('region', {name: 'Proposed recording library changes'});
   expect(await changes.getByRole('listitem').count()).toBe(2);
@@ -176,7 +942,8 @@ it('records a project journey across documents and saves newly discovered target
     }});
   });
   await clickPanel('Accept changes and save reusable workflow');
-  await projects().getByText('Synthetic project quota error.', {exact: true}).waitFor();
+  await projects().getByText('Project storage did not acknowledge the write. Reload before retrying.', {exact: true}).waitFor();
+  expect(await projects().getByText('Synthetic project quota error.', {exact: true}).count()).toBe(0);
   const unchanged = JSON.parse(await download('Export automation project')).project as Project;
   expect(unchanged.pages).toHaveLength(0);
   expect(unchanged.workflows).toHaveLength(0);
@@ -186,12 +953,14 @@ it('records a project journey across documents and saves newly discovered target
   expect(saved.pages).toHaveLength(2);
   expect(saved.workflows[0].steps.map(step => step.action)).toEqual(['navigation', 'fill', 'click', 'navigation', 'click']);
   expect(JSON.stringify(saved)).not.toContain('Laptop');
+  await goWorkspace('Tests');
   await projects().getByLabel('Test case name', {exact: true}).fill('Recorded Product Search');
   await clickPanel('Create test from selected workflow');
   await projects().getByText('Test case saved.', {exact: true}).waitFor();
 
   for (const mode of ['Basic synchronous', 'Basic asynchronous', 'existing']) {
     if (mode === 'existing') {
+      await goWorkspace('Project');
       await projects().getByText('Edit project definitions as JSON', {exact: true}).click();
       await clickPanel('Open project definitions');
       const editor = projects().getByLabel('Project definition JSON');
@@ -202,6 +971,7 @@ it('records a project journey across documents and saves newly discovered target
       await clickPanel('Apply project definitions');
       await projects().getByText('Project definitions saved.', {exact: true}).waitFor();
     } else await projects().getByLabel('Project Python profile').selectOption({label: mode});
+    await goWorkspace('Tests');
     await expect.poll(() => panelButton('Export pytest automation').isEnabled()).toBe(true);
     const event = panel.waitForEvent('download');
     await clickPanel('Export pytest automation');
@@ -221,8 +991,8 @@ it('records a project journey across documents and saves newly discovered target
 
 it('records and replays an explicitly attached same-origin popup', async () => {
   await app.goto(fixtureUrl + '/record-opener');
-  const project = panel.locator('details').filter({has: panel.getByText('Automation projects', {exact: true})});
-  await panel.getByText('Automation projects', {exact: true}).click();
+  const project = panel.getByRole('main', {name: 'Automation projects'});
+  await goWorkspace('Project');
   await project.getByLabel('Project name', {exact: true}).fill('Popup recording');
   await clickPanel('Create project');
   await project.getByText('Project created.', {exact: true}).waitFor();
@@ -244,9 +1014,9 @@ it('records and replays an explicitly attached same-origin popup', async () => {
   await app.getByRole('button', {name: 'Back in opener'}).click();
   await clickPanel('Stop project recording');
   await project.getByText('Project recording stopped · 5 steps', {exact: true}).waitFor();
-  await panel.getByText('Record workflow', {exact: true}).click();
+  await openTool('Record workflow');
   for (const index of [1, 3, 5]) await panel.getByLabel(`Approve recorded target for step ${index}`).check();
-  await project.getByLabel('Workflow name', {exact: true}).fill('Recorded Popup');
+  await project.locator('#workspace-tests > label').filter({hasText: 'Workflow name'}).getByRole('textbox').fill('Recorded Popup');
   await clickPanel('Review recorded library changes');
   await clickPanel('Accept changes and save reusable workflow');
   await project.getByText('Recording and reviewed library changes saved.', {exact: true}).waitFor();
@@ -274,8 +1044,8 @@ it('records and replays an explicitly attached same-origin popup', async () => {
 
 it('records SPA route changes and replays a reviewed destination wait', async () => {
   await app.goto(fixtureUrl + '/record-spa');
-  const project = panel.locator('details').filter({has: panel.getByText('Automation projects', {exact: true})});
-  await panel.getByText('Automation projects', {exact: true}).click();
+  const project = panel.getByRole('main', {name: 'Automation projects'});
+  await goWorkspace('Project');
   await project.getByLabel('Project name', {exact: true}).fill('SPA recording');
   await clickPanel('Create project');
   await project.getByText('Project created.', {exact: true}).waitFor();
@@ -285,6 +1055,7 @@ it('records SPA route changes and replays a reviewed destination wait', async ()
   await clickPanel('Select all');
   await project.getByLabel('Page object name', {exact: true}).fill('SPA Home');
   await clickPanel('Save current scan as new page object');
+  await clickPanel('Commit reviewed discoveries');
   await project.getByText('Page object saved.', {exact: true}).waitFor();
   const original = JSON.parse(await download('Export automation project')).project as Project;
   await clickPanel('Start project recording');
@@ -294,10 +1065,10 @@ it('records SPA route changes and replays a reviewed destination wait', async ()
   await app.getByRole('button', {name: 'Review record'}).click();
   await clickPanel('Stop project recording');
   await expect.poll(() => project.getByText(/^Project recording/).textContent()).toMatch(/stopped .* 3 steps/);
-  await panel.getByText('Record workflow', {exact: true}).click();
+  await openTool('Record workflow');
   for (const index of [1, 3]) await panel.getByLabel(`Approve recorded target for step ${index}`).check();
   await panel.getByLabel('Navigation replay for step 2').selectOption('wait');
-  await project.getByLabel('Workflow name', {exact: true}).fill('Recorded SPA');
+  await project.locator('#workspace-tests > label').filter({hasText: 'Workflow name'}).getByRole('textbox').fill('Recorded SPA');
   await clickPanel('Review recorded library changes');
   await clickPanel('Accept changes and save reusable workflow');
   await project.getByText('Recording and reviewed library changes saved.', {exact: true}).waitFor();
@@ -306,6 +1077,7 @@ it('records SPA route changes and replays a reviewed destination wait', async ()
   expect(saved.workflows[0].steps[0]).toMatchObject({page: original.pages[0].id, element: original.pages[0].model.elements[0].id});
   expect(saved.workflows[0].steps[1]).toEqual({action: 'navigation', navigation: 'wait', path: '/record-spa/details'});
   expect(JSON.stringify(saved)).not.toContain('private=fixture');
+  await goWorkspace('Tests');
   await project.getByLabel('Test case name', {exact: true}).fill('Recorded SPA');
   await clickPanel('Create test from selected workflow');
   await project.getByText('Test case saved.', {exact: true}).waitFor();
@@ -325,12 +1097,16 @@ it('records SPA route changes and replays a reviewed destination wait', async ()
 }, 70_000);
 
 it('authors and executes a saved two-page project, then repairs the locator through the library', async () => {
-  const projects = () => panel.locator('details').filter({has: panel.getByText('Automation projects', {exact: true})});
-  const input = (name: string) => projects().getByLabel(name, {exact: true});
+  const projects = () => panel.getByRole('main', {name: 'Automation projects'});
+  const input = (name: string) => name === 'Workflow name'
+    ? projects().locator('#workspace-tests > label').filter({hasText: 'Workflow name'}).getByRole('textbox')
+    : projects().getByLabel(name, {exact: true});
   const status = (message: string) => panel.getByText(message, {exact: true}).waitFor();
-  const openProjects = () => panel.getByText('Automation projects', {exact: true}).click();
+  const openProjects = () => goWorkspace('Project');
   async function selected(label: string, text: string) {
-    await projects().getByRole('combobox', {name: label}).selectOption({label: text});
+    const field = projects().getByRole('combobox', {name: label, includeHidden: true});
+    await showControl(field);
+    await field.selectOption({label: text});
   }
   async function scan() {
     await app.bringToFront();
@@ -342,8 +1118,10 @@ it('authors and executes a saved two-page project, then repairs the locator thro
     await line.getByLabel('Python element name').fill(value);
   }
   async function savePage(name: string) {
+    await goWorkspace('Pages');
     await input('Page object name').fill(name);
     await clickPanel('Save current scan as new page object');
+    await clickPanel('Commit reviewed discoveries');
     await status('Page object saved.');
   }
   async function exportZip() {
@@ -365,6 +1143,7 @@ it('authors and executes a saved two-page project, then repairs the locator thro
     });
   }
   async function editProject(edit: (value: Project) => void) {
+    await goWorkspace('Project');
     const title = panel.getByText('Edit project definitions as JSON', {exact: true});
     if (!(await title.evaluate(element => (element.parentElement as HTMLDetailsElement).open))) await title.click();
     await clickPanel('Open project definitions');
@@ -407,9 +1186,10 @@ it('authors and executes a saved two-page project, then repairs the locator thro
 
   await panel.reload();
   await openProjects();
-  await panel.getByRole('heading', {name: 'Product Search Automation'}).waitFor();
+  await expect.poll(() => panel.getByLabel('Active project').locator('option:checked').textContent()).toBe('Product Search Automation');
   await selected('Saved page object', 'SearchPage');
   await selected('Saved page object', 'ResultsPage');
+  await goWorkspace('Tests');
   await input('Workflow name').fill('SearchForProduct');
   await clickPanel('Create workflow');
   await status('Workflow created.');
@@ -417,6 +1197,7 @@ it('authors and executes a saved two-page project, then repairs the locator thro
     await selected('Saved page object', page);
     await selected('Saved element', element);
     await selected('Step action', action);
+    await goWorkspace('Tests');
     await input('Step parameter').fill(parameter);
     await clickPanel('Add step using saved element');
     await status('Workflow step added.');
@@ -424,6 +1205,7 @@ it('authors and executes a saved two-page project, then repairs the locator thro
   await step('SearchPage', 'search_input', 'fill', 'search_term');
   await step('SearchPage', 'search_button', 'click');
   await step('ResultsPage', 'results_heading', 'assert');
+  await goWorkspace('Tests');
   await input('Test case name').fill('VerifyProductSearch');
   await clickPanel('Create test from selected workflow');
   await status('Test case saved.');
@@ -457,7 +1239,7 @@ it('authors and executes a saved two-page project, then repairs the locator thro
   });
   await selected('Generate test or suite', 'ProductSearchRegression');
   const original = await exportZip();
-  const passed = await run(original, '1', 'passing');
+  await run(original, '1', 'passing');
   await run(original, '1', 'wrong');
   await run(original, '2', 'broken');
   await app.goto(fixtureUrl + '/product-search/v2');
@@ -484,18 +1266,8 @@ it('authors and executes a saved two-page project, then repairs the locator thro
   expect(updated.pages.find(page => page.name === 'UpdatedSearchPage')?.id).toBe(initial.pages[0].id);
   expect(updated.workflows[0].steps[1]).toEqual(initial.workflows[0].steps[1]);
 
-  const report = passed.match(/^REPORT:(.*)$/m)?.[1];
-  expect(report).toBeTruthy();
-  const xml = Buffer.from(report!, 'base64');
-  await panel.getByText('Test run history', {exact: true}).click();
-  await panel.getByLabel('Import JUnit XML').setInputFiles({
-    name: 'product-search.xml', mimeType: 'application/xml', buffer: xml,
-  });
-  await panel.getByText(/4 passed.*0 failed/).waitFor();
-  await clickPanel('Delete saved run');
-  await clickPanel('Confirm delete saved run and attachments');
-
   const originalProject = await panel.getByLabel('Active project').inputValue();
+  await goWorkspace('Project');
   await input('Project name').fill('Independent Project');
   await clickPanel('Create project');
   await status('Project created.');
@@ -505,6 +1277,7 @@ it('authors and executes a saved two-page project, then repairs the locator thro
   await selected('Saved page object', 'UpdatedSearchPage');
 
   const backup = await download('Export automation project');
+  await goWorkspace('Project');
   await panel.getByLabel('Import automation project').setInputFiles({name: 'project.json',
     mimeType: 'application/json', buffer: Buffer.from(backup)});
   await status('Project imported as an independent copy.');
@@ -529,12 +1302,12 @@ it('authors, saves, reloads and imports cross-document comparisons in the produc
     {action: 'download', tag: 'a', locator: {strategy: 'css', selector: 'a:nth-child(2)'}},
     {action: 'download', tag: 'a', locator: {strategy: 'css', selector: 'a:nth-child(3)'}},
   ]};
-  await panel.getByText('Record workflow', {exact: true}).click();
+  await openTool('Record workflow');
   await panel.getByLabel('Import workflow JSON').setInputFiles({
     name: 'reviewed.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(workflow)),
   });
   for (const step of [1, 2, 3]) await panel.getByLabel(`Approve recorded target for step ${step}`).check();
-  await panel.getByText('Generate pytest suite', {exact: true}).click();
+  await openTool('Generate pytest suite');
   await panel.getByText('Configure cross-document assertions', {exact: true}).click();
   await clickPanel('Bind reviewed download step 2');
   await clickPanel('Bind reviewed download step 3');
@@ -555,7 +1328,7 @@ it('authors, saves, reloads and imports cross-document comparisons in the produc
   await clickPanel('Save test suite draft');
   await panel.getByText('Test suite draft saved.', {exact: true}).waitFor();
   await panel.reload();
-  await panel.getByText('Generate pytest suite', {exact: true}).click();
+  await openTool('Generate pytest suite');
   await clickPanel('Load test suite draft');
   await panel.getByText('Test suite draft loaded.', {exact: true}).waitFor();
   const exported = panel.waitForEvent('download');
@@ -589,7 +1362,7 @@ it.each([
       ]}, variants: [{id: 'default', variables: {}}], markers: [], download: {maxBytes: 100000},
     }],
   };
-  await panel.getByText('Generate pytest suite', {exact: true}).click();
+  await openTool('Generate pytest suite');
   await panel.getByRole('textbox', {name: 'Test suite JSON'}).fill(JSON.stringify(suite));
   await panel.getByText(`Configure ${name} download validation`, {exact: true}).click();
   await expect.poll(() => panel.getByLabel('Download case').inputValue()).toBe('download_plan');
@@ -601,99 +1374,63 @@ it.each([
   await expect.poll(() => panel.getByRole('textbox', {name: 'Pytest file preview'}).inputValue()).toContain(requirement);
 });
 
-it('imports actual pytest results, compares history and checks attachment persistence', async () => {
-  const directory = await mkdtemp(join(temp, 'report-'));
-  await writeFile(join(directory, 'test_reporting.py'), [
-    'import pytest',
-    '@pytest.mark.parametrize("number", [1, 2], ids=["first", "second"])',
-    'def test_case(number):',
-    '    assert number == 1, "private-diagnostic-sentinel"',
-    '@pytest.fixture',
-    'def broken_fixture():',
-    '    raise RuntimeError("private-setup-sentinel")',
-    'def test_setup(broken_fixture):',
-    '    pass',
-    '@pytest.mark.skip',
-    'def test_skip():',
-    '    pass',
-  ].join('\n'));
-  const xml = join(directory, 'results.xml');
-  const result = spawnSync(python, ['-m', 'pytest', '-q', '--junitxml', xml], {
-    cwd: directory, encoding: 'utf8', timeout: 15_000,
-    env: {...process.env, PYTEST_DISABLE_PLUGIN_AUTOLOAD: '1', PYTEST_ADDOPTS: ''},
-  });
-  expect(result.status, result.error?.message ?? result.stderr).toBe(1);
-  const report = panel.locator('details').filter({has: panel.getByText('Test run history', {exact: true})});
-  await panel.getByText('Test run history', {exact: true}).click();
-  const importer = report.getByLabel('Import JUnit XML');
-  const input = (name: string, text: string) => ({name, mimeType: 'application/xml', buffer: Buffer.from(text)});
-  await importer.setInputFiles(input('unsafe.xml', '<!DOCTYPE testsuite SYSTEM "https://invalid.example/secret"><testsuite/>'));
-  await expect.poll(() => report.getByText(/entity declarations are disabled/).count()).toBe(1);
-  await importer.setInputFiles(input('too-many.xml', '<testsuite>' + '<testcase name="case"/>'.repeat(2001) + '</testsuite>'));
-  await expect.poll(() => report.getByText(/up to 2,000 tests/).count()).toBe(1);
-  await importer.setInputFiles(input('baseline.xml', '<testsuite name="pytest"><testcase classname="test_reporting" name="test_case[second]" time="0"/></testsuite>'));
-  await expect.poll(() => report.getByText('1 passed · 0 failed · 0 error · 0 skipped').count()).toBe(1);
-  await importer.setInputFiles(xml);
-  await expect.poll(() => report.getByText('1 passed · 1 failed · 1 error · 1 skipped').count()).toBe(1);
-  const selected = await report.getByLabel('Saved run').inputValue();
-  await importer.setInputFiles(xml);
-  await expect.poll(() => report.getByLabel('Saved run').locator('option').count()).toBe(3);
-  await report.getByLabel('Compare with baseline').selectOption({index: 1});
-  await expect.poll(() => report.getByText(/1 changed · 3 added/).count()).toBe(1);
-  await report.getByLabel('Filter by outcome').selectOption('failed');
-  await expect.poll(() => report.getByText('1 matching tests').count()).toBe(1);
-  expect(await report.textContent()).not.toContain('private-diagnostic-sentinel');
-  expect(await report.textContent()).not.toContain('private-setup-sentinel');
-  await report.getByText('Run attachments', {exact: true}).click();
-  const attach = report.getByLabel('Attach run artifact');
-  await attach.setInputFiles({name: 'fake.pdf', mimeType: 'application/pdf', buffer: Buffer.from('not a PDF')});
-  await expect.poll(() => report.getByText(/header does not match/).count()).toBe(1);
-  const screenshot = await app.screenshot();
-  await panel.clock.setFixedTime(new Date('2020-01-01T00:00:00Z'));
-  await attach.setInputFiles({name: 'private-filename.png', mimeType: 'image/png', buffer: screenshot});
-  await expect.poll(() => report.getByText('Attachment registered.').count()).toBe(1);
-  expect(await report.textContent()).not.toContain('private-filename');
-  await panel.clock.setFixedTime(new Date());
+it('leaves legacy execution data untouched and imports only authored project fields', async () => {
+  const readLegacyRuns = (seed: boolean) => panel.evaluate(async seed => {
+    const request = indexedDB.open('pom-run-history', 1);
+    request.onupgradeneeded = () => {
+      if (!seed) {
+        request.transaction?.abort();
+        return;
+      }
+      request.result.createObjectStore('runs', {keyPath: 'id'});
+      request.result.createObjectStore('artifacts', {keyPath: 'id'}).createIndex('run', 'runId');
+      request.result.createObjectStore('artifact-content');
+    };
+    const database = await new Promise<IDBDatabase>((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    try {
+      const transaction = database.transaction(['runs', 'artifacts', 'artifact-content'], seed ? 'readwrite' : 'readonly');
+      const completed = new Promise<void>((resolve, reject) => {
+        transaction.oncomplete = () => resolve();
+        transaction.onabort = () => reject(transaction.error);
+      });
+      if (seed) {
+        transaction.objectStore('runs').add({id: 'legacy-run'});
+        transaction.objectStore('artifacts').add({id: 'legacy-file', runId: 'legacy-run'});
+        transaction.objectStore('artifact-content').add('legacy-file-content', 'legacy-file');
+      }
+      const reads = ['runs', 'artifacts', 'artifact-content'].map(store => transaction.objectStore(store).getAll());
+      await completed;
+      return reads.map(read => read.result);
+    } finally {
+      database.close();
+    }
+  }, seed);
+  expect(await panel.evaluate(async () => (await indexedDB.databases()).map(db => db.name))).not.toContain('pom-run-history');
+  const legacyRuns = await readLegacyRuns(true);
   await panel.reload();
-  await panel.getByText('Test run history', {exact: true}).click();
-  await expect.poll(() => report.getByLabel('Saved run').inputValue()).toBe(selected);
-  await report.getByText('Run attachments', {exact: true}).click();
-  const downloaded = panel.waitForEvent('download');
-  await clickPanel('Download attachment');
-  expect((await downloaded).suggestedFilename()).toMatch(/^artifact-[a-f0-9]{12}\.png$/);
-  await report.getByRole('checkbox', {name: /in bundle/}).check();
-  const bundle = panel.waitForEvent('download');
-  await clickPanel('Export selected attachment bundle');
-  const inspected = spawnSync(python, ['-c', [
-    'import hashlib, json, sys, zipfile',
-    'with zipfile.ZipFile(sys.argv[1]) as archive:',
-    '    manifest = json.loads(archive.read("artifact-manifest.json"))',
-    '    item, = manifest["artifacts"]',
-    '    assert set(archive.namelist()) == {item["path"], "artifact-manifest.json", "report.json", "report.xml", "summary.txt"}',
-    '    image = archive.read(item["path"])',
-    '    assert len(image) == item["bytes"] and hashlib.sha256(image).hexdigest() == item["sha256"]',
-    '    assert b"private-diagnostic-sentinel" not in archive.read("report.json")',
-  ].join('\n'), await (await bundle).path()], {encoding: 'utf8', timeout: 5_000});
-  expect(inspected.status, inspected.error?.message ?? inspected.stderr).toBe(0);
-  await clickPanel('Protect attachment');
-  await report.getByText('available · protected from cleanup').waitFor();
-  await clickPanel('Preview attachment cleanup');
-  await report.getByText('0 attachments eligible · 0 bytes').waitFor();
-  await clickPanel('Remove attachment protection');
-  await panelButton('Protect attachment').waitFor();
-  await clickPanel('Preview attachment cleanup');
-  await report.getByText(`1 attachments eligible · ${screenshot.length} bytes`).waitFor();
-  await clickPanel('Confirm attachment cleanup');
-  await report.getByText('expired', {exact: true}).waitFor();
-  expect(await report.getByRole('button', {name: 'Download attachment'}).count()).toBe(0);
-  await attach.setInputFiles({name: 'restored.png', mimeType: 'image/png', buffer: screenshot});
-  await panelButton('Download attachment').waitFor();
-  await clickPanel('Delete saved run');
-  await clickPanel('Confirm delete saved run and attachments');
-  await expect.poll(() => report.getByText('Saved run deleted.').count()).toBe(1);
-  await report.getByText('Run attachments', {exact: true}).click();
-  await expect.poll(() => report.getByText(/All runs use 0\/40 attachments/).count()).toBe(1);
-}, 35_000);
+  for (const workspace of ['Tests', 'Pages', 'Project']) {
+    await goWorkspace(workspace);
+    expect(await panel.getByText('Test run history', {exact: true}).count()).toBe(0);
+    expect(await panel.getByLabel('Import JUnit XML', {exact: true}).count()).toBe(0);
+  }
+  const legacy = legacyEditorFixture.projects[0];
+  await panel.getByLabel('Import automation project').setInputFiles({
+    name: 'legacy-with-extra-metadata.json', mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({schemaVersion: 1, project: {
+      ...legacy, runHistory: [{id: 'legacy-run'}],
+    }})),
+  });
+  await panel.getByText('Project imported as an independent copy.').waitFor();
+  const exported = JSON.parse(await download('Export automation project')).project;
+  expect(exported.id).not.toBe(legacy.id);
+  expect(exported).toMatchObject({name: legacy.name, pages: legacy.pages, workflows: legacy.workflows,
+    datasets: legacy.datasets, tests: legacy.tests, suites: legacy.suites});
+  expect(exported).not.toHaveProperty('runHistory');
+  expect(await readLegacyRuns(false)).toEqual(legacyRuns);
+});
 
 it('preserves live edits across replacement, navigation and a pause', async () => {
   await app.goto(fixtureUrl + '/dynamic');
@@ -876,7 +1613,7 @@ async function download(name: string) {
 
 it('records trusted actions without reading values, and generates a reviewed workflow', async () => {
   await app.goto(fixtureUrl + '/workflow');
-  await panel.getByText('Record workflow', {exact: true}).click();
+  await openTool('Record workflow');
   await clickPanel('Start recording');
   await expect.poll(() => panel.getByText('Workflow recording', {exact: true}).count()).toBe(1);
   await app.getByLabel('Email').pressSequentially('private@example.test');
@@ -909,13 +1646,13 @@ it('records trusted actions without reading values, and generates a reviewed wor
   expect(source).toContain('def recorded_flow(self, *, value_1: str, password: str)');
   expect(source).toContain('self.step_2.fill(password)');
   expect(source).not.toContain('private-fixture-password');
-  await panel.getByText('Generation profile', {exact: true}).click();
+  await openTool('Generation profile');
   await panel.getByLabel('Active generation profile').selectOption('typed-async');
   await clickPanel('Preview workflow Python');
   const asyncSource = await panel.getByRole('textbox', {name: 'Workflow Python preview'}).inputValue();
   expect(asyncSource).toContain('async def recorded_flow');
   expect(asyncSource).toContain('await self.step_2.fill(password)');
-  await panel.getByText('Generate pytest suite', {exact: true}).click();
+  await openTool('Generate pytest suite');
   await clickPanel('Add reviewed workflow as test');
   await clickPanel('Save test suite draft');
   const suiteDraft = panel.getByRole('textbox', {name: 'Test suite JSON'});
@@ -928,7 +1665,7 @@ it('records trusted actions without reading values, and generates a reviewed wor
   expect(pytest).toContain('def test_recorded_flow');
   expect(pytest).toContain('POM_PASSWORD');
   expect(pytest).not.toContain('private-fixture-password');
-  await panel.getByText('Generate pytest suite', {exact: true}).click();
+  await openTool('Generate pytest suite');
   const execution = spawnSync(python, ['-c', [
     'import asyncio, json, sys',
     'from playwright.async_api import async_playwright',
@@ -962,6 +1699,7 @@ it('records trusted actions without reading values, and generates a reviewed wor
   await clickPanel('Scan active page');
   await expect.poll(() => panel.getByRole('textbox', {name: 'Python source preview'}).inputValue()).toContain('class GeneratedPage');
   await clickPanel('Add workflow method to scanned page');
+  await goWorkspace('Pages');
   await expect.poll(() => panel.getByRole('textbox', {name: 'Python source preview'}).inputValue()).toContain('async def recorded_flow');
   if (process.env.POM_INSPECTOR_SCREENSHOTS) {
     const output = process.env.POM_INSPECTOR_SCREENSHOTS;
@@ -974,7 +1712,7 @@ it('records frame and shadow paths and retains same-document navigation as a scr
   await app.goto(fixtureUrl + '/contexts');
   const button = app.frameLocator('#billing').frameLocator('#nested').getByRole('button', {name: 'Confirm'});
   await button.waitFor();
-  await panel.getByText('Record workflow', {exact: true}).click();
+  await openTool('Record workflow');
   await clickPanel('Start recording');
   await expect.poll(() => panel.getByText('Workflow recording', {exact: true}).count()).toBe(1);
   await button.click();
@@ -989,7 +1727,7 @@ it('records frame and shadow paths and retains same-document navigation as a scr
   await clickPanel('Save workflow draft');
   await expect.poll(() => panel.getByText(/Workflow draft saved locally/).count()).toBe(1);
   await panel.reload();
-  await panel.getByText('Record workflow', {exact: true}).click();
+  await openTool('Record workflow');
   await clickPanel('Recover workflow draft');
   await expect.poll(() => panel.getByText('2 steps', {exact: true}).count()).toBe(1);
   await clickPanel('Clear workflow and draft');
@@ -998,7 +1736,7 @@ it('records frame and shadow paths and retains same-document navigation as a scr
 
 it('normalizes double clicks and keeps file and selection metadata out of workflow exports', async () => {
   await app.goto(fixtureUrl + '/workflow');
-  await panel.getByText('Record workflow', {exact: true}).click();
+  await openTool('Record workflow');
   await clickPanel('Start recording');
   await expect.poll(() => panel.getByText('Workflow recording', {exact: true}).count()).toBe(1);
   await app.getByRole('button', {name: 'Submit'}).dblclick();
@@ -1032,7 +1770,7 @@ it('normalizes double clicks and keeps file and selection metadata out of workfl
 
 it('bounds a large trusted recording and releases its listeners', async () => {
   await app.goto(fixtureUrl + '/workflow');
-  await panel.getByText('Record workflow', {exact: true}).click();
+  await openTool('Record workflow');
   await clickPanel('Start recording');
   await expect.poll(() => panel.getByText('Workflow recording', {exact: true}).count()).toBe(1);
   const target = await app.getByRole('button', {name: 'Submit'}).boundingBox();
@@ -1049,15 +1787,52 @@ it('bounds a large trusted recording and releases its listeners', async () => {
   } finally {
     await connection.detach();
   }
-  await expect.poll(() => panel.getByText(/Workflow stopped.*Recording limit reached/).count()).toBe(1);
-  expect(await panel.getByText('250 steps', {exact: true}).count()).toBe(1);
-  expect(await app.locator('[data-pom-overlay]').count()).toBe(0);
+  try {
+    await expect.poll(() => panel.getByText(/Workflow stopped.*Recording limit reached/).count(), {timeout: 4000}).toBe(1);
+    expect(await panel.getByText('250 steps', {exact: true}).count()).toBe(1);
+    expect(await app.locator('[data-pom-overlay]').count()).toBe(0);
+  } catch (error) {
+    console.info('Bounded recorder fixture diagnostics', {
+      fixtureCount: await app.locator('output').textContent(),
+      limitStatus: await panel.getByText(/Workflow stopped.*Recording limit reached/).count(),
+      expectedStepCount: await panel.getByText('250 steps', {exact: true}).count(),
+      overlays: await app.locator('[data-pom-overlay]').count(),
+    });
+    throw error;
+  }
   console.info(`250 trusted actions reached the bounded recorder in ${Math.round(performance.now() - started)} ms.`);
+}, 25_000);
+
+it('checkpoints the complete test capture when it reaches the recorder limit', async () => {
+  await goWorkspace('Project');
+  await panel.getByLabel('Project name', {exact: true}).fill('Bounded test capture fixture');
+  await clickPanel('Create project');
+  await panel.getByText('Project created.', {exact: true}).waitFor();
+  await app.goto(fixtureUrl + '/workflow');
+  await app.bringToFront();
+  await clickPanel('New and record test');
+  await panel.getByText(/Test recording recording/).waitFor();
+  const target = await app.getByRole('button', {name: 'Submit'}).boundingBox();
+  if (!target) throw Error('Fixture button is unavailable.');
+  const position = {x: target.x + target.width / 2, y: target.y + target.height / 2, button: 'left' as const, clickCount: 1};
+  const connection = await context.newCDPSession(app);
+  try {
+    for (let index = 0; index < 250; index++) {
+      await connection.send('Input.dispatchMouseEvent', {type: 'mousePressed', ...position});
+      await connection.send('Input.dispatchMouseEvent', {type: 'mouseReleased', ...position});
+    }
+  } finally {
+    await connection.detach();
+  }
+  await panel.getByText('Test recording stopped · 250 steps', {exact: true}).waitFor();
+  await panel.getByText('Recording limit reached.', {exact: true}).waitFor();
+  await panel.getByText('250 acknowledged actions · Ready for target review', {exact: true}).waitFor();
+  expect(await app.locator('[data-pom-overlay]').count()).toBe(0);
 }, 25_000);
 
 it('interrupts recording for a new document or tab and only continues in the original scope', async () => {
   await app.goto(fixtureUrl + '/workflow');
-  await panel.getByText('Record workflow', {exact: true}).click();
+  await openTool('Record workflow');
   await clickPanel('Start recording');
   await expect.poll(() => panel.getByText('Workflow recording', {exact: true}).count()).toBe(1);
   await app.getByRole('button', {name: 'Submit'}).click();
@@ -1086,7 +1861,7 @@ it('persists a custom generation profile and exports deterministic artifact meta
   await clickPanel('Scan active page');
   const preview = panel.getByRole('textbox', {name: 'Python source preview'});
   await expect.poll(() => preview.inputValue()).toContain('playwright.sync_api');
-  await panel.getByText('Generation profile', {exact: true}).click();
+  await openTool('Generation profile');
   await panel.getByLabel('Import generation profile').setInputFiles({
     name: 'unsafe.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({
       schemaVersion: 1, id: 'rejected', name: 'Rejected', revision: 1, description: '', options: {packageName: '../escape'},
@@ -1104,7 +1879,7 @@ it('persists a custom generation profile and exports deterministic artifact meta
   await clickPanel('Save profile');
   await clickPanel('Make default');
   await panel.reload();
-  await panel.getByText('Generation profile', {exact: true}).click();
+  await openTool('Generation profile');
   await expect.poll(() => panel.getByLabel('Active generation profile').locator('option:checked').textContent())
     .toBe('Fixture async profile');
   await clickPanel('Scan active page');
@@ -1554,7 +2329,7 @@ it('pairs the actual extension with Python and validates selected locator eviden
   service.stderr.on('data', (data: Buffer) => {serviceLog += data.toString();});
   try {
     await expect.poll(() => serviceLog, {timeout: 7000}).toContain('service_ready');
-    await panel.getByText('Playwright runtime validation', {exact: true}).click();
+    await openTool('Playwright runtime validation');
     await panel.getByLabel('Companion loopback port').fill(String(port));
     await panel.getByLabel('Pairing token').fill(token);
     await panelButton('Pair with companion').click();
@@ -1651,7 +2426,7 @@ it('pairs the actual extension with Python and validates selected locator eviden
     await expect.poll(() => panel.getByRole('checkbox', {name: 'Email', exact: true}).count()).toBe(1);
     await clickPanel('Check preview syntax');
     await expect.poll(() => panel.getByText('The companion accepted Python 3.13 syntax.').count()).toBe(1);
-    await panel.getByText('Manage existing page objects', {exact: true}).click();
+    await openTool('Manage existing page objects');
     const source = Buffer.from(
       "from playwright.sync_api import Page\n\nclass Login:\n    def __init__(self, page):\n        self.email_input = page.locator('#old-email')  # preserve\n",
       'utf8');
@@ -1659,7 +2434,7 @@ it('pairs the actual extension with Python and validates selected locator eviden
     await panel.getByLabel('Open Python files or a JSON model').setInputFiles(file);
     await expect.poll(() => panel.getByText('Opened 1 Python file(s).').count()).toBe(1);
     await clickPanel('Suggest generation profile');
-    await panel.getByText('Generation profile', {exact: true}).click();
+    await openTool('Generation profile');
     await panel.getByText(/login.py imports sync Playwright on line 1/).waitFor();
     await clickPanel('Review inferred profile');
     expect(await panel.getByLabel('Profile name').inputValue()).toBe('login.py profile');

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-pom-page="product-search">
 <meta charset="utf-8">
 <title>Product search</title>
 <h1>Product search</h1>
@@ -8,6 +8,15 @@
   <button type="submit" data-testid="product-search">Search products</button>
 </form>
 <script>
+if (location.pathname.endsWith('/v3')) {
+  for (const name of ['First offer', 'Second offer']) {
+    const offer = document.createElement('button');
+    offer.type = 'button';
+    offer.dataset.testid = 'offer';
+    offer.textContent = name;
+    document.body.append(offer);
+  }
+}
 if (location.pathname.endsWith('/v2')) {
   const button = document.querySelector('button');
   button.dataset.testid = 'product-find';

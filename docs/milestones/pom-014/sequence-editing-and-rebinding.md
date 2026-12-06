@@ -1,0 +1,7 @@
+# Sequence editing and rebinding
+
+The editor stages append, before/after insertion, replacement of an existing entry, removal and move in either direction. Entry edits reuse the selected UUID. Undo restores the most recent uncheckpointed sequence change and its prior binding decisions. Existing pytest checks remain at the end of the sequence. The editor checkpoints the edited list as one canonical replacement range for an existing test, or as an append for a new test.
+
+Binding analysis expands workflow blocks by reference and identifies affected assertion indices, artifact positions and positional input names. An affected positional pytest check may be explicitly mapped to a selected target-bearing action, or explicitly removed. The checkpoint holds a sequence-entry UUID and within-workflow offset. Review translates that choice to the existing portable one-based position. Unaffected bindings are kept and confirmation applies only to the reviewed sequence. A new structural edit clears the local rebinding choices.
+
+Document artifacts and implicit input positions retain strict guards. A moved terminal download, a changed cross-document source or a silent parameter reassignment is rejected. Preserve the source position or revise the test using the applicable existing advanced controls. Test editor actions never silently remap a missing target. Domain review validates the chosen shared page, selected element and executable suite through the existing lowerer.

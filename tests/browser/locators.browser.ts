@@ -11,6 +11,8 @@ import type * as helpers from './helpers';
 import {generationProfiles} from '../../src/core/generation-profile';
 import {defaultTestCase, generatePytest, type TestSuite} from '../../src/core/pytest';
 import {readCrossDocumentPlan} from '../../src/core/cross-document';
+import {emptyLibrary, generateProject, newArtifactId, newProject} from '../../src/core/project';
+import {createTestDraft, editTestDraft, prepareTestCommit, reviewTestDraft, transitionTestDraft, type DraftResult} from '../../src/core/test-draft';
 import type {Workflow} from '../../src/core/workflow';
 import crossDocumentFixture from '../cross-document/plan.json';
 
@@ -23,6 +25,64 @@ declare global {
 }
 
 let browser: Browser;
+
+it('executes sync and async pytest from a test-owned draft without a reusable workflow', () => {
+  function value<T>(result: DraftResult<T>): T {
+    if (!result.ok) throw Error(JSON.stringify(result.diagnostics));
+    return result.value;
+  }
+  const project = newProject('Direct recording');
+  const library = {...emptyLibrary, projects: [project]};
+  const test = newArtifactId(), page = newArtifactId(), element = newArtifactId();
+  const created = value(createTestDraft(library, project.id, {
+    kind: 'new', test, name: 'direct_recording', dataset: newArtifactId(), datasetMode: 'new',
+  }));
+  const editing = value(transitionTestDraft(created, 'editing'));
+  const edited = value(editTestDraft(editing, {
+    discoveries: [{kind: 'page', page, route: 'http://localhost/'}, {
+      kind: 'element', page, element, observation: {
+        action: 'click', tag: 'button', locator: {strategy: 'css', selector: 'button:nth-child(1)'},
+      },
+    }],
+    steps: [
+      {id: newArtifactId(), kind: 'action', action: {action: 'click', page, element}},
+      {id: newArtifactId(), kind: 'assertion', assertion: {kind: 'title', variable: 'POM_TITLE'}},
+    ],
+  }));
+  const ready = value(reviewTestDraft(library, value(transitionTestDraft(edited, 'review'))));
+  const prepared = value(prepareTestCommit(library, ready)).project;
+  const files = [generationProfiles[0], generationProfiles[2]].map(profile =>
+    generateProject({...prepared, profile}, {name: 'direct_recording', tests: [test]}));
+  expect(prepared.workflows).toEqual([]);
+  const python = process.env.POM_PYTHON || (process.platform === 'win32' ? 'py' : 'python3');
+  const result = spawnSync(python, ['-c', [
+    'import http.server, json, os, pathlib, subprocess, sys, tempfile, threading',
+    'class Fixture(http.server.BaseHTTPRequestHandler):',
+    '    def do_GET(self):',
+    '        self.send_response(200)',
+    '        self.send_header("Content-Type", "text/html")',
+    '        self.end_headers()',
+    '        self.wfile.write(b"""<button onclick="document.title=this.textContent">Recorded</button>""")',
+    'with http.server.ThreadingHTTPServer(("127.0.0.1", 0), Fixture) as server:',
+    '    worker = threading.Thread(target=server.serve_forever, daemon=True)',
+    '    worker.start()',
+    '    try:',
+    '        for files in json.load(sys.stdin):',
+    '            with tempfile.TemporaryDirectory() as directory:',
+    '                for name, body in files.items():',
+    '                    path = pathlib.Path(directory) / name',
+    '                    path.parent.mkdir(parents=True, exist_ok=True)',
+    '                    path.write_text(body, encoding="utf-8")',
+    '                env = dict(os.environ, PYTEST_DISABLE_PLUGIN_AUTOLOAD="1", PYTEST_ADDOPTS="",',
+    '                           POM_BASE_URL=f"http://127.0.0.1:{server.server_port}", POM_TITLE="Recorded")',
+    '                subprocess.run([sys.executable, "-m", "pytest", "-q"], cwd=directory, env=env, check=True, timeout=15)',
+    '    finally:',
+    '        server.shutdown()',
+    '        worker.join()',
+  ].join('\n')], {input: JSON.stringify(files), encoding: 'utf8', timeout: 40_000});
+  expect(result.status, result.error?.message ?? result.stdout + result.stderr).toBe(0);
+  expect(result.stdout.match(/1 passed/g)).toHaveLength(2);
+}, 45_000);
 
 it('compares real PDF and XLSX downloads in all generated pytest modes', () => {
   const workflow: Workflow = {schemaVersion: 1, name: 'compare_plans', steps: [
@@ -580,6 +640,7 @@ it('keeps a panel override after renaming or toggling selection and restores aut
   await page.addScriptTag({content: panel});
   const root = page.locator('#root');
   expect(await page.pageErrors()).toEqual([]);
+  await root.getByRole('navigation', {name: 'Workspaces'}).getByRole('button', {name: 'Pages', exact: true}).click();
   await root.getByRole('button', {name: 'Scan active page'}).click();
   await root.getByLabel('Locator', {exact: true}).selectOption(label.id);
   await root.getByLabel('Python element name').fill('Contact email');

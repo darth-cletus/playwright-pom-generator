@@ -1,10 +1,10 @@
-import base64
 import os
 import subprocess
 import sys
 import tempfile
 import zipfile
 from pathlib import Path
+from xml.etree.ElementTree import parse
 
 archive, base_url, revision, expected = sys.argv[1:]
 with tempfile.TemporaryDirectory() as temp:
@@ -55,14 +55,17 @@ def workflow_page():
     )
     print(result.stdout)
     print(result.stderr, file=sys.stderr)
+    if expected in {"recorded", "popup", "spa", "discovery", "passing"}:
+        expected_count = {"discovery": 3, "passing": 4}.get(expected, 1)
+        cases = parse(root / "report.xml").findall(".//testcase")
+        assert len(cases) == expected_count
+        assert all(len(case) == 0 for case in cases)
     if expected in {"recorded", "popup", "spa"}:
         assert result.returncode == 0 and "1 passed" in result.stdout
+    elif expected == "discovery":
+        assert result.returncode == 0 and "3 passed" in result.stdout
     elif expected == "passing":
         assert result.returncode == 0 and "4 passed" in result.stdout
-        print(
-            "REPORT:"
-            + base64.b64encode((root / "report.xml").read_bytes()).decode("ascii")
-        )
     elif expected == "wrong":
         assert result.returncode == 1 and "3 failed, 1 passed" in result.stdout
         assert "to_have_text" in result.stdout

@@ -1,10 +1,11 @@
 import {useEffect, useRef, useState} from 'react';
-import {recordingPort, recordingRoute, readRecordedStep, readWorkflow, workflowLimit, workflowModel,
+import {recordingPort, recordingRoute, readRecordedStep, readRecordingIdentity, readWorkflow, workflowLimit, workflowModel,
   type RecordingCommand, type RecordingEvent, type Workflow} from '../core/workflow';
 import {generate, pythonLocator} from '../core/python';
 import type {GenerationProfile} from '../core/generation-profile';
 import type {RuntimeResult} from '../core/runtime';
 import type {Locator} from '../core/locator';
+import type {CaptureOwner} from '../core/test-capture';
 
 type Phase = 'idle' | 'connecting' | 'recording' | 'paused' | 'stopped' | 'interrupted';
 const draftKey = 'workflowDraft';
@@ -17,8 +18,9 @@ export function useWorkflow() {
   const [message, setMessage] = useState('');
   const [skipped, setSkipped] = useState(0);
   const [owner, setOwner] = useState<string>();
+  const [testCapture, setTestCapture] = useState<CaptureOwner>();
   const journey = useRef<{owner: string; tab: number; origin: string; running: boolean; paused: boolean; continuing: boolean; navigating: boolean; window: number;
-    popupTab?: number; popupStep?: number; candidates: Set<number>; document?: string} | undefined>(undefined);
+    popupTab?: number; popupStep?: number; candidates: Set<number>; document?: string; capture?: CaptureOwner} | undefined>(undefined);
   const continuation = useRef<(tab: number, url: string) => Promise<void>>(async () => {});
   const [advancing, setAdvancing] = useState(false);
   const [popupAttached, setPopupAttached] = useState(false);
@@ -50,16 +52,20 @@ export function useWorkflow() {
     releaseLease.current = undefined;
   }
 
-  async function startProject(tab: number, origin: string, document: string | undefined, project: string, window: number) {
+  async function startProject(tab: number, origin: string, document: string | undefined, project: string, window: number, capture?: CaptureOwner) {
     await lease(window);
-    try {start(tab, origin, document, false, project, undefined, window);}
-    catch (error) {unlock(); throw error;}
+    try {start(tab, origin, document, false, project, undefined, window, capture);}
+    catch (error) {
+      if (capture && journey.current?.capture === capture) clear();
+      else unlock();
+      throw error;
+    }
   }
 
   function checkpoint(value: Workflow) {
     const integrated = journey.current;
     const storage = chrome.storage.session;
-    if (!integrated || !storage) return;
+    if (!integrated || integrated.capture || !storage) return;
     let safe: Workflow;
     try {safe = readWorkflow(value);} catch {return;}
     void storage.set({[`${checkpointKey}.${integrated.window}`]: {owner: integrated.owner,
@@ -93,12 +99,14 @@ export function useWorkflow() {
     scope.current = undefined;
     const integrated = journey.current;
     journey.current = undefined;
-    if (integrated && chrome.storage.session) {
+    if (integrated && !integrated.capture && chrome.storage.session) {
       void chrome.storage.session.remove(`${checkpointKey}.${integrated.window}`).catch(() => {
         setMessage('Could not remove the recovery checkpoint.');
       }).finally(unlock);
     } else unlock();
+    if (integrated?.capture) disconnect('idle');
     setOwner(undefined);
+    setTestCapture(undefined);
     setPopupAttached(false);
     setSkipped(0);
     replace(empty());
@@ -117,10 +125,11 @@ export function useWorkflow() {
     }
   }
 
-  function start(tab: number, origin: string, documentId?: string, append = false, project?: string, route?: string, window = -1) {
+  function start(tab: number, origin: string, documentId?: string, append = false, project?: string, route?: string, window = -1, capture?: CaptureOwner) {
     if (!append) {
-      journey.current = project ? {owner: project, tab, origin, window, running: true, paused: false, continuing: false, navigating: false, candidates: new Set()} : undefined;
+      journey.current = project ? {owner: project, tab, origin, window, running: true, paused: false, continuing: false, navigating: false, candidates: new Set(), capture} : undefined;
       setOwner(project);
+      setTestCapture(capture);
       setPopupAttached(false);
     }
     const integrated = journey.current;
@@ -159,7 +168,11 @@ export function useWorkflow() {
         if (event.sequence !== bound.sequence + 1) throw Error('Recording sequence gap.');
         const step = readRecordedStep(event.step);
         const observed = integrated ? recordingRoute(event.step?.route) : undefined;
-        if (observed && new URL(observed).origin === integrated?.origin) step.route = observed;
+        if (observed && new URL(observed).origin === integrated?.origin) {
+          step.route = observed;
+          const identity = integrated.capture && readRecordingIdentity(event.step?.identity);
+          if (identity) step.identity = identity;
+        }
         delete step.approved;
         delete step.parameter;
         bound.sequence = event.sequence;
@@ -323,6 +336,7 @@ export function useWorkflow() {
     try {
       if (type === 'stop') bound.stopping = true;
       bound.port.postMessage({version: 1, session: bound.session, type,
+        ...(type === 'start' && journey.current?.capture ? {discovery: true as const} : {}),
         ...(type === 'start' && journey.current?.paused ? {paused: true as const} : {})} satisfies RecordingCommand);
     } catch {
       disconnect('interrupted');
@@ -408,11 +422,12 @@ export function useWorkflow() {
     };
   }, []);
 
-  return {workflow, phase, owner, advancing, popupAttached, attachPopup, closePopup, message, skipped, setMessage, start, startProject, requireScope, send, replace, clear, moveHistory, canUndo: undo.current.length > 0,
+  return {workflow, phase, owner, testCapture, advancing, popupAttached, attachPopup, closePopup, message, skipped, setMessage, start, startProject, requireScope, send, replace, clear, moveHistory, canUndo: undo.current.length > 0,
     canRedo: redo.current.length > 0};
 }
 
-export function WorkflowControls({recorder, profile, open, ready, save, associate, validate, observationEpoch}: {
+export function WorkflowControls({recorder, profile, open, ready, save, associate, validate, observationEpoch, detailsRef}: {
+  detailsRef?: React.Ref<HTMLDetailsElement>;
   recorder: ReturnType<typeof useWorkflow>;
   profile: GenerationProfile;
   open: (append: boolean) => void;
@@ -434,7 +449,7 @@ export function WorkflowControls({recorder, profile, open, ready, save, associat
     catch (error) {setMessage(error instanceof Error ? error.message : String(error));}
   };
 
-  return <details>
+  return <details ref={detailsRef}>
     <summary>Record workflow</summary>
     {recorder.owner && <p>This recording belongs to the project that started it.</p>}
     <p>Recording uses the active tab and accessible same-origin frames. Input and selection values are parameters.</p>

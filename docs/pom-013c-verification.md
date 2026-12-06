@@ -8,12 +8,12 @@ The existing content recorder already normalized fresh trusted events, used boun
 
 ## User workflow
 
-1. Open **Automation projects**, select a project and open the target application. Click **Start project recording**.
+1. Open **Automation projects**, select a project and open the target application. Under **Reusable workflows**, click **Start project recording**. To record directly into a test draft, see [Test-owned recording](milestones/pom-014/test-owned-recording-design.md).
 2. Interact with the same-origin application. Document navigation is observed automatically. Wait for the recording status before interacting on a newly loaded document. **Pause project recording** and **Resume project recording** keep normalized actions in order.
 3. For a popup, click its opener control and wait for that click to appear, then click **Attach newly opened popup**. Interact with the popup, then click **Close recorded popup and return** to flush its capture and return to the opener.
 4. Click **Stop project recording**. In **Record workflow**, approve the recorded targets and name any input parameters. For an observed same-tab transition, keep the default marker, choose a destination wait, or explicitly navigate to its relative path. Use **Review recording targets** to resolve ambiguous bindings.
 5. For older library entries that lack matching structural locator evidence, assign the saved target in **Review recording targets**. Enter the workflow name in **Automation projects** and click **Review recorded library changes**. Review the proposed additions and use **Accept changes and save reusable workflow**. This commits the additions and workflow together. Rename saved candidates in the library if useful.
-6. Create a project test from the saved workflow, add data or assertions, and export pytest automation using the desired project profile. Existing fixture mode still accepts a synchronous Playwright Page fixture.
+6. Select the saved workflow and click **Create test from selected workflow**. Follow the project test guide to edit dataset variants, add assertions, export the test or suite, and run pytest externally. [Project test guide](pom-013-verification.md#create-a-project-test)
 
 An explicitly selected project owns the recording even when the active project changes. A same-window panel can recover checkpointed steps for that browser session. Recovery is interrupted by design and requires review or manual continuation. The recorder strips URL queries and fragments and continues to capture parameters without reading field values. [Architecture decision](decisions/0015-project-recording.md)
 

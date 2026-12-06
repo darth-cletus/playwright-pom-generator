@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "id": "f0000000-0000-4000-8000-000000000008",
+  "project": "f0000000-0000-4000-8000-000000000001",
+  "baseRevision": 3,
+  "target": {
+    "kind": "existing",
+    "test": "f0000000-0000-4000-8000-000000000006"
+  },
+  "operation": {
+    "kind": "after",
+    "anchor": "00000000-0000-0000-0000-000000000000"
+  },
+  "steps": [],
+  "discoveries": [],
+  "targets": [
+    {
+      "step": "f0000000-0000-4000-8000-000000000009",
+      "kind": "ambiguous",
+      "candidates": [
+        {
+          "page": "f0000000-0000-4000-8000-000000000002",
+          "element": "f0000000-0000-4000-8000-000000000003"
+        }
+      ],
+      "observation": {
+        "action": "click",
+        "locator": {
+          "strategy": "css",
+          "selector": "button:nth-child(1)"
+        },
+        "tag": "button"
+      }
+    }
+  ],
+  "status": "editing"
+}

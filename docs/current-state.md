@@ -8,9 +8,11 @@ POM-011C adds cross-document PDF and XLSX assertions to reviewed pytest suites a
 
 POM-011B adds XLSX checks for selected cells and bounded table ranges in generated pytest projects and a local workbook command. PDF and XLSX share normalization, comparison and worker transport. [XLSX verification](pom-011b-verification.md)
 
-POM-011A adds structured PDF checks to reviewed pytest downloads and a local validation command for selected PDF files. General visual table discovery, graphical inspection and structured live reporting remain open. [PDF verification](pom-011a-verification.md)
+POM-011A adds structured PDF checks to reviewed pytest downloads and a local validation command for selected PDF files. General visual table discovery and graphical inspection remain open. [PDF verification](pom-011a-verification.md)
 
-POM-011F adds an offline reporting workflow for completed JUnit XML files, local run history, baseline comparison and explicitly attached artifacts. Live reporting still depends on the POM-011E runner. [Reporting verification](pom-011f-verification.md)
+POM-014F.1 retired extension run history, JUnit import, baseline comparison and attachment management. Generated pytest still produces standard JUnit XML for external reporting. [Authoring and execution boundary](milestones/pom-014/authoring-execution-boundary.md)
+
+POM-014H expands Pages into the shared page object workspace. It supports manual definitions, scan discovery review, live locator checks, stable test links and confirmation for unreferenced deletion. [Pages workspace guide](milestones/pom-014/page-object-workspace-guide.md)
 
 POM-012 targets v1.0.0-rc1. Candidate preparation packages a Chrome-targeted extension and Python companion for evaluation. The public release decision is no-go until the open gates are resolved. [Release readiness](release/readiness.md)
 

@@ -4,10 +4,10 @@ import {serializePage, type PageModel} from './model';
 import {defaultTestCase, generatePytest, readTestSuite, type TestCase, type TestCheck, type TestSuite} from './pytest';
 import {identifier} from './python-names';
 import {readPageModel} from './review';
-import {readRecordedStep, readWorkflow, recordingRoute, workflowLimit, workflowModel, type RecordedStep, type Workflow} from './workflow';
+import {readRecordedStep, readRecordingIdentity, readWorkflow, recordingRoute, recordingToken, workflowLimit, workflowModel, type RecordedStep, type Workflow} from './workflow';
 
-export interface SavedPage {id: string; name: string; model: PageModel; routePattern?: string}
-type Interaction = Omit<RecordedStep, 'locator' | 'tag' | 'approved'>;
+export interface SavedPage {id: string; name: string; model: PageModel; routePattern?: string; recordingState?: string; description?: string}
+type Interaction = Omit<RecordedStep, 'locator' | 'tag' | 'approved' | 'identity'>;
 export type ProjectStep = {action: 'navigation'; navigation?: RecordedStep['navigation']; path?: string} | (Interaction & {page: string; element: string});
 export interface SavedWorkflow {id: string; name: string; steps: ProjectStep[]}
 export interface SavedDataset {id: string; name: string; variants: TestCase['variants']}
@@ -16,9 +16,15 @@ export type SavedAssertion =
   | ({kind: 'text'; page: string; element: string} & ({variable: string} | {parameter: string}))
   | {kind: 'count'; page: string; element: string; count: number}
   | {kind: 'title' | 'url'; variable: string};
+export type TestSequenceStep = {id: string} & (
+  | {kind: 'action'; action: ProjectStep}
+  | {kind: 'workflow'; workflow: string}
+  | {kind: 'assertion'; assertion: SavedAssertion}
+);
 export interface SavedTest {
   id: string;
-  workflow: string;
+  workflow?: string;
+  sequence?: TestSequenceStep[];
   additionalWorkflows?: string[];
   actions?: ProjectStep[];
   assertions?: SavedAssertion[];
@@ -46,7 +52,7 @@ export const newArtifactId = () => crypto.randomUUID();
 export const emptyLibrary: ProjectLibrary = {schemaVersion: 1, revision: 0, projects: []};
 export const projectLimit = 4_000_000;
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
-function id(value: unknown): string {
+export function id(value: unknown): string {
   if (typeof value !== 'string' || !uuid.test(value)) throw Error('Invalid project artifact identifier.');
   return value;
 }
@@ -126,6 +132,26 @@ export function resolveWorkflow(project: Project, record: SavedWorkflow): Workfl
 }
 
 export type SavedTarget = {page: string; element: string};
+export function reviewedRecordedElement(page: SavedPage, key: string, step: RecordedStep): PageModel['elements'][number] {
+  const {action, tag, locator} = readRecordedStep(step);
+  if (action === 'navigation' || !tag || !locator) throw Error('Choose a reviewed structural target.');
+  const testId = locator.strategy === 'css' ? readRecordingIdentity(step.identity)?.testId : undefined;
+  const preferred = testId ? {strategy: 'test-id' as const, attribute: 'data-testid', value: testId} : locator;
+  const base = testId ? identifier(testId) : tag + '_' + (page.model.elements.length + 1);
+  const names = new Set(page.model.elements.map(item => item.name));
+  let name = base;
+  for (let suffix = 2; names.has(name); suffix++) name = base + '_' + suffix;
+  return {id: key, name, label: name, tag, action: action === 'key' ? 'press' : action === 'download' ? 'click' : action,
+    selected: true, choice: testId ? locatorKey(preferred) : null, candidates: [{
+      id: locatorKey(preferred), locator: preferred, score: 50, basis: 'Reviewed recorded target',
+      warnings: testId ? [] : ['Depends on DOM order.'], explanations: [], validation: {method: 'dom-css', status: 'unique-target'},
+    }, ...(testId ? [{
+      id: locatorKey(locator), locator, score: 20, basis: 'Recorded structural evidence',
+      warnings: ['Depends on DOM order.'], explanations: [],
+      validation: {method: 'dom-css' as const, status: 'unique-target' as const},
+    }] : [])]};
+}
+
 export function recordingTargets(project: Project, step: RecordedStep): SavedTarget[] {
   if (!step.locator) return [];
   const key = locatorKey(step.locator);
@@ -173,21 +199,12 @@ export function recordingProposal(project: Project, workflow: Workflow, title: s
       throw Error(`Step ${index + 1} has ambiguous saved targets on ${new URL(route).pathname}. Assign its page and element explicitly.`);
     }
     if (matches.length === 1) {targets[index] = matches[0]; continue;}
-    // Re-validate the recorder's structural language before promoting a captured target.
-    const observed = readRecordedStep(step);
     const match = matchingPages[0];
     const path = new URL(route).pathname;
     const pageName = 'Recorded ' + path;
     const page = match ?? {id: newArtifactId(), name: pageName.slice(0, 100),
       model: {url: route, className: 'RecordedPage', elements: []}};
-    const elementName = step.tag + '_' + (page.model.elements.length + 1);
-    const action = step.action === 'key' ? 'press' : step.action === 'download' ? 'click' : step.action;
-    if (action === 'navigation') continue;
-    const row: PageModel['elements'][number] = {id: newArtifactId(), name: elementName, label: elementName, tag: step.tag!,
-      action, selected: true, choice: null, candidates: [{
-        id: locatorKey(observed.locator!), locator: observed.locator!, score: 50, basis: 'Reviewed recorded target',
-        warnings: ['Depends on DOM order.'], explanations: [], validation: {method: 'dom-css', status: 'unique-target'},
-      }]};
+    const row = reviewedRecordedElement(page, newArtifactId(), step);
     const updated = {...page, model: {...page.model, elements: [...page.model.elements, row]}};
     if (match) pages[pages.indexOf(match)] = updated;
     else pages.push(updated);
@@ -197,7 +214,7 @@ export function recordingProposal(project: Project, workflow: Workflow, title: s
       changesByPage.set(page.id, change);
       changes.push(change);
     }
-    change.elements.push(elementName);
+    change.elements.push(row.name);
     targets[index] = {page: page.id, element: row.id};
   }
   const saved = bindRecording({...project, pages}, recording, title, targets);
@@ -216,19 +233,47 @@ export function resolveSuite(project: Project, suite: Pick<SavedSuite, 'name' | 
   return readTestSuite({schemaVersion: 1, name: identifier(suite.name), baseUrlVariable: project.baseUrlVariable,
     mode: project.mode, fixture: project.fixture, cases: suite.tests.map(key => {
       const test = lookup(project.tests, key, 'test case');
-      const anchor = lookup(project.workflows, test.workflow, 'workflow');
-      const extra = (test.additionalWorkflows ?? []).flatMap(key => lookup(project.workflows, key, 'workflow').steps);
-      const workflow = resolveWorkflow(project, {...anchor, steps: [...anchor.steps, ...extra, ...(test.actions ?? [])]});
+      const sequence = testSequence(test);
+      const firstWorkflow = sequence.find(step => step.kind === 'workflow');
+      const source = {id: test.id, name: firstWorkflow
+        ? lookup(project.workflows, firstWorkflow.workflow, 'workflow').name : test.definition.name};
+      const workflow = resolveWorkflow(project, {...source, steps: expandTestSequence(project, sequence).map(item => item.action)});
       const dataset = lookup(project.datasets, test.dataset, 'dataset');
-      const assertions = (test.assertions ?? []).map((check): TestCheck => {
+      const assertions = sequence.flatMap(step => step.kind === 'assertion' ? [step.assertion] : []).map((check): TestCheck => {
         if (!('page' in check)) return check.kind === 'url' ? {kind: 'url', variable: check.variable}
           : {kind: 'title', variable: check.variable};
         const {page, element, ...spec} = check;
-        const [target] = resolveWorkflow(project, {...anchor, steps: [{action: 'assert', page, element}]}).steps;
+        const [target] = resolveWorkflow(project, {...source, steps: [{action: 'assert', page, element}]}).steps;
         return {...spec, locator: target.locator!};
       });
       return {...test.definition, workflow, variants: dataset.variants, checks: [...(test.definition.checks ?? []), ...assertions]};
     })});
+}
+
+export function expandTestSequence(project: Project, sequence: TestSequenceStep[]) {
+  return sequence.flatMap(step => {
+    const actions = step.kind === 'action' ? [step.action] : step.kind === 'workflow'
+      ? lookup(project.workflows, step.workflow, 'workflow').steps : [];
+    return actions.map((action, index) => ({id: step.id + '/' + index, action}));
+  });
+}
+
+export function testSequence(test: SavedTest): TestSequenceStep[] {
+  const steps: TestSequenceStep[] = test.sequence ?? [
+    ...[test.workflow, ...(test.additionalWorkflows ?? [])].flatMap((workflow, index) =>
+      workflow === undefined ? [] : [{id: legacyStepId(index), kind: 'workflow' as const, workflow}]),
+    ...(test.actions ?? []).map((action, index) => ({id: legacyStepId(100 + index), kind: 'action' as const, action})),
+  ];
+  return [...steps, ...(test.sequence ? [] : test.assertions ?? []).map((assertion, index) =>
+    ({id: legacyStepId(1000 + index), kind: 'assertion' as const, assertion}))];
+}
+
+function legacyStepId(index: number) {
+  return `00000000-0000-0000-0000-${index.toString(16).padStart(12, '0')}`;
+}
+
+export function testWorkflowIds(test: SavedTest): string[] {
+  return testSequence(test).flatMap(step => step.kind === 'workflow' ? [step.workflow] : []);
 }
 
 export function generateProject(project: Project, suite: Pick<SavedSuite, 'name' | 'tests'>) {
@@ -236,7 +281,7 @@ export function generateProject(project: Project, suite: Pick<SavedSuite, 'name'
   const ownership = JSON.parse(files['test-manifest.json']);
   const tests = suite.tests.map(key => lookup(project.tests, key, 'test case'));
   ownership.project = {id: project.id, suite: 'id' in suite ? suite.id : undefined, tests: tests.map(test => ({
-    id: test.id, name: test.definition.name, workflows: [test.workflow, ...(test.additionalWorkflows ?? [])],
+    id: test.id, name: test.definition.name, workflows: testWorkflowIds(test),
     dataset: test.dataset, files: [`tests/test_${test.definition.name}.py`, `pom_pages/${test.definition.name}.py`],
   }))};
   files['test-manifest.json'] = JSON.stringify(ownership, null, 2) + '\n';
@@ -250,9 +295,11 @@ export function pageDependents(project: Project, page: string, element?: string)
 
 export function affectedTests(project: Project, page: string, element?: string) {
   const workflows = new Set(pageDependents(project, page, element).map(item => item.id));
-  return project.tests.filter(test => workflows.has(test.workflow) || test.additionalWorkflows?.some(key => workflows.has(key)) ||
-    [...(test.actions ?? []), ...(test.assertions ?? [])].some(step => 'page' in step && step.page === page &&
-      (element === undefined || step.element === element)));
+  return project.tests.filter(test => testSequence(test).some(step => {
+    if (step.kind === 'workflow') return workflows.has(step.workflow);
+    const target = step.kind === 'action' ? step.action : step.assertion;
+    return 'page' in target && target.page === page && (element === undefined || target.element === element);
+  }));
 }
 
 function readSteps(input: unknown): ProjectStep[] {
@@ -278,6 +325,18 @@ function readAssertion(input: unknown): SavedAssertion {
   }
 }
 
+export function readTestSequence(input: unknown): TestSequenceStep[] {
+  const sequence = distinct(list(input, workflowLimit + 20).map((entry): TestSequenceStep => {
+    const item = row(entry);
+    const key = id(item.id);
+    if (item.kind === 'workflow') return {id: key, kind: item.kind, workflow: id(item.workflow)};
+    if (item.kind === 'assertion') return {id: key, kind: item.kind, assertion: readAssertion(item.assertion)};
+    if (item.kind === 'action') return {id: key, kind: item.kind, action: readSteps([item.action])[0]};
+    throw Error('Unsupported test sequence step.');
+  }));
+  return sequence;
+}
+
 export function readProject(input: unknown): Project {
   const value = row(input);
   const config = readTestSuite({schemaVersion: 1, name: 'project', baseUrlVariable: value.baseUrlVariable,
@@ -290,8 +349,15 @@ export function readProject(input: unknown): Project {
       model.url = recordingRoute(model.url) ?? '';
       model.elements.forEach(element => id(element.id));
       const pattern = routePattern(item.routePattern);
+      const state = recordingToken(item.recordingState);
+      if (item.recordingState !== undefined && !state) throw Error('Enter a stable recording state token.');
+      if (item.description !== undefined && (typeof item.description !== 'string' || item.description.length > 500)) {
+        throw Error('Use a page description up to 500 characters.');
+      }
+      const description = typeof item.description === 'string' ? item.description.trim() : '';
       if (pattern && !model.url) throw Error('A URL pattern needs an HTTP or HTTPS source page.');
-      return {id: id(item.id), name: name(item.name), model, ...(pattern ? {routePattern: pattern} : {})};
+      return {id: id(item.id), name: name(item.name), model, ...(pattern ? {routePattern: pattern} : {}),
+        ...(state ? {recordingState: state} : {}), ...(description ? {description} : {})};
     })),
     workflows: distinct(list(value.workflows).map(entry => {
       const item = row(entry);
@@ -317,7 +383,11 @@ export function readProject(input: unknown): Project {
     })),
     tests: distinct(list(value.tests).map(entry => {
       const item = row(entry);
-      return {id: id(item.id), workflow: id(item.workflow), dataset: id(item.dataset),
+      if (item.sequence !== undefined && (item.workflow !== undefined || item.additionalWorkflows !== undefined || item.actions !== undefined || item.assertions !== undefined)) {
+        throw Error('Use one test sequence representation.');
+      }
+      return {id: id(item.id), ...(item.sequence === undefined ? {workflow: id(item.workflow)} :
+        {sequence: readTestSequence(item.sequence)}), dataset: id(item.dataset),
         ...(item.additionalWorkflows === undefined ? {} : {additionalWorkflows: list(item.additionalWorkflows, 10).map(id)}),
         ...(item.actions === undefined ? {} : {actions: readSteps(item.actions)}),
         ...(item.assertions === undefined ? {} : {assertions: list(item.assertions, 20).map(readAssertion)}),
@@ -332,8 +402,14 @@ export function readProject(input: unknown): Project {
   };
   project.workflows.forEach(workflow => resolveWorkflow(project, workflow));
   project.tests = project.tests.map(test => {
+    const sequence = distinct(testSequence(test));
+    const firstAssertion = sequence.findIndex(step => step.kind === 'assertion');
+    if (firstAssertion >= 0 && sequence.slice(firstAssertion).some(step => step.kind !== 'assertion')) {
+      throw Error('Place saved test assertions after executable actions.');
+    }
+    const savedChecks = sequence.filter(step => step.kind === 'assertion').length;
     const {workflow: _workflow, variants: _variants, ...definition} = resolveSuite(project, {name: 'test', tests: [test.id]}).cases[0];
-    return {...test, definition: {...definition, checks: definition.checks?.slice(0, test.definition.checks?.length ?? 0)}};
+    return {...test, definition: {...definition, checks: definition.checks?.slice(0, definition.checks.length - savedChecks)}};
   });
   if (new Set(project.tests.map(test => test.definition.name)).size !== project.tests.length) {
     throw Error('Use distinct generated test case names in this project.');

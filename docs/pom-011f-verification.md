@@ -1,5 +1,7 @@
 # POM-011F reporting verification
 
+This is historical verification for the subsystem retired in POM-014F.1. [Current reporting boundary](milestones/pom-014/authoring-execution-boundary.md)
+
 POM-011F is partial. It delivers reporting from completed JUnit XML and local run attachments. The baseline is POM-012 commit `3152603` with 63 Vitest, 40 Chromium and 23 companion tests. The branch has no POM-011E runner, authorized execution plans, event collection or structured PDF and XLSX validators. Existing generated projects already support pytest's `--junitxml` output.
 
 ## Try it locally
