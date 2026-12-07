@@ -8,7 +8,7 @@ version = "1.0.0rc1"
 description = "Local Python Playwright validation companion for the Page Object Generator extension"
 readme = "README.md"
 requires-python = ">=3.11"
-dependencies = ["playwright==1.65.2"]
+dependencies = ["playwright==1.65.3"]
 
 [project.optional-dependencies]
 dev = ["pytest==9.0.3", "ruff==0.12.12"]
