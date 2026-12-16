@@ -1,5 +1,7 @@
 # State ownership and synchronization
 
+Stage record covering the original state design. For current behavior use the [maintained project contracts](../../project-contracts.md) and [remaining editor scope](pom-014i-resumption.md).
+
 | State | Owner and lifetime | Commit, synchronization and recovery |
 | --- | --- | --- |
 | Project catalog and revision | Catalog adapter, persistent local | Read/validate, acquire Web Lock, compare base revision, write once and publish. Subscribe to storage changes. A failed write leaves the last accepted state readable. |

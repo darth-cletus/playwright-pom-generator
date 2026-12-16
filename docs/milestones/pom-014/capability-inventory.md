@@ -1,5 +1,7 @@
 # Capability inventory
 
+[Structured records](capability-inventory.json) preserve the assessment at each stage. Use the [current scope](pom-014i-resumption.md) for outstanding work. Schema v3 rejects unsupported records without migration. Stable bindings and ordered execution supersede the earlier positional and terminal constraints. Run history is external.
+
 ## C01 Extension entry and toolbar
 
 **Source** manifest.json; build.mjs; src/background/index.ts. **Contract** React side panel, content bundle, sidePanel/Open. **Owner** Memory only; background configures panel action. **Limit** Toolbar/permission prompting lacks native acceptance. **Evidence** inspector.browser.ts unpacked startup.
@@ -54,9 +56,9 @@ Short paths in C02–C09 resolve in the same src area as the preceding qualified
 
 | Capability | Active callers and dependencies |
 | --- | --- |
-| C01?C02 | Toolbar opens sidepanel.html. React renders the panel bundle. User actions ask Chrome to query and inject; the panel owns access prompts. |
-| C03?C04 | Manual scan, inspector, live discovery and recording share content-side locator/context support. Browser lifecycle and structured messages feed the panel. Metadata uses dom-accessibility-api. |
-| C05?C06 | Workflow review and project binding consume capture data. Component export consumes selected models. Source review uses the optional companion request adapter and can preserve an exact user-selected source revision. |
-| C07?C08 | Project authoring reads and validates the local catalog. Legacy authoring reads workflow and suite drafts through their own storage keys. Both can lower to the same pytest models. |
-| C09?C10 | Side-panel preview/export calls the pure TypeScript renderer. The generated ZIP declares Python requirements. The optional companion needs Playwright and browser CDP for validation, while runtime document parsing of exported tests uses isolated workers. |
-| C11?C12 | Report UI consumes file input and IndexedDB. Test workflows use esbuild, TypeScript, Vitest, Playwright, pytest and Ruff. Candidate preparation binds releases to a Git commit and smoke-tests the companion. |
+| C01 to C02 | Toolbar opens sidepanel.html. React renders the panel bundle. User actions ask Chrome to query and inject; the panel owns access prompts. |
+| C03 to C04 | Manual scan, inspector, live discovery and recording share content-side locator/context support. Browser lifecycle and structured messages feed the panel. Metadata uses dom-accessibility-api. |
+| C05 to C06 | Workflow review and project binding consume capture data. Component export consumes selected models. Source review uses the optional companion request adapter and can preserve an exact user-selected source revision. |
+| C07 to C08 | Project authoring reads and validates the local catalog. Legacy authoring reads workflow and suite drafts through their own storage keys. Both can lower to the same pytest models. |
+| C09 to C10 | Side-panel preview/export calls the pure TypeScript renderer. The generated ZIP declares Python requirements. The optional companion needs Playwright and browser CDP for validation, while runtime document parsing of exported tests uses isolated workers. |
+| C11 to C12 | Report UI consumes file input and IndexedDB. Test workflows use esbuild, TypeScript, Vitest, Playwright, pytest and Ruff. Candidate preparation binds releases to a Git commit and smoke-tests the companion. |

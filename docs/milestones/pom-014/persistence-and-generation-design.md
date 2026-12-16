@@ -1,5 +1,7 @@
 # Persistence and generation recommendations
 
+Stage record covering the proposed persistence model. For current behavior use the [maintained project contracts](../../project-contracts.md) and [remaining editor scope](pom-014i-resumption.md).
+
 ## Persistence
 
 Keep the catalog in Chrome local storage and reports in their existing IndexedDB. Take a typed immutable snapshot at the start of a save. Compare the predecessor revision under the existing Web Lock, validate references and limits, then commit once. Failed storage calls must leave the last committed state readable and keep the draft recoverable in its documented lifetime.

@@ -1,5 +1,16 @@
 # POM-014 project-centric workflow
 
+## Where to start
+
+- [Current authoring contracts](../../project-contracts.md) and [Pages guide](page-object-workspace-guide.md)
+- [Active roadmap](implementation-roadmap.md), [I resumption](pom-014i-resumption.md) and [J hardening](x5-recovery.md#pom-014j-backlog)
+- [Qualified foundation](x5-recovery.md#closure-assessment), [ordered renderer](x4f-terminal-retirement.md) and [engineering baseline](../../current-state.md)
+- [Register ownership](../../engineering/README.md#ownership-and-changes), [original backlog](implementation-backlog.md) and [stage evidence](../../archive/README.md)
+
+## Historical A through H index
+
+The assessment below describes the earlier POM-013C product. Use the current links above for implemented behavior.
+
 POM-014A evaluates the verified POM-013C baseline and specifies a staged refactor. The product can already record a multi-page journey, review shared page and element additions, save a workflow, create a test and run generated pytest outside the extension. The main gap is the order of operations. Recording owns a project and produces a workflow. The test case comes afterward.
 
 ## Document index
@@ -15,7 +26,7 @@ POM-014A evaluates the verified POM-013C baseline and specifies a staged refacto
 | Interaction design | [Workflows](workflow-design.md), [navigation](ui-information-architecture.md), [wireframes](ui-wireframes.md), [discovery and reuse](discovery-and-reuse-design.md) |
 | Delivery controls | [Persistence and generation](persistence-and-generation-design.md), [security, reliability and performance](security-reliability-performance.md), [technical debt](technical-debt-register.md), [risks](risk-register.md) |
 
-The traceability, capability, debt, risk and backlog JSON files are machine-readable companions to their respective documents. Source and test evidence use repository-relative paths. Proposed behavior is labeled throughout. See the [POM-013 guide](../../pom-013-verification.md#create-a-project-test) for the current click-by-click workflow.
+The traceability, capability, debt, risk and backlog JSON files are machine-readable companions to their respective documents. Source and test evidence use repository-relative paths. Proposed behavior is labeled throughout. See the [project walkthrough](../../guides.md) for current instructions.
 
 ## POM-014D
 

@@ -1,5 +1,7 @@
 # Test-owned draft design
 
+Stage record covering the original draft design. For current behavior use the [maintained project contracts](../../project-contracts.md) and [remaining editor scope](pom-014i-resumption.md).
+
 `TestAuthoringDraft` in `src/core/test-draft.ts` owns one catalog project, test ID, base catalog revision and sequence operation. It holds ordered entries, staged discoveries and target review evidence. Creating a new test reserves a UUID inside the draft. Preparation checks for a collision against the current project. A new test has a title and dataset ID. It may use an existing compatible dataset or derive a new default dataset of environment references. An existing test keeps its dataset by default and may explicitly select a compatible replacement.
 
 The sequence belongs to the test and runs for each of its dataset variants. Variants own values, including document expectation overrides. They have no independent step list. Preparation validates all variants with the same suite reader. Selecting a different dataset updates the test's reference and preserves both datasets and other tests.

@@ -1,4 +1,12 @@
-# Locator engine architecture
+# Extension architecture
+
+## Project authoring path
+
+The content script observes an authorized page. The side panel stages targets and test edits. The project application validates references under a revision check and persists one library envelope. Generation derives an ordered plan and a shared page mapping from committed definitions. The external Python invocation owns values and artifacts.
+
+Read the [maintained project contracts](project-contracts.md) for ownership, recovery and lowering, the [user guide](guides.md) for editor steps and the [decision log](milestones/pom-014/architecture-decisions.md) for rationale.
+
+## Extension building blocks
 
 Project recording extends the existing recorder and shared workflow generator with scoped document continuation and popup ownership. [Recording decision](decisions/0015-project-recording.md)
 
@@ -103,6 +111,8 @@ A document-scoped port controls passive recording. A transport-safe workflow kee
 
 ## Pytest generation
 
+Use [project contracts](project-contracts.md#generation-and-execution) for project exports. The following describes standalone portable suites.
+
 Suite schema v1 embeds reviewed workflow snapshots and lists environment variable names, markers, named variants, and expected results. The generator reuses the Python renderer for workflow methods and adds pytest wrappers, package metadata and an optional collection workflow. The side panel keeps authoring and export local. [Pytest generation decision](decisions/0008-pytest-generation.md)
 
 ## External execution and reporting
@@ -111,6 +121,6 @@ The project application owns automation definitions and draft recovery. Run gene
 
 ## PDF validation
 
-The pytest generator embeds a versioned PDF profile and exports one Python runtime when a case requests document validation. The runtime sends bounded PDF bytes and expectations to a fixed local worker. It returns redacted diagnostics or counts and leaves Playwright download ownership with the existing fixture. [PDF architecture decision](decisions/0011-structured-pdf-validation.md)
+The pytest generator embeds a versioned PDF profile and exports one Python runtime when a case requests document validation. The runtime sends bounded PDF bytes and expectations to a fixed local worker. It returns redacted diagnostics or counts and leaves project download ownership with the exported invocation. [PDF architecture decision](decisions/0011-structured-pdf-validation.md)
 
 The XLSX adapter uses the same download harness, normalization, assertion comparison and worker transport. Its worker preflights the archive and XML before opening configured worksheet ranges in read-only mode. [XLSX architecture decision](decisions/0012-structured-xlsx-validation.md)

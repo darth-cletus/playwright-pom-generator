@@ -1,5 +1,7 @@
 # Current architecture
 
+Stage record covering the POM-013C implementation. For current behavior use the [maintained project contracts](../../project-contracts.md) and [remaining editor scope](pom-014i-resumption.md).
+
 The React side panel coordinates a Manifest V3 Chromium extension. The service worker configures the toolbar to open the panel. There is no browser-action popup UI. Application popups are browser pages handled by the recorder. The optional Python companion is a separate loopback process. Generated pytest is executed externally.
 
 ## 1. System overview

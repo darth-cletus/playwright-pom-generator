@@ -1,5 +1,7 @@
 # Project concurrency design
 
+Stage record covering application concurrency design. For current behavior use the [maintained project contracts](../../project-contracts.md) and [remaining editor scope](pom-014i-resumption.md).
+
 The Chrome adapter uses the existing `pom.projects.v1` Web Lock. The protected resource is one local storage record for the catalog and authoring metadata. Use one lock across projects and drafts because all writers replace that record. Unrelated projects can contend and a later command can see a stale catalog revision even if it targets a different project. A per-project lock would allow two writers to overwrite each other’s catalog snapshot.
 
 The adapter bounds lock acquisition at five seconds. An optional abort signal applies only before acquisition. Once acquired, a command awaits the authoritative read, validation and storage result, then releases the lock through the Web Locks callback lifecycle. The service has no reentrant lock path or local mutex. Absence or failure of the lock fails the command. Separate browser profiles have separate state. [Web Locks scope and lifecycle](https://w3c.github.io/web-locks/)

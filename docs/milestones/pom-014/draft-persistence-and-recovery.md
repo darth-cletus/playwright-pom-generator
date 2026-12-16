@@ -1,5 +1,7 @@
 # Draft persistence and recovery
 
+Stage record covering the early draft model. For current behavior use the [maintained project contracts](../../project-contracts.md) and [remaining editor scope](pom-014i-resumption.md).
+
 Draft schema v1 is independent of the project library. It stores the draft and owning project UUIDs, target, revision, operation and anchor IDs, status, ordered steps, staged discoveries and target review records. Those identifiers and status are sufficient for the domain recovery contract. Time-to-live, checkpoint scheduling and durable storage keys belong to the application.
 
 The serializer rebuilds an allowlisted object. Input steps carry parameter identifiers and dataset values remain environment references in the catalog. Retained structural locators use the existing recorder grammar. URL queries, fragments and transient fields are removed by the route and observation readers. Draft titles and reviewed URL paths are author-supplied configuration and should follow the existing capture data policy. Browser node handles, raw input values and cookies have no serialized fields.

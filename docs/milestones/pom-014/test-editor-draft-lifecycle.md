@@ -1,5 +1,7 @@
 # Test editor draft lifecycle
 
+Stage record covering the early editor lifecycle. For current behavior use the [maintained project contracts](../../project-contracts.md) and [remaining editor scope](pom-014i-resumption.md).
+
 Opening a saved test for inspection is read-only. New test or Edit selected test creates an application checkpoint with a stable draft ID. Existing checkpoints can be resumed in Tests or from Project recovery. The app checks for an existing checkpoint before creating another editor draft for the same stored test.
 
 Applying an entry updates the local form buffer. Save checkpoint checks the draft version and catalog revision, validates the proposed sequence and bindings, and writes the sequence, metadata and bindings together. If validation fails, the buffer stays open and the last saved checkpoint is preserved. Input actions reference parameter names and variants reference environment variables.

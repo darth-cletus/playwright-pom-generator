@@ -1,5 +1,7 @@
 # Consolidation analysis
 
+Stage record covering the original assessment. For current behavior use the [maintained project contracts](../../project-contracts.md) and [remaining editor scope](pom-014i-resumption.md).
+
 | Group | Existing overlap and reason | Canonical direction | Removal condition |
 | --- | --- | --- | --- |
 | Test authoring | src/sidepanel/projects.tsx edits a stable reference graph. pytest.tsx edits a portable suite draft. Both use src/core/pytest.ts readers and generation. They serve different compatibility entry points. | Shared project-aware editor and validated export projection. Legacy draft adapter remains. | Retire duplicated forms after all supported imports, modes and document profiles pass parity. |

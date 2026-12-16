@@ -1,5 +1,7 @@
 # Test sequence contract
 
+Stage record covering sequence design. For current behavior use the [maintained project contracts](../../project-contracts.md) and [remaining editor scope](pom-014i-resumption.md).
+
 `TestSequenceStep` extends the project graph with a stable UUID per entry. Entries reference an existing workflow, wrap an existing `ProjectStep`, or wrap a saved pytest assertion. The workflow entry is one editable block. Its actions resolve by reference at generation time. Inline recorded `assert` actions run in order. Saved pytest assertions run in the terminal check phase, after definition checks according to the existing lowering.
 
 | Operation | Effect |

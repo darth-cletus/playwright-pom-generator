@@ -38,6 +38,7 @@ jobs:
       - run: npx playwright install chromium
         if: runner.os == 'Windows'
       - run: python -m pytest companion tests/pdf tests/xlsx tests/cross-document -q -s
+      - run: python scripts/check_docs.py
       - run: python -m pytest tests/verification -q
       - run: npm run test:browser
         env:

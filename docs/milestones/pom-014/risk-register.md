@@ -1,5 +1,7 @@
 # Risk register
 
+[Structured records](risk-register.json) preserve the assessment at each stage. Use the [current scope](pom-014i-resumption.md) for outstanding work. Schema v3 rejects unsupported records without migration. Stable bindings and ordered execution supersede the earlier positional and terminal constraints. Run history is external.
+
 | ID | Severity | Risk | Mitigation and verification | Owner stage |
 | --- | --- | --- | --- | --- |
 | R01 | High | Catalog v1 backups and independent drafts become unreadable | Keep readers and fixture copies. Validate migration before one write and preserve original backup. | 014B/J |
@@ -36,3 +38,11 @@ R-F1-01 tracks loss of legacy reports during scope consolidation. The retired In
 R-G-01 tracks mistaken target reuse after application changes. G requires compatible page evidence and an actually matched stable test ID for automatic shared reuse. Repeated IDs and conflicting evidence require explicit review. Shared locator repair stays user-initiated. [Discovery rules](discovery-and-reuse-design.md)
 
 Schema v2 retains unsupported stored records and requires a compatible extension version to reopen them. Shared dataset edits can affect several tests. Checkpoints record the edited dataset's digest, and commit validates the complete catalog. Pending runtime work includes interleaved download dependencies and multiple independently validated artifacts. [I milestone report](pom-014i-completion-report.md)
+
+## Additional recorded risks
+
+| ID | Risk |
+|---|---|
+| R-D-01 | Workspace routing can obscure retained authoring actions or context. |
+| R-E-01 | Sequence edits silently change positional bindings or overwrite a newer test. |
+| R-F-01 | Browser termination can lose the captured suffix that storage has not acknowledged. |

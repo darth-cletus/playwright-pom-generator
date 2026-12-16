@@ -1,5 +1,13 @@
 # Revised implementation roadmap
 
+## Current delivery sequence
+
+A through H and the X.1 through X.5 foundation have delivered their documented scopes. Resume [I](pom-014i-resumption.md), carrying forward [J hardening](x5-recovery.md#pom-014j-backlog). K and X.6/X.7 cover export and authoring parity. L, M and N retain consolidation, end-to-end and release obligations alongside X.8 through X.10. See [delivery slices](#pom-014x-implementation-order) for dependencies. Engineering verification alone cannot close these product gates.
+
+## Original stage briefs and handoffs
+
+The following briefs preserve original estimates and design intent. Use the current delivery sequence above for scheduling.
+
 Keep the provisional IDs. Start persistence ownership in C instead of waiting for J. J then hardens migrations and recovery after the main capture path exists. Design test-scoped ownership in B and build the shell only after commands have a stable contract. H and I may overlap once their prerequisites are stable. L is evidence-led cleanup, not the first point at which consolidation occurs.
 
 Critical path **B → C → D → E → F → G → H/K → L → M → N**, with I required before K and J before L. Effort is relative (S, M, L), not a schedule estimate. Each stage must leave the existing extension functional and run its targeted tests plus the applicable baseline regressions. Refactoring risks and stage mitigations are in the [risk register](risk-register.md).
@@ -96,7 +104,7 @@ Five delivery slices replace nine standalone workstreams. Original phase IDs rem
 | X.4 Ordered execution and typed values | Retain X.4 with one execution slice | P0 / Large | X.2 and value/execution decisions | I, K, M | Extend existing pytest/Python lowering and workers. Prove two isolated, independently validated downloads, interleaving and comparison, missing and optional typed values, sync/async execution, synchronous existing fixture mode and failure cleanup. Retire project terminal branches after parity. Hand off finalized execution relationships to recovery and authoring. |
 | X.5 Recovery and persistence | Complete with documented limitations | P0 / Medium | X.2 and X.4 | J, I, M | [Qualified guarantees](x5-recovery.md#scenario-results-and-guarantee-matrix) cover acknowledged state, reload, restart, stale writers, quota, receipt reconciliation, backup and recovered execution. Keep product parity and release gates open. |
 | X.6 Export and authoring parity | Combine scoped X.6 and X.7 delivery. Reduce X.7 to demonstrated reuse. | P1 / Large | X.2, X.4, X.5 | I, K, L | Extend the existing manifest and read-only preflight. Complete structured controls against the finalized model. Prove identical/changed output, manual-file conflicts, selection and fixture output. Retire competing writes after parity. L audits remaining exceptions. Hand off the supported authoring/export journey to qualification. |
-| X.8?X.10 Product qualification | Remove duplicated engineering implementation. Keep distinct product gates. | P0 gate / Medium | X.6 | L, M, N | X.8 proves the combined workflow-free journey and external JUnit. X.9 verifies product trust boundaries and the exact authorized release candidate. X.10 compares architecture evidence, audits retirement and reconciles traceability. Release gates and separate publication authorization remain. |
+| X.8 to X.10 Product qualification | Remove duplicated engineering implementation. Keep distinct product gates. | P0 gate / Medium | X.6 | L, M, N | X.8 proves the combined workflow-free journey and external JUnit. X.9 verifies product trust boundaries and the exact authorized release candidate. X.10 compares architecture evidence, audits retirement and reconciles traceability. Release gates and separate publication authorization remain. |
 
 The first slice sets stable reference shape and lifecycle qualification before UI or recovery work can entrench temporary bindings. The value and execution slice proves document placement before presentation controls expand. Early store testing exercises infrastructure independently of schema refinement. Project output comparison uses actual emitted files and explicit baseline data. Product security checks start with affected changes and are repeated as applicable for the exact candidate. No slice adds historical migration, another store, a persisted graph, an execution engine, automatic merge or external writes.
 

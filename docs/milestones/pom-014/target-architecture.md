@@ -1,5 +1,7 @@
 # Proposed target architecture
 
+Stage record covering the original target design. For current behavior use the [maintained project contracts](../../project-contracts.md) and [remaining editor scope](pom-014i-resumption.md).
+
 ```mermaid
 flowchart LR
   Shell[React shell and workspaces] --> Commands[Project and test commands]

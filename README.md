@@ -1,5 +1,7 @@
 # Playwright Page Object Generator
 
+[Documentation index](docs/README.md) · [Project walkthrough](docs/guides.md) · [Current verification](docs/current-state.md)
+
 Generate synchronous or asynchronous Python Playwright page objects from the active tab in Chrome or Edge. Page scanning and code generation run locally.
 
 ## Build and install (Windows PowerShell or other shell)
@@ -83,28 +85,28 @@ When the companion is already connected, you can enable automatic validation for
 
 Open **Live discovery details** to inspect batch timing and rendered collection membership. A total is shown when the page supplies a usable `aria-rowcount`. Add an application state label before exporting a page model. Live JSON exports carry the state label, route and availability without the document's transient references. The Python companion remains compatible with protocol v1.
 
-Use [the dynamic fixture](fixtures/dynamic.html) with the local fixture server for development. See the [lifecycle design](docs/decisions/0003-live-application-lifecycle.md) and [POM-006 verification](docs/pom-006-verification.md).
+Use [the dynamic fixture](fixtures/dynamic.html) with the local fixture server for development. See the [lifecycle design](docs/decisions/0003-live-application-lifecycle.md) and [POM-006 verification](https://github.com/darth-cletus/playwright-pom-generator/blob/4f05e1639a9e5df0c365005c6513d06cb4f8929b/docs/pom-006-verification.md).
 
 ## Iframes and shadow DOM
 
 **Scan active page** includes accessible same-origin frames and open shadow roots. Open **Browsing contexts** to filter the collection or scan one context. A cross-origin iframe needs explicit permission. Choose **Scan embedded frames from** its origin, grant access in the browser, and use **Inspect** beside that frame to pick controls from its document.
 
-Python exports use native lazy locators, including `.content_frame` for iframe transitions. The v0.7.0 companion validates scoped paths over the existing protocol. See the [POM-007 verification report](docs/pom-007-verification.md) for the scope of support.
+Python exports use native lazy locators, including `.content_frame` for iframe transitions. The v0.7.0 companion validates scoped paths over the existing protocol. See the [POM-007 verification report](https://github.com/darth-cletus/playwright-pom-generator/blob/4f05e1639a9e5df0c365005c6513d06cb4f8929b/docs/pom-007-verification.md) for the scope of support.
 
 ## Manage existing page objects
 
-Open **Manage existing page objects** to load a Page Object Generator JSON model or up to ten Python files. JSON import works without the companion. Pair with companion v0.8.0 to analyze Python. Scan the intended tab, check imported locators, then approve any proposed replacements. Choose the current Python file again to verify its revision and preview a unified diff. Download the reviewed Python or patch and keep the original available for recovery. [POM-008 verification](docs/pom-008-verification.md)
+Open **Manage existing page objects** to load a Page Object Generator JSON model or up to ten Python files. JSON import works without the companion. Pair with companion v0.8.0 to analyze Python. Scan the intended tab, check imported locators, then approve any proposed replacements. Choose the current Python file again to verify its revision and preview a unified diff. Download the reviewed Python or patch and keep the original available for recovery. [POM-008 verification](https://github.com/darth-cletus/playwright-pom-generator/blob/4f05e1639a9e5df0c365005c6513d06cb4f8929b/docs/pom-008-verification.md)
 ## Configurable Python generation
 
 Open **Generation profile** to choose synchronous or asynchronous Python. Duplicate a built-in profile to configure locator declarations, naming, assertions, dependencies, base classes, package layout, and formatting. Custom profiles stay in extension storage and can be imported or exported as JSON.
 
-Use **Configured methods JSON** to describe explicit actions on selected element IDs. The generator can emit a Python file or package and a manifest with SHA-256 hashes. Syntax checks use the optional local companion. See the [generation verification report](docs/pom-009-verification.md) for examples and limits.
+Use **Configured methods JSON** to describe explicit actions on selected element IDs. The generator can emit a Python file or package and a manifest with SHA-256 hashes. Syntax checks use the optional local companion. See the [generation verification report](https://github.com/darth-cletus/playwright-pom-generator/blob/4f05e1639a9e5df0c365005c6513d06cb4f8929b/docs/pom-009-verification.md) for examples and limits.
 
 ## Record a workflow
 
 Open **Record workflow** on a regular web page and select **Start recording**. The recording banner appears in the active tab. Use **Pause recording** to exclude actions, **Stop recording** to review the timeline, and **Save workflow draft** to recover it later.
 
-Review selectors and name parameters before previewing Python. Recorded input and selection values are supplied by the caller at runtime. The recorder captures upload intent without collecting the filename or file contents. [Recording verification and supported actions](docs/pom-010-verification.md)
+Review selectors and name parameters before previewing Python. Recorded input and selection values are supplied by the caller at runtime. The recorder captures upload intent without collecting the filename or file contents. [Recording verification and supported actions](https://github.com/darth-cletus/playwright-pom-generator/blob/4f05e1639a9e5df0c365005c6513d06cb4f8929b/docs/pom-010-verification.md)
 
 ## Author automation in a project
 
@@ -114,7 +116,7 @@ Use **Pages** to create and maintain shared page objects and elements independen
 
 In **Tests**, choose **New and record test**, or open an existing test draft, choose a recording position and select **Record test**. Use **Recording page** to choose a saved page or create a new one as you navigate. Use **Scan this recording page** to select additional elements, or let recorded actions discover them. After stopping, resolve any remaining targets and apply the capture. Commit the test and its staged pages before exporting pytest automation. [Test recording guide](docs/milestones/pom-014/test-owned-recording-design.md) · [Discovery review](docs/milestones/pom-014/discovery-review-design.md)
 
-To save a reusable workflow from a same-origin journey, use **Start project recording** under **Reusable workflows**. You can also create a test from a saved workflow. [Workflow recording guide](docs/pom-013c-verification.md) · [Workflow-based test guide](docs/pom-013-verification.md#create-a-project-test)
+To save a reusable workflow from a same-origin journey, use **Start project recording** under **Reusable workflows**. You can also create a test from a saved workflow. [Project walkthrough](docs/guides.md)
 
 ## Generate pytest tests from a workflow draft
 
@@ -122,9 +124,9 @@ To save a reusable workflow from a same-origin journey, use **Start project reco
 
 Review a workflow, open **Generate pytest suite**, and select **Add reviewed workflow as test**. Edit the suite JSON to name cases, add markers, map variants to environment variable names and configure expected results. Save a local draft or export the suite JSON for reuse. Pick a sync or async Python profile, preview the output, then export the project ZIP.
 
-Extract a standalone project into its own directory. Install the generated requirements, run `python -m playwright install chromium`, and check discovery with `python -m pytest --collect-only`. Set the variables listed in the generated README before running `python -m pytest` against an application you are authorized to test. [Examples and verification](docs/pom-011-verification.md)
+Extract a standalone project into its own directory. Install the generated requirements, run `python -m playwright install chromium`, and check discovery with `python -m pytest --collect-only`. Set the variables listed in the generated README before running `python -m pytest` against an application you are authorized to test. [Historical verification](https://github.com/darth-cletus/playwright-pom-generator/blob/4f05e1639a9e5df0c365005c6513d06cb4f8929b/docs/pom-011-verification.md)
 
-In **Generate pytest suite**, use **Configure cross-document assertions** to reconcile PDF and XLSX downloads in the same case. Saved project tests use the [project JSON editor for document checks](docs/pom-013-verification.md#configure-document-checks-in-a-project). Export the pytest project to run the same comparisons with local files or real downloads. [Authoring, schema, and local command](docs/pom-011c-verification.md)
+In **Generate pytest suite**, use **Configure cross-document assertions** to reconcile PDF and XLSX downloads in the same case. For saved project tests, see [ordered execution](docs/project-contracts.md#generation-and-execution). Export the pytest project to run the same comparisons with local files or real downloads. [Authoring, schema, and local command](docs/document-validation.md#author-and-run-a-comparison)
 
 ## Review completed pytest runs
 
@@ -132,11 +134,11 @@ Run exported tests with pytest or in CI. To publish standard JUnit results to an
 
 ## Validate a downloaded PDF
 
-In **Generate pytest suite**, add a reviewed workflow with a terminal download. Open **Configure PDF download validation**, apply a profile to the case, then preview and export the project. On the machine running pytest, install the generated requirements and provide the expected values through the named environment variables. For an existing local PDF, use the exported runtime with an explicit file and profile. [PDF profiles and limitations](docs/pom-011a-verification.md)
+In **Generate pytest suite**, add a reviewed workflow with a terminal download. Open **Configure PDF download validation**, apply a profile to the case, then preview and export the project. On the machine running pytest, install the generated requirements and provide the expected values through the named environment variables. For an existing local PDF, use the exported runtime with an explicit file and profile. [PDF profiles and limitations](docs/document-validation.md#use-a-pdf-profile)
 
 ## Validate a downloaded workbook
 
-In **Generate pytest suite**, add a terminal download case, open **Configure XLSX download validation**, and apply a profile for the required worksheets, cells, or keyed table records. Export the project and supply expected values through environment variables. The exported helper also accepts an explicitly selected local workbook. [XLSX profiles and formula policies](docs/pom-011b-verification.md)
+In **Generate pytest suite**, add a terminal download case, open **Configure XLSX download validation**, and apply a profile for the required worksheets, cells, or keyed table records. Export the project and supply expected values through environment variables. The exported helper also accepts an explicitly selected local workbook. [XLSX profiles and formula policies](docs/document-validation.md#use-an-xlsx-profile)
 
 ## Release candidates
 

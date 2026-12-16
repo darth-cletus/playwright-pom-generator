@@ -1,5 +1,7 @@
 # Domain model assessment
 
+Stage record covering the initial domain review. For current behavior use the [maintained project contracts](../../project-contracts.md) and [remaining editor scope](pom-014i-resumption.md).
+
 **Current persisted graph** in src/core/project.ts uses ProjectLibrary v1, Project, SavedPage with PageModel, SavedWorkflow with ProjectStep references, SavedDataset containing TestVariant, SavedTest, and SavedSuite. Tests reference workflow and dataset IDs, can include additional workflow IDs and actions, and hold assertions plus existing pytest definition fields. Project steps and assertions identify shared targets by page and element IDs. At generation time resolveSuite creates a value snapshot of TestSuite and Workflow. Recorder output is a portable capture draft, not the persisted project graph.
 
 **POM-014B canonical graph** retains those artifact IDs and adds a versioned test draft in `src/core/test-draft.ts`. A reviewed draft prepares one project candidate with a stable ordered `SavedTest.sequence` and associated discoveries. Entries reuse `ProjectStep`, `SavedAssertion` and workflow IDs. `testSequence` projects legacy entries deterministically. Named environment references and typed document profiles retain their existing validation. Generated filenames derive from bounded names, while UUIDs identify persisted relationships.

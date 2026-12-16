@@ -1,4 +1,6 @@
-﻿# POM-014I Integrated Assertions, Test Data, and Canonical Stable Bindings
+# POM-014I Integrated Assertions, Test Data, and Canonical Stable Bindings
+
+Historical I assessment. [Resume from the current checklist](pom-014i-resumption.md). Schema, identity and execution findings below describe the original baseline.
 
 **Status: Incomplete.**
 

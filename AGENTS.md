@@ -1,5 +1,7 @@
 # Repository guidance
 
+For documentation changes, follow [engineering ownership](docs/engineering/README.md), preserve historical evidence and run `python scripts/check_docs.py` plus the processor suite.
+
 Playwright Page Object Generator is a local Chromium Manifest V3 extension. It scans the active page and generates synchronous or asynchronous Python Playwright page objects.
 
 ## Development

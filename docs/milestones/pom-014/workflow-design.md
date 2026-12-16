@@ -1,5 +1,7 @@
 # Proposed workflows
 
+Stage record covering workflow design. For current behavior use the [maintained project contracts](../../project-contracts.md) and [remaining editor scope](pom-014i-resumption.md).
+
 ## 1–5. First project, first test, repeat test and discovery
 
 ```mermaid

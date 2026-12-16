@@ -1,5 +1,7 @@
 # Atomic commit design
 
+Stage record covering the original transaction design. For current behavior use the [maintained project contracts](../../project-contracts.md) and [remaining editor scope](pom-014i-resumption.md).
+
 Chrome storage exposes item reads, replacement and change notifications. POM-014C uses a single-key replacement for the validated library, the incremented revision, the draft checkpoint removal and the commit receipt. The application observes logical atomicity through this record and the cooperative lock. Chrome storage does not provide an application transaction spanning independent keys or a compare-and-set operation here. Media failure, external tampering and crash-level flushing are outside the verified guarantee. [Chrome storage API](https://developer.chrome.com/docs/extensions/reference/api/storage)
 
 | Outcome | Authoritative state |

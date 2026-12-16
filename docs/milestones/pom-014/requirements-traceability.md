@@ -1,5 +1,7 @@
 # Requirements traceability
 
+[Structured records](requirements-traceability.json) preserve the assessment at each stage. Use the [current scope](pom-014i-resumption.md) for outstanding work. Schema v3 rejects unsupported records without migration. Stable bindings and ordered execution supersede the earlier positional and terminal constraints. Run history is external.
+
 The main table covers 85 independently assessed product requirements. POM-014B established the draft contracts, and POM-014E verifies direct case management and manual sequence editing. Live test-owned capture remains a separate requirement. Milestone-specific tables record implementation and verification evidence at their respective scopes.
 
 | Status | Count | Share |
@@ -856,7 +858,7 @@ H.1 through H.10 are covered by the workspace architecture, lifecycle and the ac
 | I-084 and I-085 | Partial | Common assertion, dataset and document edits use the integrated draft. Focused Chromium checks cover PDF and XLSX controls at 280, 340 and 480 px. Advanced controls and the full accessibility journey remain open. |
 | I-086 | Working-tree evidence | The extracted, hash-identified working-tree ZIP was used for Chromium verification. A clean-commit release artifact requires commit authorization. |
 
-The mandatory end-to-end scenario remains open. [Capability inventory](assertion-data-capability-inventory.md) ? [Milestone report](pom-014i-completion-report.md)
+The mandatory end-to-end scenario remains open. [Capability inventory](assertion-data-capability-inventory.md) · [Milestone report](pom-014i-completion-report.md)
 
 ## POM-014X engineering credit
 
@@ -900,7 +902,7 @@ This assessment overlay records current dispositions for the remaining I-N scope
 | N: candidate reproducibility, exact regression and integrity | Working-tree scope verified, including members and SHA-256. Formal clean-commit qualification is dependent on complete product scope and authorized commit. | X.9 run existing release prepare/verify and same-byte Chromium on the candidate. |
 | N: native browsers, current release audits, store and publication | Partial. Prior smoke and readiness checks exist. Current native toolbar/permissions, hosted/release qualification, certification and go/no-go are open. | X.9/X.10 retain existing release acceptance statuses. Publication requires authorization. |
 
-L and N are roadmap and release-acceptance scopes without dedicated product rows in the structured I-N traceability list. Product acceptance remains open. [Assessment and evidence](x1-architecture-assessment.md) ? [I requirements](#pom-014i-schema-v2-evidence) ? [E2E strategy](acceptance-test-strategy.md) ? [Release acceptance](../../release/acceptance.md)
+L and N are roadmap and release-acceptance scopes without dedicated product rows in the structured I-N traceability list. Product acceptance remains open. [Assessment and evidence](x1-architecture-assessment.md) · [I requirements](#pom-014i-schema-v2-evidence) · [E2E strategy](acceptance-test-strategy.md) · [Release acceptance](../../release/acceptance.md)
 
 ## POM-014X.2 foundation checkpoint
 
@@ -986,3 +988,12 @@ The existing terminal PDF, XLSX and cross-document capabilities retain their por
 | D4-AT-093–104 | Exact-package Chromium and the separately generated pytest archive exercise terminal compatibility, unsupported-shape gating, exported support source and external results. |
 
 [Acceptance and runtime delivery evidence](x4d-typed-runtime-values.md) · [Typed value contract](x4d-value-contract.md)
+
+## Engineering evidence identifiers
+
+| ID | Engineering requirement |
+|---|---|
+| POM-014X.1-ENG | Bounded architecture evidence and baseline retrieval |
+| POM-014X.8-ENG | Structured verification, diagnostics, regression guidance, evidence retention and measurements |
+| POM-014X.9-ENG | Diagnostic redaction, engineering artifact exclusion, existing verifier and exact extraction workflow |
+| POM-014X.10-ENG | Engineering policy, baseline-bound current state, completion and run-ID evidence |

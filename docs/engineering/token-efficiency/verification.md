@@ -74,6 +74,10 @@ Start with `summary` and `groups` using an explicit run ID. Compare failure kind
 
 Keep qualification runs and reports, current unresolved failure evidence, verified package bytes and provenance, architecture comparison snapshots, and measurement baselines. Link the run ID, archive or evidence path and source baseline from the relevant decision or handoff. Keep raw evidence in its ignored local directory or existing CI artifact storage. Share bounded and redacted excerpts. Older exploratory or duplicate runs can be proposed for authorized cleanup after checking that no report, unresolved investigation or gate still depends on them. Keep existing CI retention in place.
 
+## Documentation integrity
+
+Run [the offline checker](../README.md#documentation-checks) before the separate processor suite. Include its fixtures in processor totals only. Treat earlier qualification counts as revision-specific.
+
 ## Test discovery contract
 
 Use `npm test` or `python scripts/verify.py run unit` from the repository root. Focused `--match` and full runs use the same default Vitest config. The wrapper resolves the repository from its script path even when invoked from a subdirectory. Use `node node_modules/vitest/vitest.mjs list --filesOnly` to inspect actual paths. Vitest suite counts include nested describe blocks. Use file entries and individual assertion results for qualification.

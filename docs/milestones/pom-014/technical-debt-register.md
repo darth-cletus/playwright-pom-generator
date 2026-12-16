@@ -1,5 +1,7 @@
 # Technical debt register
 
+[Structured records](technical-debt-register.json) preserve the assessment at each stage. Use the [current scope](pom-014i-resumption.md) for outstanding work. Schema v3 rejects unsupported records without migration. Stable bindings and ordered execution supersede the earlier positional and terminal constraints. Run history is external.
+
 | ID | Priority | Evidence | Action | Risk if deferred | Gate | Stage |
 | --- | --- | --- | --- | --- | --- | --- |
 | TD-01 | P0 | Test-owned recording and stable insertion use the existing draft and browser controller. | Retain test-owned workflow-free acceptance. | Lost or misapplied actions | Test-centred recording acceptance | Resolved in 014F |

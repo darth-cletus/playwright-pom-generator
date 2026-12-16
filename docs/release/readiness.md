@@ -1,14 +1,22 @@
 # POM-012 release readiness
 
+## Current publication decision
+
+**No-go.** The [engineering package](../engineering/pom-eng-002-report.md) is local working-tree evidence. A release still requires a clean commit-bound candidate and exact extraction checks, installed Chrome and Edge acceptance, cross-platform evidence, security and licensing review, store review and separate publication authority. Keep the integrated project journey open until verified.
+
+[Acceptance](acceptance.md) · [Security](security.md) · [Store review](store-review.md) · [Installation](installation.md) · [Historical candidate evidence](../archive/README.md)
+
+## Historical RC1 assessment
+
 **Decision for v1.0.0-rc1. No-go for public release.** Use the candidate to evaluate packaging and regression behavior. Prior milestone acceptance, installed-browser and cross-platform verification, license approval, and store review remain release blockers.
 
 ## Baseline and consolidation
 
-The baseline is POM-011 commit `ae922cc` with 63 Vitest tests, 40 Chromium tests and 23 companion tests. POM-001 is represented by the initial Manifest V3 scan and export, and the roadmap inventories POM-002 through POM-012. Prior milestones document both delivered and outstanding scope. At that baseline, structured PDF and XLSX extraction, framework discovery and controlled test execution remained open. [Roadmap](../roadmap.md) [POM-011 evidence](../pom-011-verification.md)
+The baseline is POM-011 commit `ae922cc` with 63 Vitest tests, 40 Chromium tests and 23 companion tests. POM-001 is represented by the initial Manifest V3 scan and export, and the roadmap inventories POM-002 through POM-012. Prior milestones document both delivered and outstanding scope. At that baseline, structured PDF and XLSX extraction, framework discovery and controlled test execution remained open. [Roadmap](../roadmap.md) [POM-011 evidence](https://github.com/darth-cletus/playwright-pom-generator/blob/4f05e1639a9e5df0c365005c6513d06cb4f8929b/docs/pom-011-verification.md)
 
 POM-014F.1 delegates result reporting and artifact retention to external execution systems. Generated pytest supports standard JUnit XML. [Authoring and execution boundary](../milestones/pom-014/authoring-execution-boundary.md)
 
-POM-011A adds selectable-text PDF checks to generated projects. POM-011B adds XLSX checks for configured cells and tables. POM-011C adds cross-document comparisons. Graphical inspection remains open. [POM-011A evidence](../pom-011a-verification.md) · [POM-011B evidence](../pom-011b-verification.md) · [POM-011C evidence](../pom-011c-verification.md)
+POM-011A adds selectable-text PDF checks to generated projects. POM-011B adds XLSX checks for configured cells and tables. POM-011C adds cross-document comparisons. Graphical inspection remains open. [POM-011A evidence](https://github.com/darth-cletus/playwright-pom-generator/blob/4f05e1639a9e5df0c365005c6513d06cb4f8929b/docs/pom-011a-verification.md) · [POM-011B evidence](https://github.com/darth-cletus/playwright-pom-generator/blob/4f05e1639a9e5df0c365005c6513d06cb4f8929b/docs/pom-011b-verification.md) · [POM-011C evidence](https://github.com/darth-cletus/playwright-pom-generator/blob/4f05e1639a9e5df0c365005c6513d06cb4f8929b/docs/pom-011c-verification.md)
 
 The locator schema is shared by scan, inspection and generation. Python validation is a separate language implementation of the structured locator dispatch. The shared Python generator feeds page, workflow and suite exports. Portable models, generation profiles, workflows and suites have independent schema boundaries. The panel owns transient review state, extension storage owns selected local drafts, and the optional companion owns the live browser connection. See the architecture and security documents for boundary details. [Architecture](../architecture.md) [Security and privacy](security.md)
 
@@ -28,11 +36,11 @@ The npm audit found critical test-toolchain advisories on the baseline. Updating
 
 ## Verification against the candidate
 
-The POM-013C Windows candidate from `5213f9a` passed all 51 Chromium checks against the exact extracted ZIP. It covers project-scoped recording, candidate review, recovery, same-origin popup replay and all three generated pytest modes in the two-page scenario. Installed-browser manual acceptance and hosted checks remain open. [Recording verification](../pom-013c-verification.md)
+The POM-013C Windows candidate from `5213f9a` passed all 51 Chromium checks against the exact extracted ZIP. It covers project-scoped recording, candidate review, recovery, same-origin popup replay and all three generated pytest modes in the two-page scenario. Installed-browser manual acceptance and hosted checks remain open. [Recording verification](https://github.com/darth-cletus/playwright-pom-generator/blob/4f05e1639a9e5df0c365005c6513d06cb4f8929b/docs/pom-013c-verification.md)
 
-POM-013 integrated authoring is a mandatory public release gate. The Windows candidate from `f608a48` passed all 48 Chromium checks against the extracted ZIP, including the two-page authoring and generation journey, an actual browser restart, backup import, locator repair, and project isolation. Upgrades with existing user data, installed browsers, and hosted platform verification remain open. [POM-013 acceptance evidence](../pom-013-verification.md)
+POM-013 integrated authoring is a mandatory public release gate. The Windows candidate from `f608a48` passed all 48 Chromium checks against the extracted ZIP, including the two-page authoring and generation journey, an actual browser restart, backup import, locator repair, and project isolation. Upgrades with existing user data, installed browsers, and hosted platform verification remain open. [POM-013 acceptance evidence](https://github.com/darth-cletus/playwright-pom-generator/blob/4f05e1639a9e5df0c365005c6513d06cb4f8929b/docs/pom-013-verification.md)
 
-POM-011C adds PDF and XLSX cross-document validation. The Windows candidate from `4191a60` passed archive verification, a fresh companion wheel smoke and all 47 Chromium tests against the exact extracted ZIP. The local extension ZIP rebuilt byte for byte. Hosted Windows and Linux tests and installed-browser manual acceptance remain open. Public release remains no-go. [POM-011C verification](../pom-011c-verification.md)
+POM-011C adds PDF and XLSX cross-document validation. The Windows candidate from `4191a60` passed archive verification, a fresh companion wheel smoke and all 47 Chromium tests against the exact extracted ZIP. The local extension ZIP rebuilt byte for byte. Hosted Windows and Linux tests and installed-browser manual acceptance remain open. Public release remains no-go. [POM-011C verification](https://github.com/darth-cletus/playwright-pom-generator/blob/4f05e1639a9e5df0c365005c6513d06cb4f8929b/docs/pom-011c-verification.md)
 
 The local production build, 63 Vitest tests, 23 companion tests and Ruff check and format checks passed. All 40 Chromium tests passed in 105 seconds against the extracted `b10ff0b` ZIP. The suite covers the DEF-001 startup guard, SPA and context behavior, recording interruption, live companion evidence, and execution of generated sync and async Python and pytest projects. The package checks also cover wrong-commit and checksum rejection.
 
