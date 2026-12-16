@@ -48,9 +48,11 @@ it('requires an explicit terminal download and emits bounded safe temporary outp
   const download = {...defaultTestCase(workflow, true), download: {maxBytes: 1024, sha256Variable: 'POM_DIGEST'}};
   const output = generatePytest({...suite, cases: [download]}, generationProfiles[2]);
   const source = output['tests/test_enter_email.py'];
-  expect(source).toContain('async with page.expect_download()');
-  expect(source).toContain('path = tmp_path / "workflow-download.bin"');
-  expect(source).toContain('path.unlink(missing_ok=True)');
+  expect(source).toContain('await _invocation.acquire_async(');
+  expect(source).toContain('ArtifactDefinition("terminal", "terminal", 1024, "bin")');
+  expect(source).toContain('validate, _invocation, "terminal_validation", "terminal"');
+  expect(output['pom_support/artifact_consumers.py']).toContain('invocation.lookup(artifact)');
+  expect(output['pom_support/invocation_runtime.py']).toContain('async with page.expect_download()');
   expect(source).not.toContain('suggested_filename');
 });
 
@@ -61,6 +63,6 @@ it('measures generation of 30 cases with 20 variants', () => {
   }))};
   const started = performance.now();
   const generated = generatePytest(large, generationProfiles[2]);
-  expect(Object.keys(generated)).toHaveLength(66);
+  expect(Object.keys(generated)).toHaveLength(69);
   console.info(`Pytest workload 30 cases, 600 variants: ${(performance.now() - started).toFixed(1)} ms.`);
 });

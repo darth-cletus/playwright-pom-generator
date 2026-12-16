@@ -2008,6 +2008,11 @@
       "status": "Implemented and verified",
       "action": "Retained F.1 graph and G comparison",
       "source": "graph-analysis/milestone-comparisons/pom-014g.md"
+    },
+    "pom014h": {
+      "status": "Implemented and verified",
+      "action": "Retained G graph and H comparison",
+      "source": "graph-analysis/milestone-comparisons/pom-014h.md"
     }
   },
   {
@@ -2041,6 +2046,11 @@
       "status": "Implemented and verified",
       "action": "Retained F.1 graph and G comparison",
       "source": "graph-analysis/milestone-comparisons/pom-014g.md"
+    },
+    "pom014h": {
+      "status": "Implemented and verified",
+      "action": "Retained G graph and H comparison",
+      "source": "graph-analysis/milestone-comparisons/pom-014h.md"
     }
   },
   {
@@ -2074,6 +2084,11 @@
       "status": "Implemented and verified",
       "action": "Retained F.1 graph and G comparison",
       "source": "graph-analysis/milestone-comparisons/pom-014g.md"
+    },
+    "pom014h": {
+      "status": "Implemented and verified",
+      "action": "Retained G graph and H comparison",
+      "source": "graph-analysis/milestone-comparisons/pom-014h.md"
     }
   },
   {
@@ -2107,6 +2122,11 @@
       "status": "Implemented and verified",
       "action": "Retained F.1 graph and G comparison",
       "source": "graph-analysis/milestone-comparisons/pom-014g.md"
+    },
+    "pom014h": {
+      "status": "Implemented and verified",
+      "action": "Retained G graph and H comparison",
+      "source": "graph-analysis/milestone-comparisons/pom-014h.md"
     }
   },
   {
@@ -2140,6 +2160,11 @@
       "status": "Implemented and verified",
       "action": "Retained F.1 graph and G comparison",
       "source": "graph-analysis/milestone-comparisons/pom-014g.md"
+    },
+    "pom014h": {
+      "status": "Implemented and verified",
+      "action": "Retained G graph and H comparison",
+      "source": "graph-analysis/milestone-comparisons/pom-014h.md"
     }
   },
   {
@@ -2173,6 +2198,11 @@
       "status": "Implemented and verified",
       "action": "Retained F.1 graph and G comparison",
       "source": "graph-analysis/milestone-comparisons/pom-014g.md"
+    },
+    "pom014h": {
+      "status": "Implemented and verified",
+      "action": "Retained G graph and H comparison",
+      "source": "graph-analysis/milestone-comparisons/pom-014h.md"
     }
   },
   {
@@ -2206,6 +2236,11 @@
       "status": "Implemented and verified",
       "action": "Retained F.1 graph and G comparison",
       "source": "graph-analysis/milestone-comparisons/pom-014g.md"
+    },
+    "pom014h": {
+      "status": "Implemented and verified",
+      "action": "Retained G graph and H comparison",
+      "source": "graph-analysis/milestone-comparisons/pom-014h.md"
     }
   },
   {
@@ -2239,6 +2274,11 @@
       "status": "Implemented and verified",
       "action": "Retained F.1 graph and G comparison",
       "source": "graph-analysis/milestone-comparisons/pom-014g.md"
+    },
+    "pom014h": {
+      "status": "Implemented and verified",
+      "action": "Retained G graph and H comparison",
+      "source": "graph-analysis/milestone-comparisons/pom-014h.md"
     }
   },
   {
@@ -2272,6 +2312,11 @@
       "status": "Implemented and verified",
       "action": "Retained F.1 graph and G comparison",
       "source": "graph-analysis/milestone-comparisons/pom-014g.md"
+    },
+    "pom014h": {
+      "status": "Implemented and verified",
+      "action": "Retained G graph and H comparison",
+      "source": "graph-analysis/milestone-comparisons/pom-014h.md"
     }
   },
   {
@@ -2305,6 +2350,11 @@
       "status": "Implemented and verified",
       "action": "Retained F.1 graph and G comparison",
       "source": "graph-analysis/milestone-comparisons/pom-014g.md"
+    },
+    "pom014h": {
+      "status": "Implemented and verified",
+      "action": "Retained G graph and H comparison",
+      "source": "graph-analysis/milestone-comparisons/pom-014h.md"
     }
   },
   {
@@ -2338,6 +2388,11 @@
       "status": "Implemented and verified",
       "action": "Retained F.1 graph and G comparison",
       "source": "graph-analysis/milestone-comparisons/pom-014g.md"
+    },
+    "pom014h": {
+      "status": "Implemented and verified",
+      "action": "Retained G graph and H comparison",
+      "source": "graph-analysis/milestone-comparisons/pom-014h.md"
     }
   },
   {
@@ -2371,6 +2426,11 @@
       "status": "Implemented and verified",
       "action": "Retained F.1 graph and G comparison",
       "source": "graph-analysis/milestone-comparisons/pom-014g.md"
+    },
+    "pom014h": {
+      "status": "Implemented and verified",
+      "action": "Retained G graph and H comparison",
+      "source": "graph-analysis/milestone-comparisons/pom-014h.md"
     }
   },
   {
@@ -2433,15 +2493,17 @@
     "area": "POM-014C application",
     "priority": "P0",
     "source": [
-      "src/application/projects.ts"
+      "src/application/projects.ts",
+      "src/core/project.ts",
+      "src/core/test-draft.ts"
     ],
-    "tests": "tests/project-application.test.ts",
+    "tests": "tests/project-application.test.ts and tests/test-draft.test.ts",
     "gap": "None within C",
     "action": "Retain",
     "dependencies": "POM-014B and canonical catalog adapter",
     "risk": "Low",
     "milestone": "POM-014C",
-    "symbols": "Stable IDs and shared dataset query"
+    "symbols": "datasetReferences, datasetUsage, reviewTestDraft and schema v3 checkpoints"
   },
   {
     "id": "C-005",
@@ -12339,5 +12401,738 @@
     "risk": "See G risk entries",
     "milestone": "POM-014G",
     "symbols": ""
+  },
+  {
+    "id": "H-AT-001",
+    "area": "Pages workspace acceptance",
+    "requirement": "Open page object workspace",
+    "priority": "P1",
+    "status": "Implemented and verified",
+    "source": [
+      "src/sidepanel/page-workspace.tsx",
+      "src/core/page-maintenance.ts",
+      "src/application/projects.ts"
+    ],
+    "tests": "tests/browser/inspector.browser.ts",
+    "gap": "Committed pages are displayed for the active project.",
+    "action": "Focused exact-package Pages journey",
+    "dependencies": "Canonical project catalog and shared locator matcher",
+    "risk": "See workspace architecture",
+    "milestone": "POM-014H",
+    "symbols": ""
+  },
+  {
+    "id": "H-AT-002",
+    "area": "Pages workspace acceptance",
+    "requirement": "Create page manually",
+    "priority": "P1",
+    "status": "Implemented and verified",
+    "source": [
+      "src/sidepanel/page-workspace.tsx",
+      "src/core/page-maintenance.ts",
+      "src/application/projects.ts"
+    ],
+    "tests": "tests/browser/inspector.browser.ts",
+    "gap": "Valid page is committed and available to test authoring.",
+    "action": "Focused exact-package Pages journey",
+    "dependencies": "Canonical project catalog and shared locator matcher",
+    "risk": "See workspace architecture",
+    "milestone": "POM-014H",
+    "symbols": ""
+  },
+  {
+    "id": "H-AT-003",
+    "area": "Pages workspace acceptance",
+    "requirement": "Edit page",
+    "priority": "P1",
+    "status": "Implemented and verified",
+    "source": [
+      "src/sidepanel/page-workspace.tsx",
+      "src/core/page-maintenance.ts",
+      "src/application/projects.ts"
+    ],
+    "tests": "tests/browser/inspector.browser.ts",
+    "gap": "Metadata changes persist without changing page identity.",
+    "action": "Focused exact-package Pages journey",
+    "dependencies": "Canonical project catalog and shared locator matcher",
+    "risk": "See workspace architecture",
+    "milestone": "POM-014H",
+    "symbols": ""
+  },
+  {
+    "id": "H-AT-004",
+    "area": "Pages workspace acceptance",
+    "requirement": "Create element manually",
+    "priority": "P1",
+    "status": "Implemented and verified",
+    "source": [
+      "src/sidepanel/page-workspace.tsx",
+      "src/core/page-maintenance.ts",
+      "src/application/projects.ts"
+    ],
+    "tests": "tests/browser/inspector.browser.ts",
+    "gap": "Element is associated with the correct page.",
+    "action": "Focused exact-package Pages journey",
+    "dependencies": "Canonical project catalog and shared locator matcher",
+    "risk": "See workspace architecture",
+    "milestone": "POM-014H",
+    "symbols": ""
+  },
+  {
+    "id": "H-AT-005",
+    "area": "Pages workspace acceptance",
+    "requirement": "Edit element",
+    "priority": "P1",
+    "status": "Implemented and verified",
+    "source": [
+      "src/sidepanel/page-workspace.tsx",
+      "src/core/page-maintenance.ts",
+      "src/application/projects.ts"
+    ],
+    "tests": "tests/browser/inspector.browser.ts",
+    "gap": "Changes persist without breaking existing references.",
+    "action": "Focused exact-package Pages journey",
+    "dependencies": "Canonical project catalog and shared locator matcher",
+    "risk": "See workspace architecture",
+    "milestone": "POM-014H",
+    "symbols": ""
+  },
+  {
+    "id": "H-AT-006",
+    "area": "Pages workspace acceptance",
+    "requirement": "Rename referenced page",
+    "priority": "P1",
+    "status": "Implemented and verified",
+    "source": [
+      "src/sidepanel/page-workspace.tsx",
+      "src/core/page-maintenance.ts",
+      "src/application/projects.ts"
+    ],
+    "tests": "tests/browser/inspector.browser.ts",
+    "gap": "Referencing tests remain valid.",
+    "action": "Retained packaged editor and project regression",
+    "dependencies": "Canonical project catalog and shared locator matcher",
+    "risk": "See workspace architecture",
+    "milestone": "POM-014H",
+    "symbols": ""
+  },
+  {
+    "id": "H-AT-007",
+    "area": "Pages workspace acceptance",
+    "requirement": "Rename referenced element",
+    "priority": "P1",
+    "status": "Implemented and verified",
+    "source": [
+      "src/sidepanel/page-workspace.tsx",
+      "src/core/page-maintenance.ts",
+      "src/application/projects.ts"
+    ],
+    "tests": "tests/browser/inspector.browser.ts",
+    "gap": "Referencing tests remain valid.",
+    "action": "Focused exact-package Pages journey",
+    "dependencies": "Canonical project catalog and shared locator matcher",
+    "risk": "See workspace architecture",
+    "milestone": "POM-014H",
+    "symbols": ""
+  },
+  {
+    "id": "H-AT-008",
+    "area": "Pages workspace acceptance",
+    "requirement": "Update shared locator",
+    "priority": "P1",
+    "status": "Implemented and verified",
+    "source": [
+      "src/sidepanel/page-workspace.tsx",
+      "src/core/page-maintenance.ts",
+      "src/application/projects.ts"
+    ],
+    "tests": "tests/browser/inspector.browser.ts",
+    "gap": "Referencing tests use the updated locator.",
+    "action": "Focused exact-package Pages journey",
+    "dependencies": "Canonical project catalog and shared locator matcher",
+    "risk": "See workspace architecture",
+    "milestone": "POM-014H",
+    "symbols": ""
+  },
+  {
+    "id": "H-AT-009",
+    "area": "Pages workspace acceptance",
+    "requirement": "Validate unique locator",
+    "priority": "P1",
+    "status": "Implemented and verified",
+    "source": [
+      "src/sidepanel/page-workspace.tsx",
+      "src/core/page-maintenance.ts",
+      "src/application/projects.ts"
+    ],
+    "tests": "tests/browser/inspector.browser.ts",
+    "gap": "Exactly one matching element is reported.",
+    "action": "Focused exact-package Pages journey",
+    "dependencies": "Canonical project catalog and shared locator matcher",
+    "risk": "See workspace architecture",
+    "milestone": "POM-014H",
+    "symbols": ""
+  },
+  {
+    "id": "H-AT-010",
+    "area": "Pages workspace acceptance",
+    "requirement": "Validate ambiguous locator",
+    "priority": "P1",
+    "status": "Implemented and verified",
+    "source": [
+      "src/sidepanel/page-workspace.tsx",
+      "src/core/page-maintenance.ts",
+      "src/application/projects.ts"
+    ],
+    "tests": "tests/browser/inspector.browser.ts",
+    "gap": "Multiple matches are reported accurately.",
+    "action": "Focused exact-package Pages journey",
+    "dependencies": "Canonical project catalog and shared locator matcher",
+    "risk": "See workspace architecture",
+    "milestone": "POM-014H",
+    "symbols": ""
+  },
+  {
+    "id": "H-AT-011",
+    "area": "Pages workspace acceptance",
+    "requirement": "Validate missing locator",
+    "priority": "P1",
+    "status": "Implemented and verified",
+    "source": [
+      "src/sidepanel/page-workspace.tsx",
+      "src/core/page-maintenance.ts",
+      "src/application/projects.ts"
+    ],
+    "tests": "tests/browser/inspector.browser.ts",
+    "gap": "Zero matches are reported accurately.",
+    "action": "Focused exact-package Pages journey",
+    "dependencies": "Canonical project catalog and shared locator matcher",
+    "risk": "See workspace architecture",
+    "milestone": "POM-014H",
+    "symbols": ""
+  },
+  {
+    "id": "H-AT-012",
+    "area": "Pages workspace acceptance",
+    "requirement": "Discover new page",
+    "priority": "P1",
+    "status": "Implemented and verified",
+    "source": [
+      "src/sidepanel/page-workspace.tsx",
+      "src/core/page-maintenance.ts",
+      "src/application/projects.ts"
+    ],
+    "tests": "tests/browser/inspector.browser.ts",
+    "gap": "Page is proposed and committed only after approval.",
+    "action": "Retained packaged editor and project regression",
+    "dependencies": "Canonical project catalog and shared locator matcher",
+    "risk": "See workspace architecture",
+    "milestone": "POM-014H",
+    "symbols": ""
+  },
+  {
+    "id": "H-AT-013",
+    "area": "Pages workspace acceptance",
+    "requirement": "Discover existing page",
+    "priority": "P1",
+    "status": "Implemented and verified",
+    "source": [
+      "src/sidepanel/page-workspace.tsx",
+      "src/core/page-maintenance.ts",
+      "src/application/projects.ts"
+    ],
+    "tests": "tests/browser/inspector.browser.ts",
+    "gap": "Compatible existing page is reused.",
+    "action": "Focused exact-package Pages journey",
+    "dependencies": "Canonical project catalog and shared locator matcher",
+    "risk": "See workspace architecture",
+    "milestone": "POM-014H",
+    "symbols": ""
+  },
+  {
+    "id": "H-AT-014",
+    "area": "Pages workspace acceptance",
+    "requirement": "Discover existing element",
+    "priority": "P1",
+    "status": "Implemented and verified",
+    "source": [
+      "src/sidepanel/page-workspace.tsx",
+      "src/core/page-maintenance.ts",
+      "src/application/projects.ts"
+    ],
+    "tests": "tests/browser/inspector.browser.ts",
+    "gap": "Compatible existing element is reused.",
+    "action": "Focused exact-package Pages journey",
+    "dependencies": "Canonical project catalog and shared locator matcher",
+    "risk": "See workspace architecture",
+    "milestone": "POM-014H",
+    "symbols": ""
+  },
+  {
+    "id": "H-AT-015",
+    "area": "Pages workspace acceptance",
+    "requirement": "Extend existing page",
+    "priority": "P1",
+    "status": "Implemented and verified",
+    "source": [
+      "src/sidepanel/page-workspace.tsx",
+      "src/core/page-maintenance.ts",
+      "src/application/projects.ts"
+    ],
+    "tests": "tests/browser/inspector.browser.ts",
+    "gap": "Approved new elements are added without duplicating the page.",
+    "action": "Focused exact-package Pages journey",
+    "dependencies": "Canonical project catalog and shared locator matcher",
+    "risk": "See workspace architecture",
+    "milestone": "POM-014H",
+    "symbols": ""
+  },
+  {
+    "id": "H-AT-016",
+    "area": "Pages workspace acceptance",
+    "requirement": "Resolve ambiguous discovery",
+    "priority": "P1",
+    "status": "Implemented but not verified",
+    "source": [
+      "src/sidepanel/page-workspace.tsx",
+      "src/core/page-maintenance.ts",
+      "src/application/projects.ts"
+    ],
+    "tests": "tests/browser/inspector.browser.ts",
+    "gap": "The workspace blocks conflicting additions and supports exclusion or explicit locator repair. A dedicated workspace ambiguity browser case remains open.",
+    "action": "Scan conflict review and shared discovery regression",
+    "dependencies": "Canonical project catalog and shared locator matcher",
+    "risk": "See workspace architecture",
+    "milestone": "POM-014H",
+    "symbols": ""
+  },
+  {
+    "id": "H-AT-017",
+    "area": "Pages workspace acceptance",
+    "requirement": "Cancel discovery",
+    "priority": "P1",
+    "status": "Implemented and verified",
+    "source": [
+      "src/sidepanel/page-workspace.tsx",
+      "src/core/page-maintenance.ts",
+      "src/application/projects.ts"
+    ],
+    "tests": "tests/browser/inspector.browser.ts",
+    "gap": "Committed catalog remains unchanged.",
+    "action": "Focused exact-package Pages journey",
+    "dependencies": "Canonical project catalog and shared locator matcher",
+    "risk": "See workspace architecture",
+    "milestone": "POM-014H",
+    "symbols": ""
+  },
+  {
+    "id": "H-AT-018",
+    "area": "Pages workspace acceptance",
+    "requirement": "Inspect artifact usage",
+    "priority": "P1",
+    "status": "Implemented and verified",
+    "source": [
+      "src/sidepanel/page-workspace.tsx",
+      "src/core/page-maintenance.ts",
+      "src/application/projects.ts"
+    ],
+    "tests": "tests/browser/inspector.browser.ts",
+    "gap": "Referencing tests and relevant steps are identified.",
+    "action": "Focused exact-package Pages journey",
+    "dependencies": "Canonical project catalog and shared locator matcher",
+    "risk": "See workspace architecture",
+    "milestone": "POM-014H",
+    "symbols": ""
+  },
+  {
+    "id": "H-AT-019",
+    "area": "Pages workspace acceptance",
+    "requirement": "Delete unreferenced element",
+    "priority": "P1",
+    "status": "Implemented and verified",
+    "source": [
+      "src/sidepanel/page-workspace.tsx",
+      "src/core/page-maintenance.ts",
+      "src/application/projects.ts"
+    ],
+    "tests": "tests/browser/inspector.browser.ts",
+    "gap": "Element is removed safely.",
+    "action": "Focused exact-package Pages journey",
+    "dependencies": "Canonical project catalog and shared locator matcher",
+    "risk": "See workspace architecture",
+    "milestone": "POM-014H",
+    "symbols": ""
+  },
+  {
+    "id": "H-AT-020",
+    "area": "Pages workspace acceptance",
+    "requirement": "Delete referenced element",
+    "priority": "P1",
+    "status": "Implemented and verified",
+    "source": [
+      "src/sidepanel/page-workspace.tsx",
+      "src/core/page-maintenance.ts",
+      "src/application/projects.ts"
+    ],
+    "tests": "tests/browser/inspector.browser.ts",
+    "gap": "Invalid deletion is prevented.",
+    "action": "Focused exact-package Pages journey",
+    "dependencies": "Canonical project catalog and shared locator matcher",
+    "risk": "See workspace architecture",
+    "milestone": "POM-014H",
+    "symbols": ""
+  },
+  {
+    "id": "H-AT-021",
+    "area": "Pages workspace acceptance",
+    "requirement": "Delete unreferenced page",
+    "priority": "P1",
+    "status": "Implemented and verified",
+    "source": [
+      "src/sidepanel/page-workspace.tsx",
+      "src/core/page-maintenance.ts",
+      "src/application/projects.ts"
+    ],
+    "tests": "tests/browser/inspector.browser.ts",
+    "gap": "Page and owned artifacts are handled consistently.",
+    "action": "Focused exact-package Pages journey",
+    "dependencies": "Canonical project catalog and shared locator matcher",
+    "risk": "See workspace architecture",
+    "milestone": "POM-014H",
+    "symbols": ""
+  },
+  {
+    "id": "H-AT-022",
+    "area": "Pages workspace acceptance",
+    "requirement": "Delete referenced page",
+    "priority": "P1",
+    "status": "Implemented and verified",
+    "source": [
+      "src/sidepanel/page-workspace.tsx",
+      "src/core/page-maintenance.ts",
+      "src/application/projects.ts"
+    ],
+    "tests": "tests/browser/inspector.browser.ts",
+    "gap": "Invalid deletion is prevented.",
+    "action": "Focused exact-package Pages journey",
+    "dependencies": "Canonical project catalog and shared locator matcher",
+    "risk": "See workspace architecture",
+    "milestone": "POM-014H",
+    "symbols": ""
+  },
+  {
+    "id": "H-AT-023",
+    "area": "Pages workspace acceptance",
+    "requirement": "Create conflicting artifact",
+    "priority": "P1",
+    "status": "Implemented and verified",
+    "source": [
+      "src/sidepanel/page-workspace.tsx",
+      "src/core/page-maintenance.ts",
+      "src/application/projects.ts"
+    ],
+    "tests": "tests/project-application.test.ts",
+    "gap": "Conflict is surfaced and invalid commit is prevented. No dedicated H browser assertion.",
+    "action": "Project application and catalog boundary tests",
+    "dependencies": "Canonical project catalog and shared locator matcher",
+    "risk": "See workspace architecture",
+    "milestone": "POM-014H",
+    "symbols": ""
+  },
+  {
+    "id": "H-AT-024",
+    "area": "Pages workspace acceptance",
+    "requirement": "Navigate from test to element",
+    "priority": "P1",
+    "status": "Implemented and verified",
+    "source": [
+      "src/sidepanel/page-workspace.tsx",
+      "src/core/page-maintenance.ts",
+      "src/application/projects.ts"
+    ],
+    "tests": "tests/browser/inspector.browser.ts",
+    "gap": "Correct workspace artifact is selected.",
+    "action": "Focused exact-package Pages journey",
+    "dependencies": "Canonical project catalog and shared locator matcher",
+    "risk": "See workspace architecture",
+    "milestone": "POM-014H",
+    "symbols": ""
+  },
+  {
+    "id": "H-AT-025",
+    "area": "Pages workspace acceptance",
+    "requirement": "Maintain artifact during test authoring",
+    "priority": "P1",
+    "status": "Implemented and verified",
+    "source": [
+      "src/sidepanel/page-workspace.tsx",
+      "src/core/page-maintenance.ts",
+      "src/application/projects.ts"
+    ],
+    "tests": "tests/browser/inspector.browser.ts",
+    "gap": "Unrelated test draft changes are preserved.",
+    "action": "Focused exact-package Pages journey",
+    "dependencies": "Canonical project catalog and shared locator matcher",
+    "risk": "See workspace architecture",
+    "milestone": "POM-014H",
+    "symbols": ""
+  },
+  {
+    "id": "H-AT-026",
+    "area": "Pages workspace acceptance",
+    "requirement": "Encounter stale revision",
+    "priority": "P1",
+    "status": "Implemented and verified",
+    "source": [
+      "src/sidepanel/page-workspace.tsx",
+      "src/core/page-maintenance.ts",
+      "src/application/projects.ts"
+    ],
+    "tests": "tests/project-application.test.ts",
+    "gap": "Conflict is handled without silent data loss. No dedicated H browser assertion.",
+    "action": "Project application and catalog boundary tests",
+    "dependencies": "Canonical project catalog and shared locator matcher",
+    "risk": "See workspace architecture",
+    "milestone": "POM-014H",
+    "symbols": ""
+  },
+  {
+    "id": "H-AT-027",
+    "area": "Pages workspace acceptance",
+    "requirement": "Reopen workspace",
+    "priority": "P1",
+    "status": "Implemented and verified",
+    "source": [
+      "src/sidepanel/page-workspace.tsx",
+      "src/core/page-maintenance.ts",
+      "src/application/projects.ts"
+    ],
+    "tests": "tests/browser/inspector.browser.ts",
+    "gap": "Committed changes remain available.",
+    "action": "Focused exact-package Pages journey",
+    "dependencies": "Canonical project catalog and shared locator matcher",
+    "risk": "See workspace architecture",
+    "milestone": "POM-014H",
+    "symbols": ""
+  },
+  {
+    "id": "H-AT-028",
+    "area": "Pages workspace acceptance",
+    "requirement": "Restart extension",
+    "priority": "P1",
+    "status": "Implemented and verified",
+    "source": [
+      "src/sidepanel/page-workspace.tsx",
+      "src/core/page-maintenance.ts",
+      "src/application/projects.ts"
+    ],
+    "tests": "tests/browser/inspector.browser.ts",
+    "gap": "Committed page objects remain available.",
+    "action": "Retained packaged editor and project regression",
+    "dependencies": "Canonical project catalog and shared locator matcher",
+    "risk": "See workspace architecture",
+    "milestone": "POM-014H",
+    "symbols": ""
+  },
+  {
+    "id": "H-AT-029",
+    "area": "Pages workspace acceptance",
+    "requirement": "Switch projects",
+    "priority": "P1",
+    "status": "Implemented and verified",
+    "source": [
+      "src/sidepanel/page-workspace.tsx",
+      "src/core/page-maintenance.ts",
+      "src/application/projects.ts"
+    ],
+    "tests": "tests/browser/inspector.browser.ts",
+    "gap": "Page object catalogs remain isolated.",
+    "action": "Retained packaged editor and project regression",
+    "dependencies": "Canonical project catalog and shared locator matcher",
+    "risk": "See workspace architecture",
+    "milestone": "POM-014H",
+    "symbols": ""
+  },
+  {
+    "id": "H-AT-030",
+    "area": "Pages workspace acceptance",
+    "requirement": "Generate Python after maintenance",
+    "priority": "P1",
+    "status": "Implemented and verified",
+    "source": [
+      "src/sidepanel/page-workspace.tsx",
+      "src/core/page-maintenance.ts",
+      "src/application/projects.ts"
+    ],
+    "tests": "tests/browser/inspector.browser.ts",
+    "gap": "Generated page objects and tests reflect committed changes.",
+    "action": "Focused exact-package Pages journey",
+    "dependencies": "Canonical project catalog and shared locator matcher",
+    "risk": "See workspace architecture",
+    "milestone": "POM-014H",
+    "symbols": ""
+  },
+  {
+    "id": "H-AT-031",
+    "area": "Pages workspace acceptance",
+    "requirement": "Execute generated pytest suite externally",
+    "priority": "P1",
+    "status": "Implemented and verified",
+    "source": [
+      "src/sidepanel/page-workspace.tsx",
+      "src/core/page-maintenance.ts",
+      "src/application/projects.ts"
+    ],
+    "tests": "tests/browser/inspector.browser.ts",
+    "gap": "Generated tests execute successfully without workflows.",
+    "action": "Focused exact-package Pages journey",
+    "dependencies": "Canonical project catalog and shared locator matcher",
+    "risk": "See workspace architecture",
+    "milestone": "POM-014H",
+    "symbols": ""
+  },
+  {
+    "id": "H-AT-032",
+    "area": "Pages workspace acceptance",
+    "requirement": "Import external JUnit results",
+    "priority": "P1",
+    "status": "Superseded",
+    "source": [
+      "src/sidepanel/page-workspace.tsx",
+      "src/core/page-maintenance.ts",
+      "src/application/projects.ts"
+    ],
+    "tests": "tests/browser/inspector.browser.ts",
+    "gap": "ADR-014-015 keeps result import outside the extension.",
+    "action": "External JUnit XML from maintained workflow-free pytest",
+    "dependencies": "Canonical project catalog and shared locator matcher",
+    "risk": "See workspace architecture",
+    "milestone": "POM-014H",
+    "symbols": ""
+  },
+  {
+    "id": "H-AT-033",
+    "area": "Pages workspace acceptance",
+    "requirement": "Simulate failed catalog mutation",
+    "priority": "P1",
+    "status": "Implemented and verified",
+    "source": [
+      "src/sidepanel/page-workspace.tsx",
+      "src/core/page-maintenance.ts",
+      "src/application/projects.ts"
+    ],
+    "tests": "tests/project-application.test.ts",
+    "gap": "No partial changes or dangling references are persisted. No dedicated H browser assertion.",
+    "action": "Project application and catalog boundary tests",
+    "dependencies": "Canonical project catalog and shared locator matcher",
+    "risk": "See workspace architecture",
+    "milestone": "POM-014H",
+    "symbols": ""
+  },
+  {
+    "id": "H-AT-034",
+    "area": "Pages workspace acceptance",
+    "requirement": "Inspect uncommitted test discoveries",
+    "priority": "P1",
+    "status": "Implemented and verified",
+    "source": [
+      "src/sidepanel/page-workspace.tsx",
+      "src/core/page-maintenance.ts",
+      "src/application/projects.ts"
+    ],
+    "tests": "tests/project-application.test.ts",
+    "gap": "Draft discoveries do not appear as committed workspace artifacts. No dedicated H browser assertion.",
+    "action": "Project application and catalog boundary tests",
+    "dependencies": "Canonical project catalog and shared locator matcher",
+    "risk": "See workspace architecture",
+    "milestone": "POM-014H",
+    "symbols": ""
+  },
+  {
+    "id": "H-AT-035",
+    "area": "Pages workspace acceptance",
+    "requirement": "Complete workspace-only maintenance journey",
+    "priority": "P1",
+    "status": "Implemented and verified",
+    "source": [
+      "src/sidepanel/page-workspace.tsx",
+      "src/core/page-maintenance.ts",
+      "src/application/projects.ts"
+    ],
+    "tests": "tests/browser/inspector.browser.ts",
+    "gap": "No test or workflow creation is required.",
+    "action": "Focused exact-package Pages journey",
+    "dependencies": "Canonical project catalog and shared locator matcher",
+    "risk": "See workspace architecture",
+    "milestone": "POM-014H",
+    "symbols": ""
+  },
+  {
+    "id": "POM-014X.1-ENG",
+    "area": "Engineering foundations",
+    "requirement": "Bounded architecture evidence and baseline retrieval",
+    "priority": "P1",
+    "status": "Implemented and verified",
+    "source": [
+      "AGENTS.md",
+      "docs/current-state.md"
+    ],
+    "tests": "docs/engineering/token-efficiency/te-d-qualification.md",
+    "gap": "Assess the current product architecture and make consolidation decisions.",
+    "action": "Retain",
+    "dependencies": "POM-ENG-001",
+    "risk": "Low",
+    "milestone": "POM-014X.1"
+  },
+  {
+    "id": "POM-014X.8-ENG",
+    "area": "Engineering foundations",
+    "requirement": "Structured verification, diagnostics, regression guidance, evidence retention and measurements",
+    "priority": "P1",
+    "status": "Implemented and verified",
+    "source": [
+      "scripts/verify.py",
+      "docs/engineering/token-efficiency/verification.md"
+    ],
+    "tests": "docs/engineering/token-efficiency/te-d-qualification.md",
+    "gap": "Qualify the future X implementation.",
+    "action": "Retain",
+    "dependencies": "POM-ENG-001",
+    "risk": "Low",
+    "milestone": "POM-014X.8"
+  },
+  {
+    "id": "POM-014X.9-ENG",
+    "area": "Engineering foundations",
+    "requirement": "Diagnostic redaction, engineering artifact exclusion, existing verifier and exact extraction workflow",
+    "priority": "P1",
+    "status": "Implemented and verified",
+    "source": [
+      "scripts/verify.py",
+      "scripts/release.py"
+    ],
+    "tests": "docs/engineering/token-efficiency/te-d-qualification.md",
+    "gap": "Product security and formal clean-commit release qualification remain open.",
+    "action": "Retain",
+    "dependencies": "POM-ENG-001",
+    "risk": "Low",
+    "milestone": "POM-014X.9"
+  },
+  {
+    "id": "POM-014X.10-ENG",
+    "area": "Engineering foundations",
+    "requirement": "Engineering policy, baseline-bound current state, completion and run-ID evidence",
+    "priority": "P1",
+    "status": "Implemented and verified",
+    "source": [
+      "AGENTS.md",
+      "docs/current-state.md"
+    ],
+    "tests": "docs/engineering/token-efficiency/te-d-qualification.md",
+    "gap": "Qualify X and deliver its handoff.",
+    "action": "Retain",
+    "dependencies": "POM-ENG-001",
+    "risk": "Low",
+    "milestone": "POM-014X.10"
   }
 ]

@@ -1,15 +1,18 @@
 ﻿import {useMemo, useState} from 'react';
 import type {DraftCheckpoint} from '../application/projects';
-import {suggestCaptureTargets} from '../core/capture-discovery';
+import {boundRecordingPage, suggestCaptureTargets} from '../core/capture-discovery';
 import {newArtifactId, recordingTargets, type Project} from '../core/project';
 import type {CaptureChoice} from '../core/test-capture';
+import {projectCapturePages} from '../core/test-draft';
 import {projectsApplication} from '../infrastructure/projects';
 
-export function CaptureReview({project, checkpoint, live, refresh, applied}: {
+export function CaptureReview({project: savedProject, checkpoint, live, refresh, applied}: {
   project: Project; checkpoint: DraftCheckpoint; live: boolean;
   refresh: () => void; applied: () => void;
 }) {
   const capture = checkpoint.draft.capture!;
+  const projected = useMemo(() => projectCapturePages(savedProject, checkpoint.draft, capture), [savedProject, checkpoint.draft, capture]);
+  const project = projected.ok ? projected.value.project : savedProject;
   const [working, edit] = useState<{version: number; choices: CaptureChoice[]}>();
   const [pending, setPending] = useState(false);
   const [confirm, setConfirm] = useState(false);
@@ -20,7 +23,7 @@ export function CaptureReview({project, checkpoint, live, refresh, applied}: {
   const suggestions = useMemo(() => capture.status === 'review' ? suggestCaptureTargets(project, capture) : [], [project, capture]);
   const suggestedChoices = suggestions.flatMap(item => item?.choice ? [item.choice] : []);
   const byIndex = new Map(choices.map(choice => [choice.index, choice]));
-  const unresolved = capture.steps.some((step, index) => step.action !== 'navigation' && !byIndex.has(index));
+  const unresolved = capture.steps.filter((step, index) => step.action !== 'navigation' && !byIndex.has(index)).length;
   const count = (status: string) => suggestions.filter(item => item?.status === status).length;
   const proposedPages = new Map(choices.flatMap(choice => choice.kind === 'stage' && choice.newPage
     ? [[choice.target.page, capture.steps[choice.index].route ?? ''] as const] : []));
@@ -64,8 +67,14 @@ export function CaptureReview({project, checkpoint, live, refresh, applied}: {
       </>}
     </>}
     {staleChoices && <p role="alert">A newer capture checkpoint exists. <button onClick={() => edit(undefined)}>Reload reviewed choices</button></p>}
+    {!projected.ok && <p role="alert">{projected.diagnostics[0].message}</p>}
     {capture.status === 'review' && <>
-      <p role="status">{count('new-page')} new pages · {count('new-page') + count('new-element')} new elements · {count('reuse')} shared matches · {count('staged-repeat')} repeated targets · {count('ambiguous') + count('unresolved')} need review</p>
+      {!!capture.pages?.length && <ul aria-label="Recording page choices">
+        {capture.pages.map(binding => <li key={binding.from}>
+          {project.pages.find(page => page.id === binding.page)?.name ?? 'Unavailable page'} · {new URL(binding.route).pathname}
+        </li>)}
+      </ul>}
+      <p role="status">{count('new-page')} new pages · {count('new-page') + count('new-element')} new elements · {count('reuse')} shared matches · {count('staged-repeat')} repeated targets · {unresolved} need review</p>
       {!!suggestedChoices.length && <button disabled={pending || !!staleChoices || staleProject} onClick={() => {
         const explicit = choices.filter(item => !('automatic' in item && item.automatic));
         const indexes = new Set(explicit.map(item => item.index));
@@ -83,6 +92,8 @@ export function CaptureReview({project, checkpoint, live, refresh, applied}: {
         const choice = byIndex.get(index);
         const suggested = suggestions[index];
         const position = index + 1;
+        const bound = boundRecordingPage(capture, index);
+        const recordingPage = project.pages.find(page => page.id === bound?.page);
         const existing = step.locator ? recordingTargets(project, step) : [];
         const chosen = choice?.kind === 'target' || choice?.kind === 'stage' ? choice : undefined;
         const parameter = chosen?.parameter;
@@ -98,6 +109,7 @@ export function CaptureReview({project, checkpoint, live, refresh, applied}: {
                 {step.route && <><option value="wait">Wait for path</option><option value="goto">Navigate to path</option></>}
               </select>
             </label> : <>
+              {recordingPage && <small>Recording page: {recordingPage.name}</small>}
               <small>{suggested?.status === 'ambiguous' ? 'Ambiguous target or page. Choose explicitly.' :
                 suggested?.status === 'reuse' ? 'Suggested shared element' :
                 suggested?.status === 'staged-repeat' ? 'Suggested repeated target' :
@@ -122,7 +134,9 @@ export function CaptureReview({project, checkpoint, live, refresh, applied}: {
                   </option>)}
                 </select>
               </label>
-              {step.route && chosen?.kind !== 'stage' && <button onClick={() => change({kind: 'stage', index, newPage: true,
+              {recordingPage && chosen?.kind !== 'stage' && <button onClick={() => change({kind: 'stage', index, newPage: false,
+                target: {page: recordingPage.id, element: newArtifactId()}, parameter})}>Stage target {position} on {recordingPage.name}</button>}
+              {!recordingPage && step.route && chosen?.kind !== 'stage' && <button onClick={() => change({kind: 'stage', index, newPage: true,
                 target: {page: newArtifactId(), element: newArtifactId()}})}>Stage new page and target {position}</button>}
               {chosen?.kind !== 'stage' && (project.pages.length > 0 || proposedPages.size > 0) && <label>Stage target {position} on page
                 <select value="" onChange={event => {
@@ -149,7 +163,7 @@ export function CaptureReview({project, checkpoint, live, refresh, applied}: {
     </ol>}
     {capture.status === 'review' && <div className="shell-actions">
       <button disabled={pending || !!staleChoices || !working} onClick={() => void run('save')}>Save capture review</button>
-      <button disabled={pending || !!staleChoices || staleProject || unresolved || !capture.steps.length} onClick={() => void run('apply')}>Apply reviewed capture</button>
+      <button disabled={pending || !!staleChoices || staleProject || !projected.ok || unresolved > 0 || !capture.steps.length} onClick={() => void run('apply')}>Apply reviewed capture</button>
     </div>}
     {(!live || capture.status === 'review') && <div className="shell-actions">
       <button disabled={pending} onClick={() => setConfirm(true)}>Discard capture</button>

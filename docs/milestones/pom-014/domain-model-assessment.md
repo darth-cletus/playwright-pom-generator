@@ -25,3 +25,9 @@
 | Output | Resolve, preview, export, compare | Bind to immutable revision and stable scope. Generated files do not own authoring identities. |
 
 See [draft ownership](test-owned-draft-design.md), [sequence semantics](test-sequence-contract.md) and [compatibility](draft-persistence-and-recovery.md) for the implemented boundaries.
+
+## Current authoring schema
+
+The schema v2 project owns one sequence per saved test. Workflow actions carry IDs within the workflow, and every invocation carries its own sequence entry ID. The combination identifies one expanded action. Saved checks and document producers refer to those occurrences. Shared targets retain their page and element IDs. The portable pytest suite derives action positions from the committed sequence.
+
+A test may define typed parameters with an ID, display name, type and dataset column key. The parameter ID survives display-name changes. Variant rows store environment references by column key. The generated runner resolves and validates those values at execution. The draft carries parameter, variant and document changes until the existing review and atomic commit transaction succeeds. [I capability and verification status](pom-014i-completion-report.md)

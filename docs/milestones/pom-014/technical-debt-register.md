@@ -47,3 +47,7 @@ Ordinary positional pytest checks now support deliberate rebinding. TD-11 remain
 ## POM-014F update
 
 TD-01's test ownership gap is addressed by immutable test/draft ownership and stable insertion. The historical limit failure remains unattributed, and F recorded a separate polling timing observation with successful terminal delivery. Compatibility workflow authoring remains until L can verify parity. [F-000](recorder-limit-investigation.md)
+
+## POM-014I update
+
+Saved check and download sources use occurrence references. Remaining TD-11 work includes implicit input names and terminal-only document execution. Dataset columns and variant identifiers remain string keys. Test-owned variant and document edits moved into the integrated draft editor. Project-level definition JSON and standalone generation controls remain available for capabilities that the structured editor has yet to cover.

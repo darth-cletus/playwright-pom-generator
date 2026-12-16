@@ -106,17 +106,17 @@ export function readWorkflow(value: unknown): Workflow {
     steps: value.steps.map(step => readRecordedStep(step, value.schemaVersion === 2))};
 }
 
-export function workflowModel(workflow: Workflow): PageModel {
+// Validate project inputs without constructing standalone Page Object definitions.
+export function reviewedInputs(workflow: Workflow, ordered = false,
+  standalone?: {method: GenerationMethod; elements: PageModel['elements']}) {
   const reviewed = readWorkflow(workflow);
   const executable = reviewed.steps.map((step, index) => ({step, index})).filter(({step}) => step.action !== 'navigation' || step.navigation);
   if (!executable.length) throw Error('Use at least one reviewed action to generate a method.');
-  const method: GenerationMethod = {name: reviewed.name, steps: []};
   const parameters = new Map<string, boolean>();
-  const elements: PageModel['elements'] = [];
   let popupOpen = false;
   executable.forEach(({step, index}) => {
     if (step.action === 'navigation' && step.navigation) {
-      method.steps.push({elementId: 'navigation', action: step.navigation, path: step.path});
+      standalone?.method.steps.push({elementId: 'navigation', action: step.navigation, path: step.path});
       return;
     }
     if (step.popup === 'open') {
@@ -128,6 +128,7 @@ export function workflowModel(workflow: Workflow): PageModel {
     }
     const id = 'step_' + (index + 1);
     const {locator} = step;
+    if (ordered && step.action === 'download' && locator && step.approved) return;
     const action = step.action === 'key' ? 'press' : step.action;
     if (!locator || !step.approved || action === 'download' || action === 'navigation') {
       throw Error(`Step ${index + 1} needs a reviewed target and a supported generation action.`);
@@ -139,12 +140,21 @@ export function workflowModel(workflow: Workflow): PageModel {
       }
       parameters.set(argument, !!step.parameter);
     }
+    if (!standalone) return;
+    const {method, elements} = standalone;
     const candidate = {id: locatorKey(locator), locator, basis: 'Manually reviewed workflow selector', score: 50,
       warnings: ['Depends on DOM order.'], explanations: [], validation: {method: 'dom-css' as const, status: 'unique-target' as const}};
     elements.push({id, name: id, label: step.tag!, tag: step.tag!, action, selected: true, choice: null, candidates: [candidate]});
     method.steps.push({elementId: id, action, argument, ...(step.key ? {key: step.key} : {}), ...(step.popup ? {popup: step.popup} : {})});
   });
   if (popupOpen) throw Error('Close the recorded popup before generating automation.');
+  return [...parameters.keys()];
+}
+
+export function workflowModel(workflow: Workflow): PageModel {
+  const method: GenerationMethod = {name: workflow.name, steps: []};
+  const elements: PageModel['elements'] = [];
+  reviewedInputs(workflow, false, {method, elements});
   return {className: 'RecordedWorkflow', url: '', elements, generation: {interactions: false, assertions: true, methods: [method]}};
 }
 

@@ -14,6 +14,20 @@ export interface DraftCapture {
   status: 'open' | 'review';
   steps: RecordedStep[];
   choices: CaptureChoice[];
+  pages?: CapturePage[];
+}
+export interface CaptureScanTarget {
+  id: string;
+  name: string;
+  step: RecordedStep;
+  structural?: RecordedStep['locator'];
+}
+export interface CapturePage {
+  from: number;
+  route: string;
+  page: string;
+  name?: string;
+  elements?: CaptureScanTarget[];
 }
 export interface CaptureStart {
   project: string;
@@ -77,7 +91,39 @@ export function readDraftCapture(input: unknown): DraftCapture {
   const steps = value.steps.map(captureStep);
   const choices = value.choices.map(item => captureChoice(item, steps.length));
   if (new Set(choices.map(item => item.index)).size !== choices.length) throw Error('Capture has competing review choices.');
-  return {id: id(value.id), insertion: readCaptureInsertion(value.insertion), status: value.status, steps, choices};
+  const pages = value.pages === undefined ? undefined : readCapturePages(value.pages, steps.length);
+  return {id: id(value.id), insertion: readCaptureInsertion(value.insertion), status: value.status, steps, choices, ...(pages && {pages})};
+}
+
+export function readCaptureScanTarget(input: unknown): CaptureScanTarget {
+  const target = record(input);
+  if (typeof target.name !== 'string' || !target.name.trim() || target.name.length > 100) throw Error('Invalid scanned target name.');
+  const {action, locator, tag, key} = readRecordedStep(record(target.step), true);
+  if (!locator || !tag) throw Error('Invalid scanned target.');
+  const structural = target.structural === undefined ? undefined :
+    readRecordedStep({action, tag, key, locator: target.structural}).locator;
+  return {id: id(target.id), name: target.name.trim(), step: {action, locator, tag, key}, ...(structural && {structural})};
+}
+
+function readCapturePages(input: unknown, steps: number): CapturePage[] {
+  if (!Array.isArray(input) || input.length > workflowLimit) throw Error('Too many recording page choices.');
+  const boundaries = new Set<number>();
+  return input.map(item => {
+    const value = record(item);
+    const {from, name} = value;
+    const route = recordingRoute(value.route);
+    if (typeof from !== 'number' || !Number.isSafeInteger(from) || from < 0 || from > steps ||
+        boundaries.has(from) || !route || (name !== undefined && (typeof name !== 'string' || !name.trim() || name.length > 100))) {
+      throw Error('Invalid recording page choice.');
+    }
+    boundaries.add(from);
+    if (value.elements !== undefined && (!Array.isArray(value.elements) || value.elements.length > workflowLimit)) {
+      throw Error('Too many scanned recording targets.');
+    }
+    const elements = value.elements?.map(readCaptureScanTarget);
+    if (elements && new Set(elements.map(item => item.id)).size !== elements.length) throw Error('Duplicate scanned recording target.');
+    return {from, route, page: id(value.page), ...(typeof name === 'string' && {name: name.trim()}), ...(elements && {elements})};
+  }).sort((a, b) => a.from - b.from);
 }
 
 export function captureEntryId(capture: string, index: number): string {

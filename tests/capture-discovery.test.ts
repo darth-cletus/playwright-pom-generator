@@ -1,5 +1,5 @@
 import {expect, it} from 'vitest';
-import {suggestCaptureTargets} from '../src/core/capture-discovery';
+import {liveCaptureChoices, suggestCaptureTargets} from '../src/core/capture-discovery';
 import {newArtifactId, newProject, reviewedRecordedElement, type SavedPage} from '../src/core/project';
 import {readDraftCapture, type DraftCapture} from '../src/core/test-capture';
 import type {RecordedStep} from '../src/core/workflow';
@@ -57,6 +57,20 @@ it('retains saved locator evidence when the structural path moves and blocks con
   expect(suggestCaptureTargets(project, capture(moved, changed, repeated)).map(item => item?.status))
     .toEqual(['reuse', 'ambiguous', 'ambiguous']);
   expect(project).toEqual(before);
+});
+
+it('binds repeated visits and same-route page switches to the explicitly selected page', () => {
+  const first = page('First');
+  const second = page('Second');
+  const project = {...newProject('Discovery'), pages: [first, second]};
+  const draft = readDraftCapture({...capture(observed, observed, {action: 'navigation', route}, observed, observed),
+    pages: [{from: 0, route, page: first.id}, {from: 1, route, page: second.id}, {from: 3, route, page: first.id}]});
+  expect(liveCaptureChoices(project, draft)).toEqual([
+    expect.objectContaining({index: 0, target: {page: first.id, element: first.model.elements[0].id}}),
+    expect.objectContaining({index: 1, target: {page: second.id, element: second.model.elements[0].id}}),
+    expect.objectContaining({index: 3, target: {page: first.id, element: first.model.elements[0].id}}),
+    expect.objectContaining({index: 4, target: {page: first.id, element: first.model.elements[0].id}}),
+  ]);
 });
 
 it('keeps evidence bounded and omits query, fragment and unsupported values from checkpoints', () => {

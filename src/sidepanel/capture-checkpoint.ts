@@ -1,5 +1,5 @@
 ﻿import {useEffect, useRef, useState} from 'react';
-import type {CaptureOwner} from '../core/test-capture';
+import type {CaptureOwner, CapturePage} from '../core/test-capture';
 import type {RecordedStep} from '../core/workflow';
 import {projectsApplication} from '../infrastructure/projects';
 import type {useWorkflow} from './workflow';
@@ -10,8 +10,9 @@ export interface CaptureProgress {
   pending: boolean;
   error?: string;
   terminal: boolean;
+  pages?: CapturePage[];
 }
-type Snapshot = {steps: RecordedStep[]; terminal: boolean};
+type Snapshot = {steps: RecordedStep[]; terminal: boolean; pages?: CapturePage[]};
 type Queue = Snapshot & {owner: CaptureOwner; acknowledged: number; unacknowledged?: Snapshot;
   writing: boolean; finished: boolean; failed: boolean; timer?: ReturnType<typeof setTimeout>};
 
@@ -20,7 +21,7 @@ export function useCaptureCheckpoint(recorder: ReturnType<typeof useWorkflow>, o
   const [progress, update] = useState<CaptureProgress>();
   function report(queue: Queue, error?: string) {
     if (current.current === queue) update({id: queue.owner.id, acknowledged: queue.acknowledged,
-      pending: queue.writing, terminal: queue.finished, error});
+      pending: queue.writing, terminal: queue.finished, pages: queue.pages, error});
   }
   function schedule(queue: Queue, immediate = false) {
     if (queue.writing || queue.finished || queue.failed) return;
@@ -34,15 +35,15 @@ export function useCaptureCheckpoint(recorder: ReturnType<typeof useWorkflow>, o
   async function persist(queue: Queue) {
     if (current.current !== queue) return;
     const {owner} = queue;
-    const {steps, terminal} = queue.unacknowledged ?? queue;
+    const {steps, terminal, pages} = queue.unacknowledged ?? queue;
     queue.writing = true;
     report(queue);
-    const result = await projectsApplication.checkpointCapture(owner, steps, terminal);
+    const result = await projectsApplication.checkpointCapture(owner, steps, terminal, pages);
     if (current.current !== queue) return;
     queue.writing = false;
     if (!result.ok) {
       queue.failed = true;
-      queue.unacknowledged = {steps, terminal};
+      queue.unacknowledged = {steps, terminal, pages};
       report(queue, result.error.message);
       return;
     }
@@ -51,7 +52,7 @@ export function useCaptureCheckpoint(recorder: ReturnType<typeof useWorkflow>, o
     queue.acknowledged = steps.length;
     queue.finished = terminal;
     report(queue);
-    if (!terminal && (steps !== queue.steps || queue.terminal)) schedule(queue, queue.terminal);
+    if (!terminal && (steps !== queue.steps || pages !== queue.pages || queue.terminal)) schedule(queue, queue.terminal);
   }
 
   useEffect(() => {
@@ -77,7 +78,13 @@ export function useCaptureCheckpoint(recorder: ReturnType<typeof useWorkflow>, o
     current.current = undefined;
   }, []);
 
-  return {progress, retry: () => {
+  return {progress, setPages: (update: (pages: CapturePage[]) => CapturePage[]) => {
+    const queue = current.current;
+    if (!queue || queue.terminal || queue.finished || queue.failed) return;
+    queue.pages = update(queue.pages ?? []);
+    report(queue);
+    schedule(queue, true);
+  }, retry: () => {
     if (!current.current?.failed) return;
     current.current.failed = false;
     schedule(current.current, true);

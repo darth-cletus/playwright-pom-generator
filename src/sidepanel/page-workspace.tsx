@@ -1,5 +1,5 @@
 import {useState} from 'react';
-import {affectedTests, expandTestSequence, generateProject, newArtifactId, pageDependents, savePageSnapshot, testSequence, type Project, type SavedPage} from '../core/project';
+import {expandTestSequence, generateProject, newArtifactId, pageUsage, savePageSnapshot, testSequence, type Project, type SavedPage} from '../core/project';
 import {serializePage, type ElementModel, type PageModel} from '../core/model';
 import {generate} from '../core/python';
 import {pytestPackageZip} from '../core/python-package';
@@ -30,8 +30,7 @@ export function PageWorkspace({project, scan, download, execute, setStatus, visi
   const creatingElement = newElement && !element;
   const overlaps = page ? overlappingPages(project, page) : [];
   const scanned = scan?.elements.find(item => item.id === scanElement);
-  const affected = page ? pageDependents(project, page.id) : [];
-  const dependentTests = page ? affectedTests(project, page.id) : [];
+  const {workflows: affected, tests: dependentTests} = page ? pageUsage(project, page.id) : {workflows: [], tests: []};
   function run(action: () => void) {
     try {action();} catch (error) {setStatus(error instanceof Error ? error.message : String(error));}
   }
@@ -51,8 +50,8 @@ export function PageWorkspace({project, scan, download, execute, setStatus, visi
     .map(item => ({item, status: scanElementStatus(destination, item)})) ?? [];
   const additions = reviewRows.filter(({item, status}) => status !== 'reuse' && !discovery?.excluded.includes(item.id));
   const reviewBlocked = additions.some(({status}) => status === 'conflict');
-  const elementTests = page && element ? affectedTests(project, page.id, element.id) : [];
-  const elementWorkflows = page && element ? pageDependents(project, page.id, element.id) : [];
+  const {workflows: elementWorkflows, tests: elementTests} = page && element
+    ? pageUsage(project, page.id, element.id) : {workflows: [], tests: []};
 
   function beginDiscovery(prefer?: string) {
     if (!scan) return;
@@ -233,7 +232,7 @@ export function PageWorkspace({project, scan, download, execute, setStatus, visi
       <label>Saved element name <input value={elementName} onChange={event => setElementName(event.target.value)} maxLength={100}/></label>
       <button disabled={!element || !elementName.trim()} onClick={() => updatePage({...page, model: {...page.model,
         elements: page.model.elements.map(item => item.id === elementId ? {...item, name: elementName} : item)}}, 'Saved element renamed.', true)}>Rename saved element</button>
-      <button disabled={!element || pageDependents(project, page.id, elementId).length > 0 || affectedTests(project, page.id, elementId).length > 0} onClick={() => setConfirm(elementId)}>Remove saved element</button>
+      <button disabled={!element || elementWorkflows.length > 0 || elementTests.length > 0} onClick={() => setConfirm(elementId)}>Remove saved element</button>
       {element && confirm === elementId && <div className="shell-actions">
         <button disabled={!!elementTests.length || !!elementWorkflows.length} onClick={() => void execute({
           kind: 'remove-element', project: project.id, page: page.id, element: elementId,

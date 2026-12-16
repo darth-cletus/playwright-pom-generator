@@ -1,12 +1,14 @@
 import {useEffect, useRef, useState} from 'react';
 import {navigationPath} from '../core/generation-profile';
-import {newArtifactId, type Project, type ProjectStep, type SavedAssertion, type TestSequenceStep} from '../core/project';
+import {isArtifactId, newArtifactId, readAssertion, type Project, type ProjectStep, type SavedAssertion, type SavedParameter,
+  type TestSequenceStep} from '../core/project';
+import {elementStates, elementValues} from '../core/pytest';
 import type {RecordedAction} from '../core/workflow';
 
 const actions = ['click', 'dblclick', 'fill', 'clear', 'check', 'uncheck', 'select', 'key', 'upload', 'download', 'assert', 'navigation'] as const satisfies readonly RecordedAction[];
 const inputs = new Set(['fill', 'select', 'upload']);
 
-export function stepLabel(project: Project, step: TestSequenceStep): string {
+export function stepLabel(project: Project, step: TestSequenceStep, parameters: SavedParameter[] = []): string {
   if (step.kind === 'workflow') {
     const workflow = project.workflows.find(item => item.id === step.workflow);
     return workflow ? 'Workflow: ' + workflow.name + ' (' + workflow.steps.length + ' actions)' : 'Workflow unavailable';
@@ -17,11 +19,13 @@ export function stepLabel(project: Project, step: TestSequenceStep): string {
   const page = project.pages.find(item => item.id === spec.page);
   const target = page?.model.elements.find(item => item.id === spec.element);
   return kind + ': ' + (page?.name ?? 'unavailable page') + ' / ' + (target?.name ?? 'unavailable element')
-    + ('parameter' in spec && spec.parameter ? ' (' + spec.parameter + ')' : '');
+    + ('parameter' in spec && spec.parameter ?
+      ' (' + (parameters.find(parameter => parameter.id === spec.parameter)?.name ?? spec.parameter) + ')' : '');
 }
 
-export function TestStepForm({project, existing, parameters, onApply, onCancel}: {
+export function TestStepForm({project, existing, parameters, declarations, onApply, onCancel}: {
   project: Project; existing?: TestSequenceStep; parameters: string[];
+  declarations: SavedParameter[];
   onApply: (step: TestSequenceStep) => void; onCancel: () => void;
 }) {
   const action = existing?.kind === 'action' ? existing.action : undefined;
@@ -37,6 +41,7 @@ export function TestStepForm({project, existing, parameters, onApply, onCancel}:
   const [parameter, setParameter] = useState(action && 'parameter' in action ? action.parameter ?? '' : '');
   const [check, setCheck] = useState<SavedAssertion['kind']>(assertion?.kind ?? 'visible');
   const [checkParameter, setCheckParameter] = useState(!!assertion && 'parameter' in assertion);
+  const [attribute, setAttribute] = useState(assertion && 'attribute' in assertion ? assertion.attribute : '');
   const [expected, setExpected] = useState(assertion && 'variable' in assertion ? assertion.variable
     : assertion && 'parameter' in assertion ? assertion.parameter : assertion && 'count' in assertion ? String(assertion.count) : '');
   const [error, showError] = useState('');
@@ -45,6 +50,7 @@ export function TestStepForm({project, existing, parameters, onApply, onCancel}:
   const selectedPage = project.pages.find(item => item.id === page);
   const targetAvailable = selectedPage?.model.elements.some(item => item.id === element);
   const requiresTarget = kind !== 'navigation' && kind !== 'workflow' && !(kind === 'check' && ['title', 'url'].includes(check));
+  const expectsValue = [...elementValues, 'title', 'url'].includes(check);
 
   function submit() {
     const id = existing?.id ?? newArtifactId();
@@ -55,13 +61,14 @@ export function TestStepForm({project, existing, parameters, onApply, onCancel}:
       return onApply({id, kind, workflow});
     }
     if (kind === 'check') {
-      const reference = {page, element};
-      const binding = check === 'text' && checkParameter
-        ? {parameter: expected.trim()} : {variable: expected.trim()};
-      const assertion: SavedAssertion = check === 'title' || check === 'url' ? {kind: check, variable: expected.trim()}
-        : check === 'count' ? {kind: check, ...reference, count: expected.trim() ? Number(expected) : NaN}
-          : check === 'text' ? {kind: check, ...reference, ...binding} : {kind: check, ...reference};
-      return onApply({id, kind: 'assertion', assertion});
+      try {
+        const binding = checkParameter ? {parameter: expected.trim()} : {variable: expected.trim()};
+        const assertion = readAssertion({kind: check, page, element, attribute: attribute.trim(),
+          ...(expectsValue ? binding : {}), count: expected.trim() ? Number(expected) : NaN});
+        return onApply({id, kind: 'assertion', assertion});
+      } catch (failure) {
+        return showError(failure instanceof Error ? failure.message : 'Review the assertion.');
+      }
     }
     const next: ProjectStep = kind === 'navigation' ? {action: kind, ...(navigation && {navigation, path})}
       : {action: kind as Exclude<RecordedAction, 'navigation'>, page, element,
@@ -90,7 +97,7 @@ export function TestStepForm({project, existing, parameters, onApply, onCancel}:
       {navigation && <label>Same-origin path <input value={path} maxLength={255} onChange={event => setPath(event.target.value)}/></label>}
     </>}
     {kind === 'check' && <label>Check type <select value={check} onChange={event => {setCheck(event.target.value as typeof check); setExpected('');}}>
-      {['visible', 'hidden', 'count', 'text', 'title', 'url'].map(item => <option key={item}>{item}</option>)}
+      {[...elementStates, ...elementValues, 'count', 'title', 'url'].map(item => <option key={item}>{item}</option>)}
     </select></label>}
     {requiresTarget && <>
       <label>Target page <select value={selectedPage?.id ?? ''} onChange={event => {setPage(event.target.value); setElement('');}}>
@@ -102,18 +109,35 @@ export function TestStepForm({project, existing, parameters, onApply, onCancel}:
         {selectedPage?.model.elements.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
       </select></label>
     </>}
-    {inputs.has(kind) && <label>Input parameter <input list="editor-parameters" value={parameter} maxLength={48}
-      onChange={event => setParameter(event.target.value)}/>
-      <datalist id="editor-parameters">{parameters.map(item => <option key={item} value={item}/>)}</datalist>
-    </label>}
+    {inputs.has(kind) && <>
+      {!!declarations.length && <label>Declared input parameter
+        <select value={isArtifactId(parameter) ? parameter : ''} onChange={event => setParameter(event.target.value)}>
+          <option value="">Use a named input</option>
+          {declarations.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+        </select>
+      </label>}
+      {!isArtifactId(parameter) && <label>Input parameter <input list="editor-parameters" value={parameter} maxLength={48}
+        onChange={event => setParameter(event.target.value)}/>
+        <datalist id="editor-parameters">{parameters.map(item => <option key={item} value={item}/>)}</datalist>
+      </label>}
+    </>}
     {kind === 'key' && <label>Key <select value={key} onChange={event => setKey(event.target.value as 'Enter' | 'Escape')}>
       <option>Enter</option><option>Escape</option>
     </select></label>}
-    {kind === 'check' && check === 'text' && <label><input type="checkbox" checked={checkParameter} onChange={event => {
+    {kind === 'check' && check === 'attribute' && <label>Attribute name
+      <input maxLength={64} value={attribute} onChange={event => setAttribute(event.target.value)}/>
+    </label>}
+    {kind === 'check' && expectsValue && <label><input type="checkbox" checked={checkParameter} onChange={event => {
       setCheckParameter(event.target.checked); setExpected('');
     }}/> Expect a test parameter</label>}
-    {kind === 'check' && ['count', 'text', 'title', 'url'].includes(check) &&
-      <label>{check === 'count' ? 'Expected count' : check === 'text' && checkParameter ? 'Expected parameter' : 'Expected environment variable'}
+    {kind === 'check' && expectsValue && checkParameter && !!declarations.length &&
+      <label>Declared expected parameter <select value={isArtifactId(expected) ? expected : ''}
+        onChange={event => setExpected(event.target.value)}>
+        <option value="">Use a named parameter</option>
+        {declarations.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+      </select></label>}
+    {kind === 'check' && (check === 'count' || expectsValue) && !(checkParameter && isArtifactId(expected)) &&
+      <label>{check === 'count' ? 'Expected count' : checkParameter ? 'Expected parameter' : 'Expected environment variable'}
         <input maxLength={64} value={expected} onChange={event => setExpected(event.target.value)}/>
       </label>}
     {error && <p role="alert">{error}</p>}

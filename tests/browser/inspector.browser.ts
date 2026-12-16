@@ -1,6 +1,6 @@
-import type {Project} from '../../src/core/project';
+import {downloadArtifacts, expandTestSequence, newArtifactId, projectSchemaVersion, readProject, resolveSuite, type Project, type SavedAssertion} from '../../src/core/project';
 import crossDocumentFixture from '../cross-document/plan.json';
-import legacyEditorFixture from '../test-drafts/legacy-library.json';
+import editorFixture from '../test-drafts/project-library.json';
 import {spawn, spawnSync} from 'node:child_process';
 import {randomBytes} from 'node:crypto';
 import {cp, mkdir, mkdtemp, readFile, rm, writeFile} from 'node:fs/promises';
@@ -42,6 +42,10 @@ async function showControl(locator: Locator) {
 async function clickPanel(name: string) {
   await showControl(panel.getByRole('button', {name, exact: true, includeHidden: true}));
   await panelButton(name).evaluate((element: HTMLButtonElement) => element.click());
+}
+async function nameAndStartRecording(name: string) {
+  await panel.getByLabel('Test name', {exact: true}).fill(name);
+  await clickPanel('Start test recording');
 }
 async function openTool(name: string) {
   const title = panel.getByText(name, {exact: true});
@@ -133,10 +137,10 @@ beforeAll(async () => {
   await launchExtension();
 });
 
-async function launchExtension() {
+async function launchExtension(profile = 'profile') {
   const extension = join(temp, 'extension');
   debugPort = await freePort();
-  context = await chromium.launchPersistentContext(join(temp, 'profile'), {
+  context = await chromium.launchPersistentContext(join(temp, profile), {
     channel: 'chromium', headless: true, viewport: {width: 1050, height: 760},
     args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`,
       `--remote-debugging-port=${debugPort}`],
@@ -145,7 +149,18 @@ async function launchExtension() {
   extensionUrl = worker.url().replace(/\/background\.js$/, '/sidepanel.html');
 }
 
-beforeEach(async () => {
+const captureLimitCase = 'checkpoints the complete test capture when it reaches the recorder limit';
+
+beforeEach(async ({task, onTestFinished}) => {
+  // This fixture needs a new project regardless of the preceding catalog and draft workload.
+  if (task.name === captureLimitCase) {
+    await context.close();
+    await launchExtension('capture-limit-profile');
+    onTestFinished(async () => {
+      await context.close();
+      await launchExtension();
+    });
+  }
   const old = context.pages();
   app = await context.newPage();
   app.setDefaultTimeout(4000);
@@ -386,10 +401,6 @@ it('authors a workflow-free test, recovers its entries and executes sync and asy
   await clickPanel('Resume in Tests');
   expect(await editor().getByLabel('Draft test name', {exact: true}).inputValue()).toBe('Manual search');
   expect(await editor().getByRole('radio').count()).toBe(3);
-  await clickPanel('Validate test draft');
-  await editor().getByText('Draft validation passed.', {exact: true}).waitFor();
-  await clickPanel('Review test draft');
-  await editor().getByText('Draft ready to commit.', {exact: true}).waitFor();
   await expect.poll(() => panelButton('Commit test draft').isEnabled()).toBe(true);
   await clickPanel('Commit test draft');
   await panel.getByText('Test draft committed.', {exact: true}).waitFor();
@@ -447,7 +458,6 @@ it('authors a workflow-free test, recovers its entries and executes sync and asy
   await clickPanel('Apply entry edit');
   await clickPanel('Save checkpoint');
   await editor().getByText('Draft checkpoint saved (version 1).', {exact: true}).waitFor();
-  await clickPanel('Review test draft');
   await expect.poll(() => panelButton('Commit test draft').isEnabled()).toBe(true);
   await clickPanel('Commit test draft');
   await panel.getByText('Test draft committed.', {exact: true}).waitFor();
@@ -528,7 +538,6 @@ it('maintains a shared page independently and follows its element from a test', 
   await clickPanel('Add entry');
   await clickPanel('Save checkpoint');
   await editor().getByText(/Draft checkpoint saved/).waitFor();
-  await clickPanel('Review test draft');
   await expect.poll(() => panelButton('Commit test draft').isEnabled()).toBe(true);
   await clickPanel('Commit test draft');
   await panel.getByText('Test draft committed.', {exact: true}).waitFor();
@@ -617,6 +626,8 @@ it('discovers, reuses and extends workflow-free targets and executes the importe
     await app.goto(fixtureUrl + '/product-search/v1');
     await app.bringToFront();
     await clickPanel('New and record test');
+    expect(await panelButton('Start test recording').isEnabled()).toBe(false);
+    await nameAndStartRecording(name);
     await panel.getByText(/Test recording recording/).waitFor();
     if (dynamic) {
       await app.goto(fixtureUrl + '/product-search/v3');
@@ -644,7 +655,7 @@ it('discovers, reuses and extends workflow-free targets and executes the importe
     expect(JSON.stringify(checkpoint)).not.toContain('Laptop');
     expect((await activeProject()).workflows).toHaveLength(0);
     await review().getByText(firstRecording ? /2 new pages · 3 new elements.*1 repeated targets/ :
-      dynamic ? /0 new pages · 0 new elements.*3 shared matches.*1 need review/ :
+      dynamic ? /0 new pages · 0 new elements.*3 shared matches.*4 need review/ :
       /0 new pages · 1 new elements.*3 shared matches/).waitFor();
     await clickPanel('Use suggested targets');
     if (firstRecording) {
@@ -653,10 +664,12 @@ it('discovers, reuses and extends workflow-free targets and executes the importe
         expect(await panel.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       }
     } else if (dynamic) {
+      await review().getByText(/\b1 need review$/).waitFor();
       expect(await review().getByLabel('Recorded target 2', {exact: true}).inputValue()).toBe('');
       await review().getByLabel('Replay navigation 1').selectOption('goto');
       await review().getByLabel('Stage target 2 on page').selectOption(shared[0].page);
     }
+    await review().getByText(/\b0 need review$/).waitFor();
     await review().getByLabel(dynamic ? 'Capture parameter 3' : 'Capture parameter 1').fill('product');
     await clickPanel('Save capture review');
     await review().getByText('Capture review checkpoint saved.', {exact: true}).waitFor();
@@ -669,7 +682,7 @@ it('discovers, reuses and extends workflow-free targets and executes the importe
     }
     await panelButton('Apply reviewed capture').focus();
     await panel.keyboard.press('Enter');
-    await editor().getByLabel('Draft test name').fill(name);
+    expect(await editor().getByLabel('Draft test name').inputValue()).toBe(name);
     const staged = (await catalog()).authoring.checkpoints.map((item: {serialized: string}) => JSON.parse(item.serialized))
       .find((item: {id: string}) => item.id === checkpoint.id);
     const targets = staged.steps.flatMap((item: {action?: {page?: string; element?: string}}) =>
@@ -689,12 +702,10 @@ it('discovers, reuses and extends workflow-free targets and executes the importe
     await clickPanel('Add entry');
     await clickPanel('Save checkpoint');
     await editor().getByText(/Draft checkpoint saved/).waitFor();
-    await clickPanel('Validate test draft');
-    await editor().getByText('Draft validation passed.', {exact: true}).waitFor();
-    await clickPanel('Review test draft');
     await expect.poll(() => panelButton('Commit test draft').isEnabled()).toBe(true);
     await clickPanel('Commit test draft');
     await panel.getByText('Test draft committed.', {exact: true}).waitFor();
+    expect(await panel.getByLabel('Generate test or suite').inputValue()).toBe('');
     if (firstRecording) {
       await goWorkspace('Pages');
       await panel.getByLabel('Saved page object').selectOption(shared[0].page);
@@ -708,6 +719,7 @@ it('discovers, reuses and extends workflow-free targets and executes the importe
   await app.goto(fixtureUrl + '/product-search/v2');
   await app.bringToFront();
   await clickPanel('New and record test');
+  await nameAndStartRecording('Changed locator');
   await panel.getByText(/Test recording recording/).waitFor();
   await app.getByRole('button', {name: 'Find products'}).click();
   await app.waitForURL('**/product-results?*');
@@ -739,7 +751,6 @@ it('discovers, reuses and extends workflow-free targets and executes the importe
   await review().getByLabel('Recorded target 1', {exact: true}).selectOption(shared[2].page + '/' + shared[2].element);
   await clickPanel('Apply reviewed capture');
   await editor().getByRole('radio').nth(5).waitFor();
-  await clickPanel('Review test draft');
   await expect.poll(() => panelButton('Commit test draft').isEnabled()).toBe(true);
   await clickPanel('Commit test draft');
   await panel.getByText('Test draft committed.', {exact: true}).waitFor();
@@ -769,7 +780,6 @@ it('discovers, reuses and extends workflow-free targets and executes the importe
   expect(imported.pages).toHaveLength(2);
   expect(imported.workflows).toHaveLength(0);
   await goWorkspace('Tests');
-  await panel.getByLabel('Generate test or suite').selectOption('');
   for (const label of ['Basic synchronous', 'Basic asynchronous']) {
     await panel.getByLabel('Project Python profile').selectOption({label});
     await panel.getByText('Project generation profile saved.', {exact: true}).waitFor();
@@ -794,6 +804,73 @@ it('discovers, reuses and extends workflow-free targets and executes the importe
   }
 }, 110_000);
 
+it('creates, scans, and reuses shared pages while recording two tests', async () => {
+  const recordingPage = () => panel.getByRole('region', {name: 'Recording page', exact: true});
+  const activeProject = () => panel.evaluate(async () => {
+    const catalog = (await chrome.storage.local.get('pom.projects.v1'))['pom.projects.v1'];
+    return catalog.projects.find((project: Project) => project.id === catalog.active) as Project;
+  });
+  await goWorkspace('Project');
+  await panel.getByLabel('Project name', {exact: true}).fill('Live recording pages fixture');
+  await clickPanel('Create project');
+  await panel.getByText('Project created.', {exact: true}).waitFor();
+  async function choose(name: string, create: boolean) {
+    if (create) {
+      await recordingPage().getByLabel('New recording page name').fill(name);
+      await clickPanel('Create recording page');
+    } else {
+      await recordingPage().getByLabel('Saved page for recording').selectOption({label: name});
+      await clickPanel('Use saved page');
+    }
+    await recordingPage().getByText(new RegExp(`^${name} · `)).waitFor();
+  }
+  for (const [index, name] of ['First live page test', 'Second live page test'].entries()) {
+    await app.goto(fixtureUrl + '/product-search/v1');
+    await app.bringToFront();
+    await clickPanel('New and record test');
+    await nameAndStartRecording(name);
+    await choose('Live search page', index === 0);
+    if (index === 0) {
+      await clickPanel('Scan this recording page');
+      const elements = recordingPage().getByRole('checkbox');
+      await expect.poll(() => elements.count()).toBeGreaterThanOrEqual(2);
+      for (const item of await elements.all()) await item.check();
+      await clickPanel('Stage selected scan elements');
+      expect((await activeProject()).pages).toHaveLength(0);
+    }
+    await app.getByRole('button', {name: 'Search products'}).click();
+    await app.waitForURL('**/product-results?*');
+    await recordingPage().getByText('Live search page · /product-results', {exact: true}).waitFor();
+    await app.getByRole('button', {name: 'Matching product count'}).click();
+    await panel.getByText('Test recording recording · 3 steps', {exact: true}).waitFor();
+    await choose('Live results page', index === 0);
+    await app.getByRole('button', {name: 'Submitted product'}).click();
+    await panel.getByText('Test recording recording · 4 steps', {exact: true}).waitFor();
+    await clickPanel('Stop project recording');
+    await expect.poll(() => panelButton('Apply reviewed capture').isEnabled()).toBe(true);
+    await clickPanel('Apply reviewed capture');
+    await expect.poll(() => panelButton('Commit test draft').isEnabled()).toBe(true);
+    await clickPanel('Commit test draft');
+    await panel.getByText('Test draft committed.', {exact: true}).waitFor();
+  }
+  const project: Project = await activeProject();
+  expect(project.pages.map(page => page.name)).toEqual(['Live search page', 'Live results page']);
+  expect(project.pages[0].model.elements.length).toBeGreaterThanOrEqual(2);
+  const targets = project.tests.map(test => test.sequence.flatMap(entry =>
+    entry.kind === 'action' && 'page' in entry.action ? [{page: entry.action.page, element: entry.action.element}] : []));
+  expect(targets[0].map(target => target.page)).toEqual([project.pages[0].id, project.pages[0].id, project.pages[1].id]);
+  expect(targets[1]).toEqual(targets[0]);
+  for (const label of ['Basic synchronous', 'Basic asynchronous']) {
+    await panel.getByLabel('Project Python profile').selectOption({label});
+    await panel.getByText('Project generation profile saved.', {exact: true}).waitFor();
+    const exported = panel.waitForEvent('download');
+    await clickPanel('Export pytest automation');
+    const path = await (await exported).path();
+    if (!path) throw Error('Missing generated test archive');
+    await executeProjectArchive(path, 'live-pages');
+  }
+}, 45_000);
+
 it('recovers acknowledged actions after restarting Chromium with a test capture open', async () => {
   const review = () => panel.getByRole('region', {name: 'Test capture review'});
   await goWorkspace('Project');
@@ -812,7 +889,11 @@ it('recovers acknowledged actions after restarting Chromium with a test capture 
   await app.bringToFront();
   await panelButton('New and record test').focus();
   await panel.keyboard.press('Enter');
+  await nameAndStartRecording('Recovered recording');
   await panel.getByText(/Test recording recording/).waitFor();
+  await panel.getByLabel('New recording page name').fill('Recoverable recording page');
+  await clickPanel('Create recording page');
+  await panel.getByText(/Recoverable recording page · \/workflow/).waitFor();
   await app.getByRole('button', {name: 'Submit'}).click();
   await goWorkspace('Pages');
   await panel.getByText('Test recording recording · 1 steps', {exact: true}).waitFor();
@@ -835,17 +916,44 @@ it('recovers acknowledged actions after restarting Chromium with a test capture 
   await review().getByText(/1 acknowledged actions · Recoverable capture/).waitFor();
   await clickPanel('Review saved capture');
   await review().getByText(/1 acknowledged actions · Ready for target review/).waitFor();
+  await review().getByRole('list', {name: 'Recording page choices'}).getByText('Recoverable recording page · /workflow', {exact: true}).waitFor();
   await clickPanel('Discard capture');
   await clickPanel('Confirm capture discard');
   await panel.getByLabel('Draft test name', {exact: true}).waitFor();
   expect(await panel.getByRole('radio', {name: /click/}).count()).toBe(0);
+  const catalog = await panel.evaluate(async () => (await chrome.storage.local.get('pom.projects.v1'))['pom.projects.v1']);
+  expect(catalog.projects.find((project: Project) => project.id === recordingProject).pages).toEqual([]);
 }, 30_000);
 
-it('requires a deliberate editor binding choice when insertion shifts a positional check', async () => {
+it('discards an orphaned test capture after deleting its project', async () => {
+  await goWorkspace('Project');
+  await panel.getByLabel('Project name', {exact: true}).fill('Project to delete');
+  await clickPanel('Create project');
+  await panel.getByText('Project created.', {exact: true}).waitFor();
+  await app.goto(fixtureUrl + '/workflow');
+  await app.bringToFront();
+  await clickPanel('New and record test');
+  await nameAndStartRecording('Orphaned recording');
+  await panel.getByText(/Test recording recording/).waitFor();
+  await app.getByRole('button', {name: 'Submit'}).click();
+  await panel.getByText('1 steps checkpointed', {exact: true}).waitFor();
+  await clickPanel('Delete project');
+  await clickPanel('Confirm project deletion');
+  await panel.getByText('Project deleted.', {exact: true}).waitFor();
+  expect(await panelButton('Return to recording test').count()).toBe(0);
+  const orphan = panel.getByRole('option', {name: /^Orphaned recording · /});
+  await panel.getByLabel('Recoverable draft', {exact: true}).selectOption(await orphan.getAttribute('value') ?? '');
+  await clickPanel('Discard checkpoint');
+  await panel.getByText('Discarding this checkpoint also discards its recording.', {exact: true}).waitFor();
+  await clickPanel('Confirm checkpoint discard');
+  await panel.getByText('No recoverable drafts in this view.', {exact: true}).waitFor();
+}, 20_000);
+
+it('keeps the original assertion source when insertion shifts its portable position', async () => {
   await goWorkspace('Project');
   await panel.getByLabel('Import automation project').setInputFiles({
-    name: 'legacy-editor-project.json', mimeType: 'application/json',
-    buffer: Buffer.from(JSON.stringify({schemaVersion: 1, project: legacyEditorFixture.projects[0]})),
+    name: 'editor-project.json', mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({schemaVersion: projectSchemaVersion, project: editorFixture.projects[0]})),
   });
   await panel.getByText('Project imported as an independent copy.', {exact: true}).waitFor();
   await goWorkspace('Tests');
@@ -859,13 +967,6 @@ it('requires a deliberate editor binding choice when insertion shifts a position
   await clickPanel('Add entry');
   await clickPanel('Save checkpoint');
   await editor.getByText('Draft checkpoint saved (version 1).', {exact: true}).waitFor();
-  await clickPanel('Validate test draft');
-  await editor.getByText('Preserve the positions of recorded checks, document downloads and implicit parameters.', {exact: true}).waitFor();
-  const bindings = editor.getByRole('combobox', {name: /Rebind visible check 1/});
-  await bindings.selectOption({index: 1});
-  await clickPanel('Save checkpoint');
-  await editor.getByText('Draft checkpoint saved (version 2).', {exact: true}).waitFor();
-  await clickPanel('Review test draft');
   await expect.poll(() => panelButton('Commit test draft').isEnabled()).toBe(true);
   await clickPanel('Commit test draft');
   await panel.getByText('Test draft committed.', {exact: true}).waitFor();
@@ -873,10 +974,115 @@ it('requires a deliberate editor binding choice when insertion shifts a position
     const saved = (await chrome.storage.local.get('pom.projects.v1'))['pom.projects.v1'];
     return saved.projects.find((item: Project) => item.id === saved.active) as Project;
   });
-  expect(project.tests[0].definition.checks?.[0]).toMatchObject({kind: 'visible', step: 2});
-  expect(project.workflows[0].steps).toEqual(legacyEditorFixture.projects[0].workflows[0].steps);
-  expect(project.datasets[0].variants).toEqual(legacyEditorFixture.projects[0].datasets[0].variants);
+  expect(project.tests[0].definition.checks?.[0]).toEqual(editorFixture.projects[0].tests[0].definition.checks[0]);
+  expect(resolveSuite(project, project.suites[0]).cases[0].checks?.[0]).toMatchObject({kind: 'visible', step: 2});
+  expect(project.workflows[0].steps).toEqual(editorFixture.projects[0].workflows[0].steps);
+  expect(project.datasets[0].variants).toEqual(editorFixture.projects[0].datasets[0].variants);
 });
+
+it.each(['PDF', 'XLSX'] as const)('authors an environment-backed variant and a terminal %s field check through structured controls', async format => {
+  const project = readProject(editorFixture.projects[0]);
+  const [workflow] = project.workflows;
+  const first = workflow.steps[0];
+  if (!('page' in first)) throw Error('Expected a target-bearing step.');
+  workflow.steps.push({id: newArtifactId(), action: 'download', page: first.page, element: first.element});
+  const source = expandTestSequence(project, project.tests[0].sequence).at(-1)!.id;
+  project.tests[0].runtime = downloadArtifacts(source, {maxBytes: 1_048_576});
+  expect(readProject(project).tests[0].runtime?.artifacts[0].maxBytes).toBe(1_048_576);
+  await goWorkspace('Project');
+  await panel.getByLabel('Import automation project').setInputFiles({
+    name: 'download-editor-project.json', mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({schemaVersion: projectSchemaVersion, project})),
+  });
+  await panel.getByText('Project imported as an independent copy.', {exact: true}).waitFor();
+  await goWorkspace('Tests');
+  await panel.getByRole('combobox', {name: 'Saved test case'}).selectOption({label: 'login'});
+  await clickPanel('Edit selected test');
+  await panel.getByText('Dataset variants (2)', {exact: true}).click();
+  await clickPanel('Add variant');
+  const variant = panel.getByRole('group', {name: 'Variant 3', exact: true});
+  await variant.getByLabel('Variant name').fill('second');
+  await variant.getByLabel(/Input parameter/).fill('POM_SECOND_EMAIL');
+  for (const width of [280, 340, 480]) {
+    await panel.setViewportSize({width, height: 720});
+    expect(await panel.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+  await panel.getByText('Terminal download assertions', {exact: true}).click();
+  await panel.getByLabel('Document format').selectOption(format.toLowerCase());
+  await panel.getByLabel('Field identifier').fill('plan');
+  if (format === 'PDF') {
+    await panel.getByLabel('PDF text label').fill('Plan ID');
+  } else {
+    await panel.getByLabel('Worksheet', {exact: true}).fill('Plans');
+    await panel.getByLabel('Cell address').fill('A1');
+  }
+  await panel.getByLabel('Expected value environment variable').fill('POM_PLAN');
+  for (const width of [280, 340, 480]) {
+    await panel.setViewportSize({width, height: 720});
+    expect(await panel.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+  await clickPanel('Apply document field assertion');
+  await clickPanel('Save checkpoint');
+  await panel.getByText(/Draft checkpoint saved/).waitFor();
+  await expect.poll(() => panelButton('Commit test draft').isEnabled()).toBe(true);
+  await clickPanel('Commit test draft');
+  await panel.getByText('Test draft committed.', {exact: true}).waitFor();
+  const saved = await panel.evaluate(async () => {
+    const library = (await chrome.storage.local.get('pom.projects.v1'))['pom.projects.v1'];
+    return library.projects.find((item: Project) => item.id === library.active) as Project;
+  });
+  expect(saved.datasets[0].variants[2]).toMatchObject({name: 'second', variables: {[saved.datasets[0].columns[0].id]: 'POM_SECOND_EMAIL'}});
+  const profile = saved.tests[0].runtime?.artifacts[0]?.[format === 'PDF' ? 'pdf' : 'xlsx'];
+  expect(profile?.checks).toEqual([
+    {target: {field: 'plan'}, operator: 'equals', variable: 'POM_PLAN'},
+  ]);
+}, 15_000);
+
+it('checkpoints a structured PDF-to-XLSX comparison using distinct download occurrences', async () => {
+  const project = readProject(editorFixture.projects[0]);
+  const [page] = project.pages;
+  const [element] = page.model.elements;
+  project.workflows = [];
+  project.tests = [];
+  project.suites = [];
+  await goWorkspace('Project');
+  await panel.getByLabel('Import automation project').setInputFiles({
+    name: 'comparison-project.json', mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({schemaVersion: projectSchemaVersion, project})),
+  });
+  await panel.getByText('Project imported as an independent copy.', {exact: true}).waitFor();
+  await goWorkspace('Tests');
+  await clickPanel('New test');
+  await panel.getByLabel('Draft test name', {exact: true}).fill('Compare documents');
+  for (const action of ['click', 'download', 'download']) {
+    await clickPanel('Append entry');
+    await panel.getByLabel('Entry type').selectOption(action);
+    await panel.getByLabel('Target page').selectOption(page.id);
+    await panel.getByLabel('Target element').selectOption(element.id);
+    await clickPanel('Add entry');
+  }
+  const comparison = panel.getByRole('group', {name: 'Document comparison', exact: true});
+  await comparison.getByText('Compare a PDF field with an XLSX cell', {exact: true}).click();
+  const sources = await Promise.all(['PDF download', 'XLSX download'].map(label =>
+    comparison.getByRole('combobox', {name: new RegExp('^' + label)}).inputValue()));
+  expect(new Set(sources).size).toBe(2);
+  await comparison.getByLabel('PDF text label', {exact: true}).fill('Effective Date');
+  await comparison.getByLabel('Worksheet', {exact: true}).fill('Plans');
+  await comparison.getByLabel('Cell address', {exact: true}).fill('E1');
+  await comparison.getByRole('combobox', {name: /^Value type/}).selectOption('date');
+  await clickPanel('Apply document comparison');
+  await panel.getByText('1 comparison checks across 2 downloads', {exact: true}).waitFor();
+  await clickPanel('Save checkpoint');
+  await panel.getByText('Draft checkpoint saved (version 1).', {exact: true}).waitFor();
+  await expect.poll(() => panelButton('Commit test draft').isEnabled()).toBe(true);
+  await clickPanel('Commit test draft');
+  await panel.getByText('Test draft committed.', {exact: true}).waitFor();
+  const saved = await panel.evaluate(async () => {
+    const library = (await chrome.storage.local.get('pom.projects.v1'))['pom.projects.v1'];
+    return library.projects.find((project: Project) => project.id === library.active)?.tests[0] as Project['tests'][number];
+  });
+  expect(saved.runtime?.artifacts.map(artifact => artifact.source)).toEqual(sources);
+}, 25_000);
 
 it('records a project journey across documents and saves newly discovered targets atomically', async () => {
   await app.goto(fixtureUrl + '/product-search');
@@ -1075,7 +1281,7 @@ it('records SPA route changes and replays a reviewed destination wait', async ()
   const saved = JSON.parse(await download('Export automation project')).project as Project;
   expect(saved.pages).toHaveLength(2);
   expect(saved.workflows[0].steps[0]).toMatchObject({page: original.pages[0].id, element: original.pages[0].model.elements[0].id});
-  expect(saved.workflows[0].steps[1]).toEqual({action: 'navigation', navigation: 'wait', path: '/record-spa/details'});
+  expect(saved.workflows[0].steps[1]).toEqual({id: expect.any(String), action: 'navigation', navigation: 'wait', path: '/record-spa/details'});
   expect(JSON.stringify(saved)).not.toContain('private=fixture');
   await goWorkspace('Tests');
   await project.getByLabel('Test case name', {exact: true}).fill('Recorded SPA');
@@ -1228,12 +1434,13 @@ it('authors and executes a saved two-page project, then repairs the locator thro
       const positive = test.definition.name === 'verifyproductsearch';
       const submitted = results.model.elements.find(element => element.name === 'submitted_product')!;
       const item = results.model.elements.find(element => element.name === 'result_item')!;
-      test.assertions = [{kind: 'text', page: results.id, element: count.id, variable: positive ? 'POM_ONE' : 'POM_ZERO'},
+      const assertions: SavedAssertion[] = [{kind: 'text', page: results.id, element: count.id, variable: positive ? 'POM_ONE' : 'POM_ZERO'},
         {kind: 'text', page: results.id, element: submitted.id, parameter: 'search_term'},
         {kind: positive ? 'visible' : 'hidden', page: results.id, element: item.id}];
+      test.sequence.push(...assertions.map(assertion => ({id: newArtifactId(), kind: 'assertion' as const, assertion})));
       const dataset = project.datasets.find(item => item.id === test.dataset)!;
       dataset.variants = (positive ? ['PRODUCT', 'MONITOR', 'KEYBOARD'] : ['ABSENT']).map(value => ({
-        id: value.toLowerCase(), variables: {search_term: 'POM_' + value},
+        id: newArtifactId(), name: value.toLowerCase(), variables: {[dataset.columns[0].id]: 'POM_' + value},
       }));
     }
   });
@@ -1369,6 +1576,8 @@ it.each([
   await clickPanel(`Apply ${name} profile to download`);
   await panel.getByText(`${name} profile applied to the selected download.`, {exact: true}).waitFor();
   await clickPanel('Preview pytest project');
+  await expect.poll(() => panel.getByRole('textbox', {name: 'Pytest file preview'}).inputValue()).toContain('artifact_consumers import');
+  await panel.getByLabel('Pytest output file').selectOption('pom_support/artifact_consumers.py');
   await expect.poll(() => panel.getByRole('textbox', {name: 'Pytest file preview'}).inputValue()).toContain(helper);
   await panel.getByLabel('Pytest output file').selectOption('requirements.txt');
   await expect.poll(() => panel.getByRole('textbox', {name: 'Pytest file preview'}).inputValue()).toContain(requirement);
@@ -1416,10 +1625,10 @@ it('leaves legacy execution data untouched and imports only authored project fie
     expect(await panel.getByText('Test run history', {exact: true}).count()).toBe(0);
     expect(await panel.getByLabel('Import JUnit XML', {exact: true}).count()).toBe(0);
   }
-  const legacy = legacyEditorFixture.projects[0];
+  const legacy = editorFixture.projects[0];
   await panel.getByLabel('Import automation project').setInputFiles({
     name: 'legacy-with-extra-metadata.json', mimeType: 'application/json',
-    buffer: Buffer.from(JSON.stringify({schemaVersion: 1, project: {
+    buffer: Buffer.from(JSON.stringify({schemaVersion: projectSchemaVersion, project: {
       ...legacy, runHistory: [{id: 'legacy-run'}],
     }})),
   });
@@ -1803,7 +2012,7 @@ it('bounds a large trusted recording and releases its listeners', async () => {
   console.info(`250 trusted actions reached the bounded recorder in ${Math.round(performance.now() - started)} ms.`);
 }, 25_000);
 
-it('checkpoints the complete test capture when it reaches the recorder limit', async () => {
+it(captureLimitCase, async () => {
   await goWorkspace('Project');
   await panel.getByLabel('Project name', {exact: true}).fill('Bounded test capture fixture');
   await clickPanel('Create project');
@@ -1811,6 +2020,7 @@ it('checkpoints the complete test capture when it reaches the recorder limit', a
   await app.goto(fixtureUrl + '/workflow');
   await app.bringToFront();
   await clickPanel('New and record test');
+  await nameAndStartRecording('Bounded recording');
   await panel.getByText(/Test recording recording/).waitFor();
   const target = await app.getByRole('button', {name: 'Submit'}).boundingBox();
   if (!target) throw Error('Fixture button is unavailable.');

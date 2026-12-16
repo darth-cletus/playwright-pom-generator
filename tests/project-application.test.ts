@@ -1,10 +1,12 @@
 import {expect, it} from 'vitest';
 import {projectApplication, type ApplicationResult, type ProjectStore} from '../src/application/projects';
-import {newArtifactId, testSequence, type ProjectLibrary, type TestSequenceStep} from '../src/core/project';
+import {comparisonArtifacts, downloadArtifacts, generateProject, newArtifactId, readLibrary, testSequence, type ProjectLibrary, type TestSequenceStep} from '../src/core/project';
+import {readCrossDocumentConfiguration} from '../src/core/cross-document';
 import {suggestCaptureTargets} from '../src/core/capture-discovery';
 import type {DraftTarget, TestAuthoringDraft} from '../src/core/test-draft';
-import legacy from './test-drafts/legacy-library.json';
+import legacy from './test-drafts/project-library.json';
 import unfinished from './test-drafts/unfinished.json';
+import comparison from './cross-document/plan.json';
 
 function value<T>(result: ApplicationResult<T>): T {
   if (!result.ok) throw Error(JSON.stringify(result.error));
@@ -14,17 +16,81 @@ function failure(result: ApplicationResult<unknown>, code: string) {
   expect(result).toMatchObject({ok: false, error: {code}});
 }
 
+it('remaps owned references, keeps shared bindings and isolates a selected incomplete overlay', async () => {
+  const library = readLibrary(legacy);
+  const [owner] = library.projects;
+  const [test] = owner.tests;
+  const [workflow] = owner.workflows;
+  const [page] = owner.pages;
+  const sharedPage = {...structuredClone(page), id: newArtifactId(), name: 'Second page'};
+  owner.pages.push(sharedPage);
+  const target = {page: sharedPage.id, element: sharedPage.model.elements[0].id};
+  const [data] = owner.datasets;
+  const column = {id: newArtifactId(), name: 'Recipient'};
+  data.columns.push(column);
+  for (const variant of data.variants) variant.variables[column.id] = 'POM_RECIPIENT';
+  const parameter = newArtifactId();
+  test.parameters = [{id: parameter, name: 'Recipient', column: column.id, type: 'string'}];
+  const direct = (action: 'fill' | 'download'): TestSequenceStep => ({id: newArtifactId(), kind: 'action', action: {
+    action, ...target, ...(action === 'fill' && {parameter}),
+  }});
+  const first = direct('download'), last = direct('download');
+  test.sequence.push({kind: 'workflow', id: newArtifactId(), workflow: workflow.id}, direct('fill'),
+    {id: newArtifactId(), kind: 'assertion', assertion: {kind: 'value', ...target, parameter}}, first, last);
+  const plan = readCrossDocumentConfiguration(comparison, 'step', step => ({step: Number(step)}));
+  test.runtime = comparisonArtifacts(plan, step => (step === 2 ? first : last).id + '/0');
+  const {app, state} = memoryStore(library);
+  const original = value(await app.dependencies(owner.id, test.id));
+  expect(original.workflows).toHaveLength(2);
+  expect(new Set(original.workflowTargets.map(item => item.occurrence)).size).toBe(original.workflowTargets.length);
+  const duplicated = value(await app.execute({kind: 'duplicate-test', project: owner.id, test: test.id,
+    name: 'Copy comparison', expectedRevision: 3})).projects[0];
+  const copy = duplicated.tests.at(-1)!;
+  const dependencies = value(await app.dependencies(owner.id, copy.id));
+  expect(copy.dataset).toBe(test.dataset);
+  expect(dependencies.workflows.map(item => item.workflow)).toEqual(original.workflows.map(item => item.workflow));
+  expect(dependencies.workflowTargets.every(item => !original.workflowTargets.some(old => old.occurrence === item.occurrence))).toBe(true);
+  expect(copy.parameters![0].id).not.toBe(parameter);
+  expect(dependencies.parameters.filter(item => item.parameter === copy.parameters![0].id)).toHaveLength(2);
+  expect(copy.runtime?.artifacts.every(item => !test.runtime?.artifacts.some(old => item.id === old.id || item.source === old.source))).toBe(true);
+  expect(generateProject(duplicated, {name: 'Both', tests: [test.id, copy.id]})['test-manifest.json']).toContain(copy.id);
+  expect(await app.execute({kind: 'delete-workflow', project: owner.id, workflow: workflow.id, expectedRevision: 4}))
+    .toMatchObject({ok: false, error: {references: expect.arrayContaining([{test: test.id, workflow: workflow.id, entry: original.workflows[0].entry}])}});
+  const changedWorkflow = {...workflow, steps: workflow.steps.map(step => ({...step, parameter: 'other_email'}))};
+  const incompatible = await app.execute({kind: 'save-workflow', project: owner.id, workflow: changedWorkflow, expectedRevision: 4});
+  expect(incompatible).toMatchObject({ok: false, error: {references: expect.arrayContaining([
+    expect.objectContaining({test: test.id, occurrence: original.workflowTargets[0].occurrence}),
+    expect.objectContaining({test: copy.id, occurrence: dependencies.workflowTargets[0].occurrence}),
+  ])}});
+  expect(state.writes).toBe(1);
+  const checkpoint = value(await app.createDraft({project: owner.id, expectedRevision: 4, editor: true,
+    target: {kind: 'existing', test: test.id}}));
+  const request = {project: owner.id, draft: checkpoint.draft.id};
+  const editing = value(await app.updateDraft({...request, kind: 'begin-editing', version: checkpoint.version}));
+  const saved = value(await app.updateDraft({...request, kind: 'edit', version: editing.version,
+    changes: {operation: {kind: 'remove', first: last.id, last: last.id}}}));
+  expect(value(await app.dependencies(owner.id, test.id, request.draft)).targets.some(item => item.entry === last.id)).toBe(false);
+  expect(value(await app.dependencies(owner.id, test.id))).toEqual(original);
+  expect(await app.validateDraft(owner.id, request.draft, saved.version))
+    .toMatchObject({ok: false, error: {diagnostics: [expect.objectContaining({path: 'missing-producer', step: last.id + '/0'})]}});
+  expect(await app.commitDraft({...request, version: saved.version, expectedRevision: 4}))
+    .toMatchObject({ok: false, error: {diagnostics: [expect.objectContaining({path: 'missing-producer', step: last.id + '/0'})]}});
+  expect(value(await app.draft(owner.id, request.draft))).toEqual(saved);
+  expect(value(await app.catalog()).revision).toBe(4);
+});
+
 function memoryStore(initial: unknown = legacy) {
   let record = structuredClone(initial);
   let queue = Promise.resolve();
   const listeners = new Set<() => void>();
-  const state = {writes: 0, failRead: false, failLock: false, failWrite: false, loseResponse: false, notify: true};
+  const state = {writes: 0, failRead: false, failLock: false, failWrite: false, quotaExceeded: false, loseResponse: false, notify: true};
   const store: ProjectStore = {
     async read() {
       if (state.failRead) throw Error('private-read-marker');
       return structuredClone(record);
     },
     async write(next) {
+      if (state.quotaExceeded) throw new DOMException('private-quota-marker', 'QuotaExceededError');
       if (state.failWrite) throw Error('private-write-marker');
       record = structuredClone(next);
       state.writes++;
@@ -83,7 +149,7 @@ it('validates explicit page maintenance before writing and preserves original id
 });
 
 it('rechecks automatic discoveries after a competing commit and reuses the committed identity', async () => {
-  const {app} = memoryStore({schemaVersion: 1, revision: 0, projects: []});
+  const {app} = memoryStore({schemaVersion: 3, revision: 0, projects: []});
   const created = value(await app.execute({kind: 'create-project', name: 'Discovery', expectedRevision: 0}));
   const project = created.active!;
   const step = {...observation, route: 'https://example.test/catalog', identity: {testId: 'filter'}};
@@ -142,9 +208,7 @@ it('recovers a test-owned capture after a lost write acknowledgement and applies
   expect(applied.draft.discoveries).toHaveLength(2);
   expect(value(await reopened.reviewCapture(review, {kind: 'apply', choices}))).toEqual(applied);
   expect(value(await reopened.catalog()).projects[0]).toEqual(initial);
-  expect(await reopened.validateDraft(project, request.draft, applied.version)).toMatchObject({
-    ok: false, error: {diagnostics: [{code: 'indexed-binding'}]},
-  });
+  expect((await reopened.validateDraft(project, request.draft, applied.version)).ok).toBe(true);
 });
 
 it('discards only the capture from a saved test draft', async () => {
@@ -160,6 +224,21 @@ it('discards only the capture from a saved test draft', async () => {
   expect(discarded.draft).toEqual(saved.draft);
 });
 
+it.each([false, true])('discards an orphaned checkpoint with a pending capture (stopped: %s)', async stopped => {
+  const {app} = memoryStore();
+  const draft = value(await app.createDraft({project, expectedRevision: 3, target: {kind: 'existing', test: oldTest}, editor: true}));
+  const request = {project, draft: draft.draft.id, version: draft.version, test: oldTest};
+  const owner = value(await app.beginCapture({...request, insertion: {kind: 'append'}}));
+  const capture = value(await app.checkpointCapture(owner, [observation], stopped));
+  const discard = {...request, version: capture.version};
+  failure(await app.discardDraft(discard), 'invalid');
+  value(await app.execute({kind: 'delete-project', project, expectedRevision: 3}));
+  expect(value(await app.workspace()).drafts.recoverable).toContainEqual(expect.objectContaining({version: capture.version}));
+  failure(await app.discardDraft({...discard, version: draft.version}), 'draft-conflict');
+  expect(value(await app.discardDraft(discard))).toEqual({discarded: true});
+  expect(value(await app.workspace()).drafts.recoverable).toEqual([]);
+});
+
 it('requires an explicit rebase after project selection changes and keeps the after anchor', async () => {
   const {app} = memoryStore();
   const initial = value(await app.catalog()).projects[0];
@@ -169,8 +248,6 @@ it('requires an explicit rebase after project selection changes and keeps the af
   const invalid = await app.beginCapture({...request, insertion: {kind: 'after', anchor: newArtifactId()}});
   expect(invalid).toMatchObject({ok: false, error: {diagnostics: [{code: 'anchor-missing'}]}});
   expect(base.at(-1)?.kind).toBe('assertion');
-  const afterAssertion = await app.beginCapture({...request, insertion: {kind: 'after', anchor: base.at(-1)!.id}});
-  expect(afterAssertion).toMatchObject({ok: false, error: {diagnostics: [{code: 'invalid-operation'}]}});
   const owner = value(await app.beginCapture({...request, insertion: {kind: 'after', anchor: base[0].id}}));
   const switched = value(await app.execute({kind: 'select-project', expectedRevision: 3}));
   const stopped = value(await app.checkpointCapture(owner, [observation, observation], true));
@@ -196,23 +273,65 @@ it('checkpoints a compound editor change and commits explicit assertion rebindin
   const draft = value(await app.createDraft({project, expectedRevision: 3, target: {kind: 'existing', test: oldTest}, editor: true}));
   failure(await app.createDraft({project, expectedRevision: 3, target: {kind: 'existing', test: oldTest}, editor: true}), 'draft-conflict');
   const request = {project, draft: draft.draft.id};
+  const replacementEntry = {...base[0], id: newArtifactId()};
+  const check = initial.tests[0].definition.checks![0];
+  const source = replacementEntry.id + '/' + initial.workflows[0].steps[0].id;
   const replacement = {operation: {kind: 'replace', first: base[0].id, last: base.at(-1)!.id} as const,
-    steps: [navigation, ...base], metadata: {name: 'Revised Login', markers: ['smoke', 'browser']}};
-  const checkpoint = value(await app.updateDraft({...request, kind: 'save-editor', version: 0, changes: replacement}));
+    steps: [navigation, replacementEntry, ...base.slice(1)], metadata: {name: 'Revised Login', markers: ['smoke', 'browser']}};
+  const blocked = await app.updateDraft({...request, kind: 'save-editor', version: 0, changes: replacement});
+  expect(blocked).toMatchObject({ok: false, error: {diagnostics: [{code: 'indexed-binding'}]}});
+  expect(value(await app.draft(project, request.draft))).toEqual(draft);
   expect(value(await app.catalog()).projects[0].tests[0].definition.name).toBe('login');
   const reopened = projectApplication(store);
-  const blocked = await reopened.validateDraft(project, request.draft, checkpoint.version);
-  expect(blocked).toMatchObject({ok: false, error: {diagnostics: [{code: 'indexed-binding'}]}});
-  const rebound = value(await reopened.updateDraft({...request, kind: 'save-editor', version: checkpoint.version,
-    changes: {rebindings: [{check: 0, source: base[0].id + '/0'}]}}));
-  const reviewed = value(await reopened.updateDraft({...request, kind: 'review', version: rebound.version}));
-  value(await reopened.commitDraft({...request, version: reviewed.version, expectedRevision: 3}));
+  const rebound = value(await reopened.updateDraft({...request, kind: 'save-editor', version: draft.version,
+    changes: {...replacement, rebindings: [{check: check.id, source}]}}));
+  expect(rebound.draft.status).toBe('editing');
+  value(await reopened.commitDraft({...request, version: rebound.version, expectedRevision: 3}));
   const result = value(await app.catalog()).projects[0];
-  expect(result.tests[0]).toMatchObject({id: oldTest, definition: {name: 'revised_login', checks: [{step: 2}],
+  expect(result.tests[0]).toMatchObject({id: oldTest, definition: {name: 'revised_login', checks: [{id: check.id, source}],
     markers: ['browser', 'smoke']}});
-  expect(testSequence(result.tests[0]).map(item => item.id)).toEqual([navigation.id, ...base.map(item => item.id)]);
+  expect(testSequence(result.tests[0]).map(item => item.id)).toEqual(replacement.steps.map(item => item.id));
   expect(result.workflows).toEqual(initial.workflows);
   expect(result.datasets).toEqual(initial.datasets);
+});
+
+it('rejects a shared workflow edit that replaces an indexed assertion source', async () => {
+  const {app} = memoryStore();
+  const initial = value(await app.catalog()).projects[0];
+  const workflow = initial.workflows[0];
+  const [first] = workflow.steps;
+  expect('page' in first).toBe(true);
+  if (!('page' in first)) throw Error('Expected a target-bearing step.');
+  const result = await app.execute({kind: 'save-workflow', project, expectedRevision: 3,
+    workflow: {...workflow, steps: [{...first, action: 'dblclick'}, ...workflow.steps.slice(1)]}});
+  expect(result.ok).toBe(false);
+  expect(value(await app.catalog()).projects[0]).toEqual(initial);
+});
+
+it('recovers test data and artifact configuration together and commits them at the catalog boundary', async () => {
+  const {app, store} = memoryStore();
+  const initial = value(await app.catalog()).projects[0];
+  const base = initial.tests[0].sequence;
+  const [page] = initial.pages;
+  const entry = newArtifactId();
+  const draft = value(await app.createDraft({project, expectedRevision: 3, editor: true,
+    target: {kind: 'existing', test: oldTest}}));
+  const request = {project, draft: draft.draft.id};
+  const variants = [{id: newArtifactId(), name: 'checkpoint', variables: {[initial.datasets[0].columns[0].id]: 'POM_CHECKPOINT_EMAIL'}}];
+  const runtime = downloadArtifacts(entry + '/0', {maxBytes: 2000});
+  const saved = value(await app.updateDraft({...request, version: draft.version, kind: 'save-editor', changes: {
+    operation: {kind: 'replace', first: base[0].id, last: base.at(-1)!.id},
+    steps: [...base, {id: entry, kind: 'action', action: {action: 'download', page: page.id, element: page.model.elements[0].id}}],
+    variants, runtime,
+  }}));
+  expect(value(await app.catalog()).projects[0]).toEqual(initial);
+  const recovered = projectApplication(store);
+  const reviewed = value(await recovered.updateDraft({...request, version: saved.version, kind: 'review'}));
+  expect(reviewed.draft).toMatchObject({variants, runtime});
+  value(await recovered.commitDraft({...request, version: reviewed.version, expectedRevision: 3}));
+  const committed = value(await recovered.catalog()).projects[0];
+  expect(committed.datasets[0].variants).toEqual(variants);
+  expect(committed.tests[0].runtime).toEqual(runtime);
 });
 
 it('rebases an unchanged editor base and protects a concurrently modified test or shared workflow', async () => {
@@ -227,7 +346,12 @@ it('rebases an unchanged editor base and protects a concurrently modified test o
   expect(rebased.draft).toMatchObject({baseRevision: 4, metadata: {name: 'local_login'}});
   const workflow = value(await app.catalog()).projects[0].workflows[0];
   value(await app.execute({kind: 'save-workflow', project, expectedRevision: 4, workflow: {...workflow, name: 'Changed shared workflow'}}));
-  failure(await app.updateDraft({...request, kind: 'rebase', version: rebased.version}), 'revision-conflict');
+  const renamed = value(await app.updateDraft({...request, kind: 'rebase', version: rebased.version}));
+  expect(renamed.draft.baseRevision).toBe(5);
+  value(await app.execute({kind: 'save-workflow', project, expectedRevision: 5, workflow: {...workflow, steps: [
+    ...workflow.steps, {id: newArtifactId(), action: 'navigation', navigation: 'wait', path: '/login'},
+  ]}}));
+  failure(await app.updateDraft({...request, kind: 'rebase', version: renamed.version}), 'revision-conflict');
   expect(value(await app.draft(project, request.draft)).draft.metadata?.name).toBe('local_login');
 });
 
@@ -261,7 +385,7 @@ it('routes legacy catalog, metadata, test lifecycle, import and configuration th
     name: 'New named test', expectedRevision: 4}));
   const test = created.projects[0].tests[1];
   const query = value(await app.test(project, test.id));
-  expect(query.workflows).toEqual([test.workflow]);
+  expect(query.workflows).toEqual([initial.projects[0].workflows[0].id]);
   expect(query.dataset.id).toBe(test.dataset);
   const updated = value(await app.execute({kind: 'update-test', project, test: test.id, expectedRevision: 5,
     changes: {definition: {...test.definition, name: 'renamed'}}}));
@@ -275,7 +399,7 @@ it('routes legacy catalog, metadata, test lifecycle, import and configuration th
   expect(closed.active).toBeUndefined();
   expect(value(await app.execute({kind: 'select-project', expectedRevision: 9})).revision).toBe(9);
   expect(state.writes).toBe(6);
-  const imported = value(await app.execute({kind: 'import-project', expectedRevision: 9, backup: {schemaVersion: 1, project: initial.projects[0]}}));
+  const imported = value(await app.execute({kind: 'import-project', expectedRevision: 9, backup: {schemaVersion: 3, project: initial.projects[0]}}));
   expect(imported.active).not.toBe(project);
   failure(await app.execute({kind: 'import-project', expectedRevision: 10, backup: {schemaVersion: 44}}), 'unsupported-schema');
   failure(await app.execute({kind: 'configure-project', project: newArtifactId(), expectedRevision: 10, changes: {name: 'x'}}), 'missing-project');
@@ -337,6 +461,24 @@ it('preserves unpublished work on write failure and reconciles a lost response a
   expect(value(await restarted.catalog()).projects[0].tests).toHaveLength(2);
 });
 
+it('preserves the acknowledged draft and catalog when the commit exceeds storage quota', async () => {
+  const {app, store, state} = memoryStore();
+  const request = await ready(app);
+  const before = await store.read();
+  const writes = state.writes;
+  state.quotaExceeded = true;
+  const failed = await app.commitDraft(request);
+  failure(failed, 'persistence-failed');
+  expect(JSON.stringify(failed)).not.toContain('private-quota-marker');
+  expect(await store.read()).toEqual(before);
+  expect(state.writes).toBe(writes);
+  state.quotaExceeded = false;
+  const reloaded = projectApplication(store);
+  expect(value(await reloaded.commitDraft(request)).duplicate).toBe(false);
+  expect(value(await reloaded.commitDraft(request)).duplicate).toBe(true);
+  expect(state.writes).toBe(writes + 1);
+});
+
 it('rejects delayed panel commands even when they target different projects and keeps the lock reusable', async () => {
   const {app, store, state} = memoryStore();
   const second = projectApplication(store);
@@ -393,8 +535,8 @@ it.each([true, false])('preserves a stale contender on two simultaneous commits,
 
 it('keeps malformed checkpoints isolated and reports schema and sanitized read failures', async () => {
   const corrupted = newArtifactId(), unsupported = newArtifactId();
-  const serialized = JSON.stringify({...unfinished, id: unsupported, schemaVersion: 99, secret: 'private-marker'});
-  const {app} = memoryStore({...legacy, authoring: {schemaVersion: 1, receipts: [], checkpoints: [
+  const serialized = JSON.stringify({...unfinished, id: unsupported, schemaVersion: 2, secret: 'private-marker'});
+  const {app, store} = memoryStore({...legacy, authoring: {schemaVersion: 1, receipts: [], checkpoints: [
     {id: corrupted, version: 1, serialized: '{secret private-marker'},
     {id: unsupported, version: 1, serialized},
     {id: unfinished.id, version: 0, serialized: JSON.stringify(unfinished)},
@@ -404,11 +546,18 @@ it('keeps malformed checkpoints isolated and reports schema and sanitized read f
   expect(inventory.unreadable.map(item => item.id)).toEqual([corrupted, unsupported]);
   expect(JSON.stringify(inventory.unreadable)).not.toContain('private-marker');
   expect(value(await app.removeUnreadableDraft(corrupted)).discarded).toBe(true);
+  expect(await store.read()).toMatchObject({authoring: {checkpoints: expect.arrayContaining([{id: unsupported, version: 1, serialized}])}});
   failure(await app.removeUnreadableDraft(unfinished.id), 'invalid');
   expect(value(await app.catalog()).revision).toBe(3);
   const incompatible = memoryStore({...legacy, authoring: {schemaVersion: 2}});
   expect(value(await incompatible.app.catalog()).revision).toBe(3);
   failure(await incompatible.app.workspace(), 'unsupported-schema');
+  const unsupportedCatalog = {...legacy, schemaVersion: 2};
+  const older = memoryStore(unsupportedCatalog);
+  failure(await older.app.catalog(), 'unsupported-schema');
+  failure(await older.app.execute({kind: 'create-project', expectedRevision: 3, name: 'New'}), 'unsupported-schema');
+  expect(older.state.writes).toBe(0);
+  expect(await older.store.read()).toEqual(unsupportedCatalog);
 });
 
 it('notifies after storage is visible and duplicate or missed invalidations are safe', async () => {
@@ -443,5 +592,60 @@ it('leaves no partial change for unresolved targets, invalid anchors or untruste
   const before = await store.read();
   failure(await app.updateDraft({kind: 'review', project, draft, version: saved.version}), 'invalid');
   failure(await app.commitDraft({project, draft, version: saved.version, expectedRevision: 3}), 'invalid');
+  expect(await store.read()).toEqual(before);
+});
+
+it.each([0, 1, 2])('preserves ambiguous checkpoint identities and refuses inconsistent receipts (%i)', async index => {
+  const original = memoryStore();
+  const request = await ready(original.app);
+  const record = await original.store.read() as typeof legacy & {authoring: {checkpoints: unknown[]; receipts: unknown[]}};
+  const {checkpoints} = record.authoring;
+  const authoring = [
+    {checkpoints: [...checkpoints, ...checkpoints], receipts: []},
+    {checkpoints, receipts: [{id: request.draft, project, test: oldTest, version: request.version, revision: 4}]},
+    {checkpoints: [], receipts: [{id: request.draft, project, test: oldTest, version: request.version, revision: 4}]},
+  ][index];
+  const raw = {...record, authoring: {schemaVersion: 1, ...authoring}};
+  const {app, store, state} = memoryStore(raw);
+  failure(await app.commitDraft(request), 'recovery-required');
+  expect(await store.read()).toEqual(raw);
+  expect(state.writes).toBe(0);
+  expect(value(await app.catalog()).revision).toBe(3);
+});
+
+it('distinguishes storage quota rejection from unacknowledged persistence without leaking the error', async () => {
+  const {app, state, store} = memoryStore();
+  const before = await store.read();
+  state.quotaExceeded = true;
+  const result = await app.execute({kind: 'import-project', expectedRevision: 3,
+    backup: {schemaVersion: 3, project: legacy.projects[0]}});
+  expect(result).toMatchObject({ok: false, error: {code: 'persistence-failed', message: expect.stringMatching(/quota/i)}});
+  expect(JSON.stringify(result)).not.toContain('private-quota-marker');
+  expect(await store.read()).toEqual(before);
+});
+
+it('rejects checkpoint version exhaustion before writing an unreadable next version', async () => {
+  const checkpoint = {id: unfinished.id, version: Number.MAX_SAFE_INTEGER, serialized: JSON.stringify(unfinished)};
+  const {app, state} = memoryStore({...legacy, authoring: {schemaVersion: 1, receipts: [], checkpoints: [checkpoint]}});
+  failure(await app.updateDraft({kind: 'edit', project, draft: checkpoint.id, version: checkpoint.version,
+    changes: {steps: []}}), 'capacity');
+  expect(state.writes).toBe(0);
+});
+
+it('recognizes only retained receipts and never recreates an evicted commit', async () => {
+  const {app, store} = memoryStore();
+  const oldest = await ready(app, undefined, false);
+  value(await app.commitDraft(oldest));
+  for (let index = 0; index < 64; index++) {
+    if (index === 63) expect(value(await app.commitDraft(oldest)).duplicate).toBe(true);
+    const request = await ready(app, {kind: 'new', name: 'receipt_' + index, test: newArtifactId(),
+      datasetMode: 'new', dataset: newArtifactId()}, false);
+    const {receipt} = value(await app.commitDraft(request));
+    value(await app.execute({project, kind: 'delete-test', test: receipt.test, expectedRevision: receipt.revision}));
+  }
+  const before = await store.read();
+  const reopened = projectApplication(store);
+  expect(value(await reopened.workspace(project)).drafts.committed).toHaveLength(64);
+  failure(await reopened.commitDraft(oldest), 'missing-artifact');
   expect(await store.read()).toEqual(before);
 });

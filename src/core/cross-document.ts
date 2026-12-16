@@ -2,8 +2,9 @@ import {readPdfProfile, type PdfProfile} from './pdf-profile';
 import {readXlsxProfile, type XlsxProfile} from './xlsx-profile';
 import type {Workflow} from './workflow';
 
-export type DocumentArtifact = {id: string; name: string; step: number; maxBytes: number} &
+export type DocumentProfile = {id: string; name: string; maxBytes: number} &
   ({format: 'pdf'; profile: PdfProfile} | {format: 'xlsx'; profile: XlsxProfile});
+export type DocumentArtifact = DocumentProfile & {step: number};
 export interface DocumentReference {artifact: string; extraction?: string}
 export interface FieldMapping {left: string; right: string; caseInsensitive?: boolean}
 export interface FieldComparison extends FieldMapping {operator: typeof operators[number]; tolerance?: string}
@@ -39,39 +40,46 @@ function unique(entries: {id: string}[]) {
   if (new Set(entries.map(entry => entry.id)).size !== entries.length) throw Error('Use distinct artifact and assertion identifiers.');
 }
 
-export function readCrossDocumentPlan(value: unknown, workflow: Workflow): CrossDocumentPlan {
+export function readCrossDocumentConfiguration<Binding extends {step: number} | {source: string}>(
+  value: unknown, field: 'step' | 'source', readBinding: (value: unknown) => Binding,
+): {schemaVersion: 1; artifacts: (DocumentProfile & Binding)[]; assertions: DocumentAssertion[]} {
   const plan = object(value, 'schemaVersion artifacts assertions');
   if (plan.schemaVersion !== 1) throw Error('Unsupported cross-document plan version.');
-  const artifacts = list(plan.artifacts, 2, 8).map((entry): DocumentArtifact => {
-    const {id: key, name, step, maxBytes, format, profile} = object(entry, 'id name step maxBytes format profile');
+  const artifacts = list(plan.artifacts, 2, 8).map((entry): DocumentProfile & Binding => {
+    const artifact = object(entry, 'id name maxBytes format profile ' + field);
+    const {id: key, name, maxBytes, format, profile} = artifact;
     if (!id(key) || typeof name !== 'string' || !name.trim() || name.length > 100 ||
-      typeof step !== 'number' || !Number.isSafeInteger(step) || step < 1 ||
       typeof maxBytes !== 'number' || !Number.isSafeInteger(maxBytes) || maxBytes < 1 || maxBytes > 10_485_760) {
-      throw Error('Give each artifact an identifier, name, reviewed step and byte limit.');
+      throw Error('Give each artifact an identifier, name and byte limit.');
     }
-    const target = workflow.steps[step - 1];
-    if (target?.action !== 'download' || !target.approved) throw Error('Artifact steps must be reviewed download actions.');
-    const base = {id: key, name, step, maxBytes};
-    if (format === 'pdf') return {...base, format, profile: readPdfProfile(profile)};
-    if (format === 'xlsx') return {...base, format, profile: readXlsxProfile(profile)};
+    const binding = readBinding(artifact[field]);
+    const base = {id: key, name, maxBytes};
+    if (format === 'pdf') return Object.assign({...base, format: 'pdf' as const, profile: readPdfProfile(profile)}, binding);
+    if (format === 'xlsx') return Object.assign({...base, format: 'xlsx' as const, profile: readXlsxProfile(profile)}, binding);
     throw Error('Use a PDF or XLSX extraction profile.');
-  }).sort((left, right) => left.step - right.step);
+  });
   unique(artifacts);
-  if (artifacts.some((artifact, index) => artifact.step !== workflow.steps.length - artifacts.length + index + 1)) {
-    throw Error('Bind each final reviewed download step to one distinct artifact.');
-  }
   if (artifacts.some(artifact => artifact.profile.checks.some(check => check.variable !== undefined || !('field' in check.target)))) {
     throw Error('Cross-document profiles support extraction and presence checks. Put value comparisons in the assertion.');
   }
-  const assertions = list(plan.assertions, 1, 20).map((entry): DocumentAssertion => {
+  return {schemaVersion: 1, artifacts, assertions: readDocumentAssertions(plan.assertions, id, artifacts)};
+}
+
+export function readDocumentAssertions(input: unknown, readId: (value: unknown) => value is string,
+  profiles?: DocumentProfile[]): DocumentAssertion[] {
+  const assertions = list(input, 1, 20).map((entry): DocumentAssertion => {
     const {id: key, mode, left, right, keys, fields, expectedCount} = object(entry, 'id mode left right keys fields expectedCount');
-    if (!id(key) || !modes.includes(mode as DocumentAssertion['mode'])) throw Error('Choose an assertion identifier and comparison mode.');
+    if (!readId(key) || !modes.includes(mode as DocumentAssertion['mode'])) throw Error('Choose an assertion identifier and comparison mode.');
     const scalar = mode === 'scalar';
     function resolve(input: unknown) {
       const {artifact, extraction} = object(input, 'artifact extraction');
-      if (!id(artifact)) throw Error('Select an artifact by identifier.');
-      const profile = artifacts.find(item => item.id === artifact)?.profile;
-      if (!profile) throw Error(`Unknown artifact ${artifact}.`);
+      if (!readId(artifact)) throw Error('Select an artifact by identifier.');
+      const profile = profiles?.find(item => item.id === artifact)?.profile;
+      if (profiles && !profile) throw Error(`Unknown artifact ${artifact}.`);
+      if (!profile) {
+        if (scalar ? extraction !== undefined : !id(extraction)) throw Error('Choose a valid extraction reference.');
+        return {reference: {artifact, ...(typeof extraction === 'string' ? {extraction} : {})}, columns: undefined};
+      }
       if (scalar && extraction === undefined) return {reference: {artifact}, columns: profile.fields};
       const table = profile.tables.find(item => item.id === extraction);
       if (scalar || !table) throw Error('Select an existing table extraction for a keyed comparison.');
@@ -81,23 +89,23 @@ export function readCrossDocumentPlan(value: unknown, workflow: Workflow): Cross
     if (a.reference.artifact === b.reference.artifact) throw Error('Choose two distinct artifacts.');
     function mapping(input: unknown, isKey: boolean): FieldMapping | FieldComparison {
       const {left, right, caseInsensitive, operator, tolerance} = object(input, 'left right caseInsensitive operator tolerance');
-      const l = a.columns.find(item => item.id === left), r = b.columns.find(item => item.id === right);
-      if (!l || !r || (l.type !== r.type && !(numeric.has(l.type) && numeric.has(r.type) &&
-        ![l.type, r.type].includes('percentage')))) throw Error('Map existing fields with compatible extraction types.');
-      if (caseInsensitive !== undefined && (typeof caseInsensitive !== 'boolean' || l.type !== 'string')) {
+      const l = a.columns?.find(item => item.id === left), r = b.columns?.find(item => item.id === right);
+      if (!id(left) || !id(right) || (profiles && (!l || !r || (l.type !== r.type && !(numeric.has(l.type) && numeric.has(r.type) &&
+        ![l.type, r.type].includes('percentage')))))) throw Error('Map existing fields with compatible extraction types.');
+      if (caseInsensitive !== undefined && (typeof caseInsensitive !== 'boolean' || (l && l.type !== 'string'))) {
         throw Error('Case folding applies only to string fields.');
       }
-      const base = {left: l.id, right: r.id, ...(caseInsensitive ? {caseInsensitive} : {})};
+      const base = {left, right, ...(caseInsensitive ? {caseInsensitive} : {})};
       if (isKey) {
         if (operator !== undefined || tolerance !== undefined) throw Error('Key mappings do not take operators or tolerances.');
         return base;
       }
       const op = operator as FieldComparison['operator'];
-      if (!operators.includes(op) || (!['equals', 'notEquals'].includes(op) &&
+      if (!operators.includes(op) || (l && !['equals', 'notEquals'].includes(op) &&
         !numeric.has(l.type) && !['date', 'datetime', 'time'].includes(l.type))) {
         throw Error('Choose an operator compatible with the mapped extraction types.');
       }
-      if (tolerance !== undefined && (op !== 'equals' || !numeric.has(l.type) ||
+      if (tolerance !== undefined && (op !== 'equals' || (l && !numeric.has(l.type)) ||
         typeof tolerance !== 'string' || !/^\d{1,18}(?:\.\d{1,12})?$/.test(tolerance))) {
         throw Error('Use a nonnegative decimal tolerance for numeric equality.');
       }
@@ -115,5 +123,21 @@ export function readCrossDocumentPlan(value: unknown, workflow: Workflow): Cross
       ...(typeof expectedCount === 'number' ? {expectedCount} : {})};
   });
   unique(assertions);
-  return {schemaVersion: 1, artifacts, assertions};
+  return assertions;
+}
+
+export function readCrossDocumentPlan(value: unknown, workflow: Workflow): CrossDocumentPlan {
+  const plan = readCrossDocumentConfiguration(value, 'step', step => {
+    if (typeof step !== 'number' || !Number.isSafeInteger(step) || step < 1) {
+      throw Error('Choose a reviewed download step for each artifact.');
+    }
+    const target = workflow.steps[step - 1];
+    if (target?.action !== 'download' || !target.approved) throw Error('Artifact steps must be reviewed download actions.');
+    return {step};
+  });
+  plan.artifacts.sort((left, right) => left.step - right.step);
+  if (plan.artifacts.some((artifact, index) => artifact.step !== workflow.steps.length - plan.artifacts.length + index + 1)) {
+    throw Error('Bind each final reviewed download step to one distinct artifact.');
+  }
+  return plan;
 }

@@ -26,7 +26,7 @@ declare global {
 
 let browser: Browser;
 
-it('executes sync and async pytest from a test-owned draft without a reusable workflow', () => {
+it('executes ordered sync and async assertions from a workflow-free draft and fails on a wrong intermediate state', () => {
   function value<T>(result: DraftResult<T>): T {
     if (!result.ok) throw Error(JSON.stringify(result.diagnostics));
     return result.value;
@@ -34,6 +34,7 @@ it('executes sync and async pytest from a test-owned draft without a reusable wo
   const project = newProject('Direct recording');
   const library = {...emptyLibrary, projects: [project]};
   const test = newArtifactId(), page = newArtifactId(), element = newArtifactId();
+  const input = newArtifactId(), parameter = newArtifactId(), column = newArtifactId();
   const created = value(createTestDraft(library, project.id, {
     kind: 'new', test, name: 'direct_recording', dataset: newArtifactId(), datasetMode: 'new',
   }));
@@ -43,10 +44,22 @@ it('executes sync and async pytest from a test-owned draft without a reusable wo
       kind: 'element', page, element, observation: {
         action: 'click', tag: 'button', locator: {strategy: 'css', selector: 'button:nth-child(1)'},
       },
-    }],
+    }, {kind: 'element', page, element: input, observation: {
+      action: 'fill', tag: 'input', locator: {strategy: 'css', selector: 'input:nth-child(2)'},
+    }}],
+    parameters: [{id: parameter, name: 'Account', type: 'integer', column}],
+    columns: [{id: column, name: 'Account number'}], inputColumns: {},
+    variants: [{id: newArtifactId(), name: 'first', variables: {[column]: 'POM_FIRST_ACCOUNT'}},
+      {id: newArtifactId(), name: 'second', variables: {[column]: 'POM_SECOND_ACCOUNT'}}],
     steps: [
+      {id: newArtifactId(), kind: 'action', action: {action: 'fill', page, element: input, parameter}},
+      {id: newArtifactId(), kind: 'assertion', assertion: {kind: 'value', page, element: input, parameter}},
       {id: newArtifactId(), kind: 'action', action: {action: 'click', page, element}},
       {id: newArtifactId(), kind: 'assertion', assertion: {kind: 'title', variable: 'POM_TITLE'}},
+      {id: newArtifactId(), kind: 'action', action: {action: 'navigation', navigation: 'goto', path: '/second'}},
+      {id: newArtifactId(), kind: 'assertion', assertion: {kind: 'title', variable: 'POM_SECOND_TITLE'}},
+      {id: newArtifactId(), kind: 'action', action: {action: 'navigation', navigation: 'goto', path: '/'}},
+      {id: newArtifactId(), kind: 'assertion', assertion: {kind: 'title', variable: 'POM_FINAL_TITLE'}},
     ],
   }));
   const ready = value(reviewTestDraft(library, value(transitionTestDraft(edited, 'review'))));
@@ -62,7 +75,10 @@ it('executes sync and async pytest from a test-owned draft without a reusable wo
     '        self.send_response(200)',
     '        self.send_header("Content-Type", "text/html")',
     '        self.end_headers()',
-    '        self.wfile.write(b"""<button onclick="document.title=this.textContent">Recorded</button>""")',
+    '        if self.path == "/second":',
+    '            self.wfile.write(b"<title>Second</title>")',
+    '        else:',
+    '            self.wfile.write(b"""<title>Home</title><main><button onclick="document.title=this.textContent">Recorded</button><input></main>""")',
     'with http.server.ThreadingHTTPServer(("127.0.0.1", 0), Fixture) as server:',
     '    worker = threading.Thread(target=server.serve_forever, daemon=True)',
     '    worker.start()',
@@ -74,14 +90,20 @@ it('executes sync and async pytest from a test-owned draft without a reusable wo
     '                    path.parent.mkdir(parents=True, exist_ok=True)',
     '                    path.write_text(body, encoding="utf-8")',
     '                env = dict(os.environ, PYTEST_DISABLE_PLUGIN_AUTOLOAD="1", PYTEST_ADDOPTS="",',
-    '                           POM_BASE_URL=f"http://127.0.0.1:{server.server_port}", POM_TITLE="Recorded")',
+    '                           POM_BASE_URL=f"http://127.0.0.1:{server.server_port}", POM_TITLE="Recorded",',
+    '                           POM_SECOND_TITLE="Second", POM_FINAL_TITLE="Home",',
+    '                           POM_FIRST_ACCOUNT="101", POM_SECOND_ACCOUNT="202")',
     '                subprocess.run([sys.executable, "-m", "pytest", "-q"], cwd=directory, env=env, check=True, timeout=15)',
+    '                env["POM_TITLE"] = "Wrong intermediate title"',
+    '                failure = subprocess.run([sys.executable, "-m", "pytest", "-q"], cwd=directory, env=env, timeout=15)',
+    '                assert failure.returncode == 1',
     '    finally:',
     '        server.shutdown()',
     '        worker.join()',
   ].join('\n')], {input: JSON.stringify(files), encoding: 'utf8', timeout: 40_000});
   expect(result.status, result.error?.message ?? result.stdout + result.stderr).toBe(0);
-  expect(result.stdout.match(/1 passed/g)).toHaveLength(2);
+  expect(result.stdout.match(/2 passed/g)).toHaveLength(2);
+  expect(result.stdout.match(/2 failed/g)).toHaveLength(2);
 }, 45_000);
 
 it('compares real PDF and XLSX downloads in all generated pytest modes', () => {
@@ -222,7 +244,7 @@ it('collects and executes trusted generated sync and async pytest projects', () 
     '                subprocess.run([*command, "--collect-only"], cwd=directory, env=env, check=True, timeout=15)',
     '                artifacts = pathlib.Path(directory) / "artifacts"',
     '                subprocess.run([*command, "--basetemp", str(artifacts)], cwd=directory, env=env, check=True, timeout=15)',
-    '                assert not list(artifacts.rglob("workflow-download.bin"))',
+    '                assert not list(artifacts.rglob("pom-invocation-*"))',
     '                invalid = dict(env, POM_FILE_SHA="private-digest-sentinel")',
     '                failure = subprocess.run(command, cwd=directory, env=invalid, capture_output=True, text=True, timeout=15)',
     '                assert failure.returncode == 1 and "expected digest" in failure.stdout',

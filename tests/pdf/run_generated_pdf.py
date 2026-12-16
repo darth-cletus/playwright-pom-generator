@@ -54,7 +54,7 @@ def exercise(files, base_url):
             str(root / "pytest-temp"),
         ]
         subprocess.run(command, cwd=root, env=env, check=True, timeout=25)
-        assert not list(root.rglob("workflow-download.pdf"))
+        assert not list(root.rglob("pom-invocation-*"))
         failure = subprocess.run(
             command,
             cwd=root,
@@ -67,7 +67,7 @@ def exercise(files, base_url):
         assert "PDF validation expectation failed (plans) on page 1" in failure.stdout
         assert "999.12" not in failure.stdout + failure.stderr
         assert "1,234.50" not in failure.stdout + failure.stderr
-        assert not list(root.rglob("workflow-download.pdf"))
+        assert not list(root.rglob("pom-invocation-*"))
 
 
 def main():

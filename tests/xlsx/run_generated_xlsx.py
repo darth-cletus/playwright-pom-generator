@@ -77,7 +77,7 @@ def exercise(files, base_url):
             "999.99" not in failed.stdout + failed.stderr
             and "99.25" not in failed.stdout + failed.stderr
         )
-        assert not list(root.rglob("workflow-download.xlsx"))
+        assert not list(root.rglob("pom-invocation-*"))
 
 
 if __name__ == "__main__":

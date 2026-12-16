@@ -1,11 +1,17 @@
 import {useEffect, useRef, useState} from 'react';
 import type {ApplicationError, ApplicationResult, DraftCheckpoint} from '../application/projects';
-import {expandTestSequence, newArtifactId, testSequence, type Project, type SavedTest, type TestSequenceStep} from '../core/project';
+import {artifactUsage, datasetDefaults, downloadArtifacts, duplicateRuntimeArtifact, expandTestSequence, isArtifactId, newArtifactId,
+  testSequence, workflowInputSlots, type Project, type RuntimeArtifacts,
+  type SavedDataset, type SavedParameter, type SavedTest, type TestSequenceStep} from '../core/project';
 import {applyTestSequence, stageDiscoveries, testBindingImpact, type CheckRebinding, type DraftMetadata, type SequenceOperation, type TargetReview} from '../core/test-draft';
 import type {CaptureInsertion, CaptureStart} from '../core/test-capture';
 import {projectsApplication} from '../infrastructure/projects';
 import {stepLabel, TestStepForm} from './test-step-form';
 import {CaptureReview} from './capture-review';
+import {DownloadAssertions} from './download-assertions';
+import {DatasetVariants, validDatasetVariants} from './dataset-variants';
+import {DocumentComparison} from './document-comparison';
+import {TestParameters} from './test-parameters';
 
 export interface EditorBuffer {
   version: number;
@@ -15,6 +21,11 @@ export interface EditorBuffer {
   sequence: TestSequenceStep[];
   rebindings: CheckRebinding[];
   targets: TargetReview[];
+  runtime?: RuntimeArtifacts;
+  variants?: SavedDataset['variants'] | null;
+  columns?: SavedDataset['columns'];
+  inputColumns?: Record<string, string>;
+  parameters?: SavedParameter[];
 }
 
 function draftBuffer(project: Project, checkpoint: DraftCheckpoint): EditorBuffer {
@@ -26,7 +37,8 @@ function draftBuffer(project: Project, checkpoint: DraftCheckpoint): EditorBuffe
     metadata: draft.metadata ?? {name: draft.target.kind === 'new' ? draft.target.name : test?.definition.name ?? '', markers: test?.definition.markers ?? []},
     dataset: draft.target.kind === 'new' ? draft.target.datasetMode === 'new' ? '' : draft.target.dataset
       : draft.target.dataset ?? test?.dataset ?? '',
-    rebindings: draft.rebindings ?? [], targets: draft.targets};
+    rebindings: draft.rebindings ?? [], targets: draft.targets, runtime: draft.runtime,
+    variants: draft.variants, columns: draft.columns, inputColumns: draft.inputColumns, parameters: draft.parameters};
 }
 
 function editOperation(test: SavedTest | undefined): SequenceOperation {
@@ -52,6 +64,7 @@ export function IntegratedTestEditor({project, selectedTest, revision, checkpoin
   const [feedback, notify] = useState<{text: string; error?: ApplicationError; draft?: string}>();
   const [pending, setPending] = useState('');
   const [position, setPosition] = useState('append');
+  const [recordingName, setRecordingName] = useState<string>();
   const inFlight = useRef(false);
   const sequenceList = useRef<HTMLOListElement>(null);
   const addEntry = useRef<HTMLButtonElement>(null);
@@ -85,18 +98,42 @@ export function IntegratedTestEditor({project, selectedTest, revision, checkpoin
   const projectionLost = projected && !projected.ok;
   const availableEntries = entries.filter(item => item.kind !== 'workflow' || project.workflows.some(workflow => workflow.id === item.workflow));
   const expanded = expandTestSequence(project, availableEntries);
-  const impact = test && draft && !stale && availableEntries.length === entries.length ? testBindingImpact(project, test, entries) : [];
+  const runtime = buffer?.runtime ?? test?.runtime;
+  const bindingTest = test && {...test, runtime};
+  const impact = bindingTest && draft && !stale && availableEntries.length === entries.length ?
+    testBindingImpact(project, bindingTest, entries) : [];
+  const lastAction = expanded.at(-1);
+  const validation = runtime?.consumers.find(item => item.kind === 'validate');
+  const artifact = validation && runtime?.artifacts.find(item => item.id === validation.artifact);
+  const comparisons = runtime?.consumers.filter(item => item.kind === 'compare') ?? [];
+  const terminalDownload = lastAction?.action.action === 'download' ? lastAction : undefined;
+  const downloads = expanded.flatMap(({id, action}, index) => action.action === 'download' && 'page' in action
+    ? [{id, label: `Action ${index + 1} ? ${authoringProject.pages.find(item => item.id === action.page)?.model.elements
+      .find(element => element.id === action.element)?.name ?? 'Download'}`}] : []);
   const missingWorkflow = availableEntries.length !== entries.length;
   const pages = new Set(expanded.flatMap(step => 'page' in step.action ? [step.action.page] : []));
   for (const step of entries) if (step.kind === 'assertion' && 'page' in step.assertion) pages.add(step.assertion.page);
   const variantData = project.datasets.find(item => item.id === buffer?.dataset);
-  const parameters = [...new Set([...expanded.flatMap(step => 'parameter' in step.action && step.action.parameter ? [step.action.parameter] : []),
-    ...Object.keys(variantData?.variants[0]?.variables ?? {})])];
+  const declarations = buffer?.parameters ?? test?.parameters ?? [];
+  const referenced = new Set<string>();
+  for (const {action} of expanded) {
+    if ('parameter' in action && isArtifactId(action.parameter)) referenced.add(action.parameter);
+  }
+  for (const entry of entries) {
+    if (entry.kind === 'assertion' && 'parameter' in entry.assertion && isArtifactId(entry.assertion.parameter)) {
+      referenced.add(entry.assertion.parameter);
+    }
+  }
+  const parameters = workflowInputSlots(expanded.map(item => item.action));
+  const columns = buffer?.columns ?? variantData?.columns ?? [];
+  const variants = buffer?.variants ?? variantData?.variants ?? [];
+  function initializeDataset() {
+    change(datasetDefaults([{id: 'default', variables: Object.fromEntries(parameters
+      .map(parameter => [parameter, 'POM_' + parameter.toUpperCase()]))}]));
+  }
   const selectedEntry = entries.find(item => item.id === selected);
   const selectedIndex = entries.findIndex(item => item.id === selected);
-  const firstAssertion = entries.findIndex(item => item.kind === 'assertion');
-  const beforeSelected = selectedIndex >= 0 && (firstAssertion < 0 || selectedIndex <= firstAssertion);
-  const afterSelected = selectedIndex >= 0 && (firstAssertion < 0 || selectedIndex < firstAssertion);
+  const hasSelectedEntry = selectedIndex >= 0;
 
   function open(id?: string) {
     editEntry(undefined);
@@ -128,13 +165,16 @@ export function IntegratedTestEditor({project, selectedTest, revision, checkpoin
     startRecording({project: project.id, draft: draft.id, test: draft.target.test, version, insertion});
   }
 
-  function start(existing?: SavedTest, recordNew = false) {
+  function start(existing?: SavedTest, recordingName?: string) {
     void run('Creating draft', () => projectsApplication.createDraft({project: project.id, expectedRevision: revision, editor: true,
       target: existing ? {kind: 'existing', test: existing.id} :
-        {kind: 'new', test: newArtifactId(), name: 'new_test', dataset: newArtifactId(), datasetMode: 'new'}}),
+        {kind: 'new', test: newArtifactId(), name: recordingName ?? 'new_test', dataset: newArtifactId(), datasetMode: 'new'}}),
     next => {
       open(next.draft.id);
-      if (recordNew) record(next, {kind: 'append'});
+      if (recordingName !== undefined) {
+        setRecordingName(undefined);
+        record(next, {kind: 'append'});
+      }
     });
   }
 
@@ -176,7 +216,8 @@ export function IntegratedTestEditor({project, selectedTest, revision, checkpoin
     void run('Saving checkpoint', () => projectsApplication.updateDraft({kind: 'save-editor', project: project.id, draft: draft.id,
       version: checkpoint.version, changes: {operation: editOperation(test), steps: buffer.sequence, metadata: buffer.metadata,
         dataset, ...(draft.target.kind === 'new' ? {datasetMode: newDataset ? 'new' as const : 'existing' as const} : {}),
-        rebindings: buffer.rebindings, targets: buffer.targets}}), next => {
+        rebindings: buffer.rebindings, targets: buffer.targets, runtime: buffer.runtime,
+        variants: buffer.variants, columns: buffer.columns, inputColumns: buffer.inputColumns, parameters: buffer.parameters}}), next => {
       // Use the acknowledged version while the authoritative invalidation arrives.
       saveBuffer(draft.id);
       setPreviousSequence(undefined);
@@ -201,11 +242,24 @@ export function IntegratedTestEditor({project, selectedTest, revision, checkpoin
     <h3>Test editor</h3>
     <div className="shell-actions">
       <button disabled={busy || !!entry} onClick={() => start()}>New test</button>
-      <button disabled={!canRecord || busy || !!entry} onClick={() => start(undefined, true)}>New and record test</button>
+      <button disabled={!canRecord || busy || !!entry || recordingName !== undefined}
+        onClick={() => setRecordingName('')}>New and record test</button>
       <button disabled={!selectedTest || busy || !!entry} onClick={() => savedTestDraft ? open(savedTestDraft.draft.id) : start(selectedTest)}>
         {savedTestDraft ? 'Resume selected test draft' : 'Edit selected test'}
       </button>
     </div>
+    {recordingName !== undefined && <form className="shell-form" onSubmit={event => {
+      event.preventDefault();
+      const name = recordingName.trim();
+      if (name && canRecord && !busy && !entry) start(undefined, name);
+    }}>
+      <label>Test name <input autoFocus required maxLength={100} value={recordingName}
+        onChange={event => setRecordingName(event.target.value)}/></label>
+      <div className="shell-actions">
+        <button type="submit" disabled={!recordingName.trim() || !canRecord || busy || !!entry}>Start test recording</button>
+        <button type="button" disabled={busy} onClick={() => setRecordingName(undefined)}>Cancel</button>
+      </div>
+    </form>}
     {!!owned.length && <label>Open test draft <select value={checkpoint ? active : ''} disabled={busy || !!entry}
       onChange={event => open(event.target.value || undefined)}>
       <option value="">Choose a checkpoint</option>
@@ -231,7 +285,7 @@ export function IntegratedTestEditor({project, selectedTest, revision, checkpoin
     </div>}
     {draft?.capture && checkpoint && <>
       {stale && draft.capture.status === 'review' && <button disabled={busy || targetMissing} onClick={refreshBase}>Rebase draft to current project</button>}
-      <CaptureReview key={draft.capture.id} project={authoringProject} checkpoint={checkpoint}
+      <CaptureReview key={draft.capture.id} project={project} checkpoint={checkpoint}
         live={liveCapture === draft.capture.id} refresh={refresh} applied={() => captureFinished(draft.capture!.id)}/>
     </>}
     {draft && !draft.capture && checkpoint && buffer && <>
@@ -248,11 +302,13 @@ export function IntegratedTestEditor({project, selectedTest, revision, checkpoin
         <label>Recording position <select value={position} disabled={busy} onChange={event => setPosition(event.target.value)}>
           <option value="append">At end</option>
           <option value="beginning">At beginning</option>
-          <option value="before" disabled={!beforeSelected}>Before selected entry</option>
-          <option value="after" disabled={!afterSelected}>After selected entry</option>
+          <option value="before" disabled={!hasSelectedEntry}>Before selected entry</option>
+          <option value="after" disabled={!hasSelectedEntry}>After selected entry</option>
         </select></label>
+        <TestParameters parameters={declarations} columns={columns} referenced={referenced}
+          change={parameters => change({parameters})}/>
         <button disabled={!canRecord || !!dirty || !!entry || busy || stale || targetMissing || !!projectionLost ||
-          (position === 'before' && !beforeSelected) || (position === 'after' && !afterSelected)}
+          ((position === 'before' || position === 'after') && !hasSelectedEntry)}
           onClick={() => record(checkpoint, insertion)}>Record test</button>
       </div>
       <fieldset disabled={busy || targetMissing}>
@@ -262,16 +318,121 @@ export function IntegratedTestEditor({project, selectedTest, revision, checkpoin
         <label>Pytest markers <input value={buffer.markerInput ?? buffer.metadata.markers.join(', ')}
           onChange={event => change({markerInput: event.target.value,
             metadata: {...buffer.metadata, markers: event.target.value.split(',').map(item => item.trim()).filter(Boolean)}})}/></label>
-        <label>Draft dataset <select value={buffer.dataset} onChange={event => change({dataset: event.target.value})}>
+        <label>Draft dataset <select value={buffer.dataset} onChange={event => change({dataset: event.target.value, variants: null,
+          columns: undefined, inputColumns: undefined})}>
           {draft.target.kind === 'new' && <option value="">Create environment-backed dataset</option>}
           {project.datasets.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
         </select></label>
-        {variantData && <details><summary>Dataset variants ({variantData.variants.length})</summary>
-          <ul>{variantData.variants.map(variant => <li key={variant.id}>{variant.id}: {Object.entries(variant.variables)
-            .map(([name, reference]) => name + ' → ' + reference).join(', ') || 'No input bindings'}</li>)}</ul>
-        </details>}
+        <details onToggle={event => {
+          if (event.currentTarget.open && !variants.length) initializeDataset();
+        }}><summary>Dataset variants ({variants.length || 1})</summary>
+          <DatasetVariants variants={variants} columns={columns} changeColumns={columns => change({columns})}
+            change={variants => change({variants})}/>
+          {parameters.map(key => {
+            const bindings = buffer.inputColumns ?? (test?.dataset === buffer.dataset ? test.inputColumns : undefined) ?? {};
+            return <label key={key}>Column for {key} <select value={bindings[key] ?? ''} onChange={event =>
+              change({inputColumns: {...bindings, [key]: event.target.value}})}>
+              <option value="" disabled>Select a column</option>
+              {columns.map(column => <option key={column.id} value={column.id}>{column.name}</option>)}
+            </select></label>;
+          })}
+          {buffer.variants && <button onClick={() => {
+            if (variantData) change({variants: null});
+            else initializeDataset();
+          }}>Discard variant edits</button>}
+        </details>
         {!!parameters.length && <p>Parameters: {parameters.join(', ')}</p>}
       </fieldset>
+
+      {(artifact || (terminalDownload && !runtime?.artifacts.length)) && <fieldset disabled={busy || targetMissing}>
+        <legend>Download configuration</legend>
+        <DownloadAssertions key={artifact?.id ?? terminalDownload?.id} download={artifact && {...artifact, sha256Variable: validation?.sha256Variable}}
+          save={async value => {
+            if (artifact && validation && runtime) {
+              const {sha256Variable, ...profile} = value;
+              change({runtime: {artifacts: runtime.artifacts.map(item => item.id === artifact.id ?
+                {...artifact, pdf: undefined, xlsx: undefined, ...profile} : item),
+              consumers: runtime.consumers.map(item => item.id === validation.id ? {...validation, sha256Variable} : item)}});
+            } else if (terminalDownload) change({runtime: downloadArtifacts(terminalDownload.id, value)});
+            return true;
+          }}/>
+        {artifact && validation && runtime && <button onClick={() => change({runtime: {
+          artifacts: runtime.artifacts.filter(item => item.id !== artifact.id ||
+            artifactUsage({id: draft.target.test, runtime}, artifact.id).some(item => item.consumer !== validation.id)),
+          consumers: runtime.consumers.filter(item => item.id !== validation.id),
+        }})}>Remove download configuration</button>}
+      </fieldset>}
+      {(comparisons.length > 0 || (!runtime?.artifacts.length && downloads.length >= 2)) && <fieldset disabled={busy || targetMissing}>
+        <legend>Document comparison</legend>
+        {comparisons.length && runtime ? <>
+          <p>{comparisons.length} comparison checks across {runtime.artifacts.length} downloads</p>
+          <button onClick={() => {
+            const consumers = runtime.consumers.filter(item => item.kind !== 'compare');
+            const compared = new Set(comparisons.flatMap(item => [item.comparison.left.artifact, item.comparison.right.artifact]));
+            change({runtime: {consumers, artifacts: runtime.artifacts.filter(artifact => !compared.has(artifact.id) ||
+              consumers.some(consumer => consumer.kind === 'validate' && consumer.artifact === artifact.id))}});
+          }}>Remove document comparison</button>
+        </> : <DocumentComparison key={downloads.map(item => item.id).join(',')} sources={downloads}
+          apply={runtime => change({runtime})}/>}
+      </fieldset>}
+      {!!runtime?.artifacts.length && <details>
+        <summary>Artifact bindings</summary>
+        {runtime.artifacts.map(artifact => <fieldset key={artifact.id}>
+          <legend>{artifact.name}</legend>
+          <label>Artifact name <input value={artifact.name} maxLength={100} onChange={event => change({runtime: {...runtime,
+            artifacts: runtime.artifacts.map(item => item.id === artifact.id ? {...item, name: event.target.value} : item)}})}/></label>
+          <label>Producer <select value={artifact.source} onChange={event => change({runtime: {...runtime,
+            artifacts: runtime.artifacts.map(item => item.id === artifact.id ? {...item, source: event.target.value} : item)}})}>
+            {!downloads.some(item => item.id === artifact.source) && <option value={artifact.source}>Missing producer</option>}
+            {downloads.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
+          </select></label>
+          {downloads.some(item => !runtime.artifacts.some(saved => saved.source === item.id)) &&
+            <label>Copy to producer <select value="" onChange={event => {
+              const copy = duplicateRuntimeArtifact(artifact, event.target.value);
+              change({runtime: {...runtime, artifacts: [...runtime.artifacts, copy]}});
+            }}>
+              <option value="" disabled>Choose an unused download</option>
+              {downloads.filter(item => !runtime.artifacts.some(saved => saved.source === item.id))
+                .map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
+            </select></label>}
+          <button disabled={artifactUsage({id: draft.target.test, runtime}, artifact.id).length > 0}
+            onClick={() => change({runtime: {...runtime, artifacts: runtime.artifacts.filter(item => item.id !== artifact.id)}})}>
+            Remove unused artifact
+          </button>
+        </fieldset>)}
+        {runtime.consumers.map((consumer, index) => {
+          const update = (replacement: typeof consumer) => change({runtime: {...runtime,
+            consumers: runtime.consumers.map(item => item.id === consumer.id ? replacement : item)}});
+          const references = consumer.kind === 'validate' ? [{label: 'Validated artifact', id: consumer.artifact}]
+            : [{label: 'Left artifact', id: consumer.comparison.left.artifact},
+              {label: 'Right artifact', id: consumer.comparison.right.artifact}];
+          return <fieldset key={consumer.id}>
+            <legend>Consumer {index + 1}</legend>
+            {references.map(({label, id}, side) => <label key={label}>
+              {label}<select value={id} onChange={event => {
+                const artifact = event.target.value;
+                if (consumer.kind === 'validate') update({...consumer, artifact});
+                else {
+                  const key = side === 0 ? 'left' : 'right';
+                  update({...consumer, comparison: {...consumer.comparison, [key]: {...consumer.comparison[key], artifact}}});
+                }
+              }}>
+                {!runtime.artifacts.some(item => item.id === id) && <option value={id}>Missing artifact</option>}
+                {runtime.artifacts.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+              </select>
+            </label>)}
+            <label>Runs after <select value={consumer.after} onChange={event => update({...consumer, after: event.target.value})}>
+              {!expanded.some(item => item.id === consumer.after) && <option value={consumer.after}>Missing boundary</option>}
+              {expanded.map((item, position) => <option key={item.id} value={item.id}>Action {position + 1} ({item.action.action})</option>)}
+            </select></label>
+            <button onClick={() => change({runtime: {...runtime, consumers: runtime.consumers.filter(item => item.id !== consumer.id)}})}>
+              Remove consumer
+            </button>
+          </fieldset>;
+        })}
+
+      </details>}
+
 
       <fieldset disabled={busy || targetMissing}>
         <legend>Test sequence</legend>
@@ -279,7 +440,7 @@ export function IntegratedTestEditor({project, selectedTest, revision, checkpoin
         <ol ref={sequenceList} className="editor-sequence">
           {entries.map(step => <li key={step.id}>
             <label><input type="radio" name="editor-entry" checked={selected === step.id} onChange={() => select(step.id)}/>
-              {' '}{stepLabel(authoringProject, step)}</label>
+              {' '}{stepLabel(authoringProject, step, declarations)}</label>
           </li>)}
         </ol>
         <div className="shell-actions">
@@ -304,7 +465,7 @@ export function IntegratedTestEditor({project, selectedTest, revision, checkpoin
           <button onClick={() => confirmRemove('')}>Cancel entry removal</button>
         </div>}
         {entry && <TestStepForm key={[entry.step?.id, entry.insertion, entry.anchor].join('/')} project={authoringProject}
-          existing={entry.step} parameters={parameters} onCancel={closeEntry} onApply={item => {
+          existing={entry.step} parameters={parameters} declarations={declarations} onCancel={closeEntry} onApply={item => {
             const operation: SequenceOperation = entry.step ? {kind: 'replace', first: entry.step.id, last: entry.step.id}
               : entry.insertion !== 'append' && entry.anchor ? {kind: entry.insertion, anchor: entry.anchor} : {kind: 'append'};
             if (sequenceEdit(operation, [item], entry.step ? item : undefined)) {
@@ -329,10 +490,10 @@ export function IntegratedTestEditor({project, selectedTest, revision, checkpoin
           <button onClick={() => openPage()}>Open shared Pages</button>
         </div>
         {missingWorkflow && <p role="alert">One or more referenced workflows are unavailable.</p>}
-        {test?.definition.checks?.map((check, index) => <p key={index}>Check {index + 1}: {check.kind}
-          {'step' in check ? ' on action ' + check.step : ''}</p>)}
-        {test?.definition.download && <p>Terminal download validation{test.definition.download.pdf ? ' · PDF' : test.definition.download.xlsx ? ' · XLSX' : ''}</p>}
-        {test?.definition.crossDocument && <p>Cross-document validation ({test.definition.crossDocument.artifacts.length} downloads)</p>}
+        {test?.definition.checks?.map((check, index) => <p key={check.id}>Check {index + 1}: {check.kind}
+          {'source' in check ? ' on action ' + (expanded.findIndex(step => step.id === check.source) + 1) : ''}</p>)}
+        {test?.runtime?.consumers.some(item => item.kind === 'validate') && <p>Terminal download validation</p>}
+        {test?.runtime?.consumers.some(item => item.kind === 'compare') && <p>Cross-document validation ({test.runtime.artifacts.length} downloads)</p>}
         {draft.discoveries.length > 0 && <p>{draft.discoveries.length} staged page or element discoveries</p>}
         {buffer.targets.some(item => item.kind !== 'confirmed' && item.kind !== 'assigned') &&
           <p>Unresolved recording evidence remains in the checkpoint and must be reviewed before commit.</p>}
@@ -340,8 +501,8 @@ export function IntegratedTestEditor({project, selectedTest, revision, checkpoin
       {!!impact.length && <fieldset>
         <legend>Binding review</legend>
         {impact.map((item, index) => item.check === undefined
-          ? <p key={index}>Action {item.position} affects {item.label ?? 'a download binding'}. Restore that position to save the test.</p>
-          : <label key={index}>Rebind {item.label} check {item.check + 1} (previous action {item.position})
+          ? <p key={index}>Action {item.position} affects {item.label ?? 'an artifact binding'}. Repair the binding before review.</p>
+          : <label key={item.check}>Rebind {item.label} check (previous action {item.position})
             <select value={buffer.rebindings.find(binding => binding.check === item.check)?.source ??
               (buffer.rebindings.some(binding => binding.check === item.check) ? 'remove' : '')} onChange={event => {
               const next = buffer.rebindings.filter(binding => binding.check !== item.check);
@@ -357,15 +518,10 @@ export function IntegratedTestEditor({project, selectedTest, revision, checkpoin
           </label>)}
       </fieldset>}
       <div className="shell-actions">
-        <button disabled={!dirty || !!entry || outdated || stale || busy || targetMissing || Boolean(projectionLost)}
+        <button disabled={!dirty || !!entry || outdated || stale || busy || targetMissing || Boolean(projectionLost) ||
+          (!!buffer.variants && !validDatasetVariants(buffer.variants))}
           onClick={save}>Save checkpoint</button>
-        <button disabled={!!dirty || !!entry || stale || busy || draft.status === 'created'} onClick={() =>
-          void run('Validating draft', () => projectsApplication.validateDraft(project.id, draft.id, checkpoint.version),
-            () => notify({draft: draft.id, text: 'Draft validation passed.'}))}>Validate test draft</button>
-        <button disabled={!!dirty || !!entry || stale || busy || !['editing', 'review'].includes(draft.status)} onClick={() =>
-          void run('Reviewing draft', () => projectsApplication.updateDraft({kind: 'review', project: project.id, draft: draft.id,
-            version: checkpoint.version}), () => notify({draft: draft.id, text: 'Draft ready to commit.'}))}>Review test draft</button>
-        <button disabled={!!dirty || !!entry || stale || busy || draft.status !== 'ready'} onClick={() =>
+        <button disabled={!!dirty || !!entry || stale || busy || targetMissing || Boolean(projectionLost) || draft.status === 'created'} onClick={() =>
           void run('Committing test', () => projectsApplication.commitDraft({project: project.id, draft: draft.id, version: checkpoint.version,
             expectedRevision: draft.baseRevision}), response => {
             saveBuffer(draft.id);

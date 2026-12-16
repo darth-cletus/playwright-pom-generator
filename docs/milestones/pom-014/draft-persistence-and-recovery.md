@@ -25,3 +25,9 @@ Save checkpoint persists an editor update through the C store; Validate is read-
 ## Test capture recovery
 
 The test-owned checkpoint persists recording evidence through the same editor storage and lock. It coalesces transient events and acknowledges versions independently of committed catalog revision. Open captures recover only the acknowledged prefix and can enter review once the original transport has stopped. [Capture checkpoint and recovery](capture-checkpoint-and-recovery.md)
+
+## Schema v3 authoring checkpoints
+
+Test draft payloads use schema v3 within the existing checkpoint, lock and receipt envelope. Dataset columns and variants keep their UUIDs across checkpoint recovery. Parameter and input-slot column bindings, environment references and document settings persist with sequence changes on checkpoint acknowledgement. Review checks ownership and value coverage before the catalog transaction can commit. An unsupported payload is listed as unreadable. An unsupported catalog blocks mutation and preserves its stored record. Project exports contain committed definitions only.
+
+The checkpoint records a digest of the selected dataset when variant overrides are staged. Rebase compares it against the current catalog. Review validates every test consuming the edited dataset, and commit applies the new dataset and test definitions in the same catalog revision. Uncheckpointed editor changes remain volatile. [ADR-014-016](architecture-decisions.md#adr-014-016-clean-break-canonical-project-schema)

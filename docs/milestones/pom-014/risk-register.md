@@ -34,3 +34,5 @@ R02 now includes capture ownership and checkpoint-version checks. Version confli
 R-F1-01 tracks loss of legacy reports during scope consolidation. The retired IndexedDB stores remain untouched and external files stay at their original locations. The packaged browser test verifies legacy rows and authored backup contents. [Migration design](execution-history-migration-design.md)
 
 R-G-01 tracks mistaken target reuse after application changes. G requires compatible page evidence and an actually matched stable test ID for automatic shared reuse. Repeated IDs and conflicting evidence require explicit review. Shared locator repair stays user-initiated. [Discovery rules](discovery-and-reuse-design.md)
+
+Schema v2 retains unsupported stored records and requires a compatible extension version to reopen them. Shared dataset edits can affect several tests. Checkpoints record the edited dataset's digest, and commit validates the complete catalog. Pending runtime work includes interleaved download dependencies and multiple independently validated artifacts. [I milestone report](pom-014i-completion-report.md)

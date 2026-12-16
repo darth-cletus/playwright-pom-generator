@@ -1,16 +1,16 @@
 import {
-  affectedTests, emptyLibrary, id, newArtifactId, newProject, newProjectTest, pageDependents, projectLimit, readLibrary, readProject,
-  resolveSuite, testSequence, testWorkflowIds, updateSavedElement,
+  artifactReferences, copyProjectTest, emptyLibrary, id, newArtifactId, newProject, newProjectTest, pageUsage, projectLimit, projectSchemaVersion, readLibrary, readProject,
+  lowerOrderedSuite, testReferences, testSequence, testWorkflowIds, updateSavedElement, workflowUsage,
   type Project, type ProjectLibrary, type SavedPage, type SavedTest, type SavedWorkflow,
 } from '../core/project';
 import {
-  applyCaptureToDraft, applyTestSequence, createTestDraft, draftSequence, editTestDraft, prepareTestCommit, rebaseTestDraft, recoverTestDraft,
-  reviewTestDraft, serializeTestDraft, transitionTestDraft,
+  applyCaptureToDraft, applyTestSequence, createTestDraft, draftSequence, editTestDraft, prepareTestCommit, projectCapturePages, rebaseTestDraft, recoverTestDraft,
+  reviewTestDraft, serializeTestDraft, testBindingImpact, transitionTestDraft,
   type DraftDiagnostic, type DraftResult, type DraftTarget, type SequenceOperation, type TestAuthoringDraft,
 } from '../core/test-draft';
-import {identifier} from '../core/python-names';
 import {validatePageMaintenance} from '../core/page-maintenance';
-import {captureEntryId, readCaptureInsertion, readDraftCapture, type CaptureChoice, type CaptureOwner, type CaptureStart} from '../core/test-capture';
+import {captureEntryId, readCaptureInsertion, readDraftCapture, type CaptureChoice, type CaptureOwner, type CapturePage, type CaptureStart} from '../core/test-capture';
+import {liveCaptureChoices} from '../core/capture-discovery';
 import type {RecordedStep} from '../core/workflow';
 
 export interface ProjectStore {
@@ -42,6 +42,7 @@ const errorMessages: Record<ErrorCode, string> = {
 export type ApplicationError = {
   code: ErrorCode; message: string; resolution: 'retry' | 'review' | 'recover';
   expectedRevision?: number; currentRevision?: number; artifact?: string; diagnostics?: DraftDiagnostic[];
+  references?: {test?: string; workflow?: string; entry?: string; action?: string; occurrence?: string; artifact?: string; consumer?: string; path?: string}[];
 };
 export type ApplicationResult<T> = {ok: true; value: T} | {ok: false; error: ApplicationError};
 
@@ -117,11 +118,11 @@ function counter(value: unknown): value is number {
 function parseCatalog(raw: unknown) {
   if (raw === undefined) return structuredClone(emptyLibrary);
   const {authoring: _authoring, ...catalog} = object(raw);
-  if (catalog.schemaVersion !== 1) throw new CommandFailure('unsupported-schema');
+  if (catalog.schemaVersion !== projectSchemaVersion) throw new CommandFailure('unsupported-schema');
   try { return readLibrary(catalog); }
   catch { throw new CommandFailure('read-failed', {resolution: 'recover'}); }
 }
-function parseAuthoring(raw: unknown): AuthoringRecords {
+function parseAuthoring(raw: unknown, catalogRevision: number): AuthoringRecords {
   if (raw === undefined) return emptyAuthoring();
   const {schemaVersion, checkpoints, receipts} = object(raw);
   if (schemaVersion !== 1 || !Array.isArray(checkpoints) || !Array.isArray(receipts)) {
@@ -131,13 +132,22 @@ function parseAuthoring(raw: unknown): AuthoringRecords {
     if (checkpoints.length > maxDrafts || receipts.length > maxReceipts) throw Error();
     const parsed = receipts.map(value => {
       const {id: key, project, test, version, revision} = object(value);
-      if (!counter(version) || !counter(revision)) throw Error();
+      if (!counter(version) || !counter(revision) || revision === 0 || revision > catalogRevision) throw Error();
       return {id: id(key), project: id(project), test: id(test), version, revision};
     });
-    if (new Set(parsed.map(receipt => receipt.id)).size !== parsed.length) throw Error();
+    // A commit exchanges exactly one checkpoint for a receipt under the same draft ID.
+    const keys = new Set(parsed.map(receipt => receipt.id));
+    if (keys.size !== parsed.length) throw Error();
+    for (const checkpoint of checkpoints) {
+      const key = object(checkpoint).id;
+      if (typeof key !== 'string') continue; // Unaddressable drafts stay in the unreadable inventory.
+      if (keys.has(key)) throw Error();
+      keys.add(key);
+    }
     return {schemaVersion: 1, checkpoints, receipts: parsed};
   } catch {
-    throw new CommandFailure('recovery-required', {resolution: 'recover'});
+    throw new CommandFailure('recovery-required', {resolution: 'recover',
+      message: 'Stored draft or commit records are inconsistent. Preserve the local data and export the readable project before recovery.'});
   }
 }
 
@@ -169,7 +179,7 @@ function applyCatalog(library: ProjectLibrary, command: ProjectCommand): Project
   if (command.kind === 'create-project') return createProject(library, newProject(command.name));
   if (command.kind === 'import-project') {
     const backup = object(command.backup);
-    if (backup.schemaVersion !== 1) throw new CommandFailure('unsupported-schema');
+    if (backup.schemaVersion !== projectSchemaVersion) throw new CommandFailure('unsupported-schema');
     return createProject(library, {...readProject(backup.project), id: newArtifactId()});
   }
   if (command.kind === 'select-project') {
@@ -203,12 +213,17 @@ function applyCatalog(library: ProjectLibrary, command: ProjectCommand): Project
     }
     case 'duplicate-test': {
       const test = getArtifact(project.tests, command.test);
-      const copy = {...test, id: newArtifactId(), definition: {...test.definition, name: identifier(command.name)}};
+      const copy = copyProjectTest(test, command.name);
       return replaceProject(library, {...project, tests: [...project.tests, copy]});
     }
-    case 'delete-test':
-      getArtifact(project.tests, command.test);
+    case 'delete-test': {
+      const test = getArtifact(project.tests, command.test);
+      const suites = project.suites.filter(suite => suite.tests.includes(test.id));
+      if (suites.length) throw new CommandFailure('invalid', {artifact: test.id,
+        references: suites.map(suite => ({test: test.id, artifact: suite.id, path: 'suite.tests'})),
+        message: 'Remove the test from its suites before deleting it.'});
       return replaceProject(library, {...project, tests: project.tests.filter(item => item.id !== command.test)});
+    }
     case 'save-page':
       if (command.maintenance) {
         try {validatePageMaintenance(project, command.page);}
@@ -217,21 +232,44 @@ function applyCatalog(library: ProjectLibrary, command: ProjectCommand): Project
       return replaceProject(library, {...project, pages: saveArtifact(project.pages, command.page)});
     case 'delete-page':
       getArtifact(project.pages, command.page);
+      assertUnusedPage(project, command.page);
       return replaceProject(library, {...project, pages: project.pages.filter(item => item.id !== command.page)});
-    case 'save-workflow':
-      return replaceProject(library, {...project, workflows: saveArtifact(project.workflows, command.workflow)});
-    case 'delete-workflow':
+    case 'save-workflow': {
+      const next = {...project, workflows: saveArtifact(project.workflows, command.workflow)};
+      const uses = workflowUsage(project, command.workflow.id);
+      const affected = project.tests.filter(test => uses.some(use => use.test === test.id)).flatMap(test =>
+        testBindingImpact(project, test, testSequence(test), next).map(impact => ({test: test.id, workflow: command.workflow.id,
+          occurrence: impact.occurrence, artifact: impact.artifact ?? impact.check, consumer: impact.consumer, path: impact.kind})));
+      if (affected.length) {
+        throw new CommandFailure('invalid', {artifact: affected[0].artifact ?? affected[0].consumer ?? affected[0].test,
+          references: affected, message: 'Resolve the dependent test bindings before saving this workflow.'});
+      }
+      return replaceProject(library, next);
+    }
+    case 'delete-workflow': {
       getArtifact(project.workflows, command.workflow);
+      const references = workflowUsage(project, command.workflow);
+      if (references.length) throw new CommandFailure('invalid', {artifact: command.workflow, references,
+        message: 'Remove or replace the workflow invocations before deleting this workflow.'});
       return replaceProject(library, {...project, workflows: project.workflows.filter(item => item.id !== command.workflow)});
+    }
     case 'remove-element':
     case 'repair-locator': {
       const page = getArtifact(project.pages, command.page);
       getArtifact(page.model.elements, command.element);
+      if (command.kind === 'remove-element') assertUnusedPage(project, page.id, command.element);
       const replacement = command.kind === 'repair-locator' ? updateSavedElement(page, command.element, command.replacement)
         : {...page, model: {...page.model, elements: page.model.elements.filter(item => item.id !== command.element)}};
       return replaceProject(library, {...project, pages: saveArtifact(project.pages, replacement)});
     }
   }
+}
+
+function assertUnusedPage(project: Project, page: string, element?: string) {
+  const usage = pageUsage(project, page, element);
+  if (usage.workflows.length || usage.tests.length) throw new CommandFailure('invalid', {artifact: element ?? page,
+    references: [...usage.references, ...usage.workflowReferences],
+    message: 'Remove or replace the page and element references before deleting the saved target.'});
 }
 
 function readCheckpoint(library: ProjectLibrary, value: unknown): DraftCheckpoint {
@@ -276,11 +314,20 @@ function validateDraft(library: ProjectLibrary, draft: TestAuthoringDraft) {
   return unwrap(reviewTestDraft(library, reviewing), library, draft);
 }
 
-async function editorBase(project: Project, test: SavedTest) {
-  const dependencies = new Set(testWorkflowIds(test));
-  const scope = {test, workflows: project.workflows.filter(item => dependencies.has(item.id))};
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(scope)));
+async function revisionDigest(value: unknown) {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(value)));
   return Array.from(new Uint8Array(digest), value => value.toString(16).padStart(2, '0')).join('');
+}
+
+function editorBase(project: Project, test: SavedTest) {
+  const dependencies = new Set(testWorkflowIds(test));
+  const scope = {test, workflows: project.workflows.filter(item => dependencies.has(item.id)).map(({id, steps}) => ({id, steps}))};
+  return revisionDigest(scope);
+}
+
+function variantBase(project: Project, draft: TestAuthoringDraft) {
+  const dataset = draft.target.dataset ?? project.tests.find(test => test.id === draft.target.test)?.dataset;
+  return revisionDigest(project.datasets.find(item => item.id === dataset) ?? null);
 }
 
 export function projectApplication(store: ProjectStore) {
@@ -298,7 +345,8 @@ export function projectApplication(store: ProjectStore) {
   }
   async function snapshot() {
     const raw = await load();
-    return {library: parseCatalog(raw), authoring: parseAuthoring(object(raw).authoring)};
+    const library = parseCatalog(raw);
+    return {library, authoring: parseAuthoring(object(raw).authoring, library.revision)};
   }
   function run<T>(work: (state: Awaited<ReturnType<typeof snapshot>>) => Promise<T>, signal?: AbortSignal) {
     let acquired = false;
@@ -317,7 +365,12 @@ export function projectApplication(store: ProjectStore) {
   async function persist(library: ProjectLibrary, authoring: AuthoringRecords) {
     const record = {...library, authoring};
     try { await store.write(record); }
-    catch { throw new CommandFailure('persistence-failed', {resolution: 'retry'}); }
+    catch (error) {
+      const quota = error instanceof Error && (error.name === 'QuotaExceededError' || /quota[_ ]?bytes|quota exceeded/i.test(error.message));
+      throw new CommandFailure('persistence-failed', quota
+        ? {resolution: 'review', message: 'Local storage quota exceeded. Free space or reduce the change before retrying.'}
+        : {resolution: 'retry'});
+    }
   }
   function checked(library: ProjectLibrary, authoring: AuthoringRecords, project: string, draft: string, version?: number) {
     const index = authoring.checkpoints.findIndex(value => object(value).id === draft);
@@ -328,6 +381,7 @@ export function projectApplication(store: ProjectStore) {
     return {index, checkpoint};
   }
   async function saveDraft(library: ProjectLibrary, authoring: AuthoringRecords, draft: TestAuthoringDraft, version: number, index: number) {
+    if (!counter(version)) throw new CommandFailure('capacity');
     const serialized = unwrap(serializeTestDraft(draft), library, draft);
     const body: CheckpointBody = {id: draft.id, version, serialized};
     const checkpoints = [...authoring.checkpoints];
@@ -355,17 +409,32 @@ export function projectApplication(store: ProjectStore) {
       const project = getProject(library, projectId);
       const test = getArtifact(project.tests, testId);
       const dataset = getArtifact(project.datasets, test.dataset);
-      const suite = resolveSuite(project, {name: 'current_test', tests: [testId]});
-      return {revision: library.revision, test, dataset, sequence: testSequence(test), workflows: testWorkflowIds(test),
-        steps: suite.cases[0].workflow.steps, suites: project.suites.filter(item => item.tests.includes(test.id)).map(item => item.id)};
+      const suite = lowerOrderedSuite(project, {name: 'current_test', tests: [testId]});
+      return {revision: library.revision, test, dataset, sequence: testSequence(test), artifacts: artifactReferences(test), workflows: testWorkflowIds(test),
+        steps: suite.cases[0].operations.flatMap(op => 'action' in op ? [op.action] : []), suites: project.suites.filter(item => item.tests.includes(test.id)).map(item => item.id)};
     }, 'read-failed'),
     page: (projectId: string, pageId: string, elementId?: string) => result(async () => {
       const library = parseCatalog(await load());
       const project = getProject(library, projectId);
       const page = getArtifact(project.pages, pageId);
       const element = elementId === undefined ? undefined : getArtifact(page.model.elements, elementId);
-      return {revision: library.revision, page, element, workflows: pageDependents(project, pageId, elementId).map(item => item.id),
-        tests: affectedTests(project, pageId, elementId).map(item => item.id)};
+      const usage = pageUsage(project, pageId, elementId);
+      return {revision: library.revision, page, element, workflows: usage.workflows.map(item => item.id),
+        tests: usage.tests.map(item => item.id)};
+    }, 'read-failed'),
+    dependencies: (projectId: string, testId: string, draftId?: string) => result(async () => {
+      const {library, authoring} = await snapshot();
+      const project = getProject(library, projectId);
+      if (draftId === undefined) return testReferences(project, getArtifact(project.tests, testId));
+      const {checkpoint: {draft}} = checked(library, authoring, projectId, draftId);
+      if (draft.target.test !== testId) throw new CommandFailure('missing-artifact', {artifact: draftId});
+      const test = project.tests.find(item => item.id === testId);
+      const sequence = unwrap(draftSequence(project, draft), library, draft);
+      return testReferences(project, {id: testId, sequence, runtime: draft.runtime ?? test?.runtime,
+        dataset: draft.target.dataset ?? test?.dataset ?? '', inputColumns: draft.inputColumns ??
+          (draft.target.dataset === undefined || draft.target.dataset === test?.dataset ? test?.inputColumns : undefined),
+        parameters: draft.parameters ?? test?.parameters,
+        definition: test?.definition ?? {name: '', markers: []}});
     }, 'read-failed'),
     createDraft: (request: {project: string; expectedRevision: number; target: DraftTarget; operation?: SequenceOperation; editor?: boolean}, signal?: AbortSignal) =>
       run(async ({library, authoring}) => {
@@ -392,19 +461,29 @@ export function projectApplication(store: ProjectStore) {
       let next: TestAuthoringDraft;
       switch (command.kind) {
         case 'begin-editing': next = unwrap(transitionTestDraft(draft, 'editing'), library, draft); break;
-        case 'edit': next = unwrap(editTestDraft(draft, command.changes), library, draft); break;
+        case 'edit': {
+          if (command.changes.runtime !== undefined || command.changes.variants !== undefined ||
+            command.changes.columns !== undefined || command.changes.inputColumns !== undefined) {
+            checkRevision(draft.baseRevision, library.revision, 'revision-conflict');
+          }
+          next = unwrap(editTestDraft(draft, command.changes), library, draft);
+          break;
+        }
         case 'save-editor': {
           checkRevision(draft.baseRevision, library.revision, 'revision-conflict');
           const editing = draft.status === 'editing' ? draft : unwrap(transitionTestDraft(draft, 'editing'), library, draft);
           next = unwrap(editTestDraft(editing, command.changes), library, draft);
-          if (!next.editorBase && draft.target.kind === 'existing') {
-            const project = getProject(library, draft.project);
-            next.editorBase = await editorBase(project, getArtifact(project.tests, draft.target.test));
-          }
+          validateDraft(library, next);
           break;
         }
         case 'rebase': {
           let operation = command.operation;
+          if ((draft.variants || draft.columns) && draft.variantBase !== await variantBase(getProject(library, draft.project), draft)) {
+            throw new CommandFailure('revision-conflict', {
+              message: 'The edited dataset changed. Inspect the retained checkpoint before starting a fresh edit.',
+              expectedRevision: draft.baseRevision, currentRevision: library.revision,
+            });
+          }
           if (draft.editorBase) {
             const project = getProject(library, draft.project), test = getArtifact(project.tests, draft.target.test);
             if (draft.editorBase !== await editorBase(project, test)) throw new CommandFailure('revision-conflict', {
@@ -416,7 +495,22 @@ export function projectApplication(store: ProjectStore) {
           next = unwrap(rebaseTestDraft(library, draft, operation), library, draft);
           break;
         }
-        case 'review': next = validateDraft(library, draft); break;
+        case 'review': {
+          next = validateDraft(library, draft);
+          if ((next.variants || next.columns) && !next.variantBase) {
+            next.variantBase = await variantBase(getProject(library, draft.project), next);
+          }
+          break;
+        }
+      }
+      if (!next.editorBase && draft.target.kind === 'existing' &&
+        (command.kind === 'save-editor' || (command.kind === 'edit' && command.changes.runtime !== undefined))) {
+        const project = getProject(library, draft.project);
+        next.editorBase = await editorBase(project, getArtifact(project.tests, draft.target.test));
+      }
+      if ((command.kind === 'edit' || command.kind === 'save-editor') &&
+        (command.changes.variants !== undefined || command.changes.columns !== undefined)) {
+        next.variantBase = next.variants || next.columns ? await variantBase(getProject(library, draft.project), next) : undefined;
       }
       return saveDraft(library, authoring, next, checkpoint.version + 1, index);
     }, signal),
@@ -438,13 +532,17 @@ export function projectApplication(store: ProjectStore) {
       const owner: CaptureOwner = {id: capture.id, project: draft.project, draft: draft.id, test: draft.target.test, version: saved.version};
       return owner;
     }, signal),
-    checkpointCapture: (owner: CaptureOwner, steps: RecordedStep[], terminal: boolean) => run(async ({library, authoring}) => {
+    checkpointCapture: (owner: CaptureOwner, steps: RecordedStep[], terminal: boolean, pages?: CapturePage[]) => run(async ({library, authoring}) => {
       const {index, checkpoint} = checked(library, authoring, owner.project, owner.draft);
       const {draft} = checkpoint;
       if (draft.target.test !== owner.test || draft.capture?.id !== owner.id) {
         throw new CommandFailure('draft-conflict', {message: 'The capture is no longer open for checkpoint updates.'});
       }
-      const capture = readDraftCapture({...draft.capture, steps, status: terminal ? 'review' : 'open'});
+      const capture = readDraftCapture({...draft.capture, steps, ...(pages && {pages}), status: terminal ? 'review' : 'open'});
+      if (capture.pages && library.projects.some(item => item.id === draft.project)) {
+        const {project} = unwrap(projectCapturePages(getProject(library, draft.project), draft, capture), library, draft);
+        capture.choices = liveCaptureChoices(project, capture);
+      }
       if (checkpoint.version === owner.version + 1 && JSON.stringify(capture) === JSON.stringify(draft.capture)) return checkpoint;
       checkRevision(owner.version, checkpoint.version, 'draft-conflict');
       if (draft.capture.status !== 'open') {
@@ -458,7 +556,7 @@ export function projectApplication(store: ProjectStore) {
       })) {
         throw new CommandFailure('draft-conflict', {message: 'The new checkpoint does not extend the acknowledged capture.'});
       }
-      if (!terminal && JSON.stringify(acknowledged) === JSON.stringify(capture.steps)) return checkpoint;
+      if (!terminal && JSON.stringify(capture) === JSON.stringify(draft.capture)) return checkpoint;
       return saveDraft(library, authoring, {...draft, capture}, checkpoint.version + 1, index);
     }),
     reviewCapture: (request: {project: string; draft: string; version: number; capture: string},
@@ -469,8 +567,14 @@ export function projectApplication(store: ProjectStore) {
       checkRevision(request.version, checkpoint.version, 'draft-conflict');
       if (draft.capture?.id !== request.capture) throw new CommandFailure('missing-artifact');
       if (action.kind === 'discard') return saveDraft(library, authoring, {...draft, capture: undefined}, checkpoint.version + 1, index);
-      if (action.kind === 'finish') return saveDraft(library, authoring, {...draft, capture: {...draft.capture, status: 'review'}},
-        checkpoint.version + 1, index);
+      if (action.kind === 'finish') {
+        const capture = {...draft.capture, status: 'review' as const};
+        if (capture.pages) {
+          const {project} = unwrap(projectCapturePages(getProject(library, draft.project), draft, capture), library, draft);
+          capture.choices = liveCaptureChoices(project, capture);
+        }
+        return saveDraft(library, authoring, {...draft, capture}, checkpoint.version + 1, index);
+      }
       if (!('choices' in action) || draft.capture.status !== 'review') throw new CommandFailure('invalid');
       const capture = readDraftCapture({...draft.capture, choices: action.choices});
       const candidate = {...draft, capture};
@@ -495,7 +599,9 @@ export function projectApplication(store: ProjectStore) {
         if (authoring.receipts.some(item => item.id === request.draft)) throw new CommandFailure('invalid');
         if (!authoring.checkpoints.some(item => object(item).id === request.draft)) return {discarded: false};
         const {index, checkpoint} = checked(library, authoring, request.project, request.draft, request.version);
-        if (checkpoint.draft.capture) throw new CommandFailure('invalid', {message: 'Discard the pending capture before discarding this draft.'});
+        if (checkpoint.draft.capture && library.projects.some(project => project.id === checkpoint.draft.project)) {
+          throw new CommandFailure('invalid', {message: 'Discard the pending capture before discarding this draft.'});
+        }
         unwrap(transitionTestDraft(checkpoint.draft, 'discarded'), library, checkpoint.draft);
         await persist(library, {...authoring, checkpoints: authoring.checkpoints.filter((_, position) => position !== index)});
         return {discarded: true};
@@ -522,7 +628,8 @@ export function projectApplication(store: ProjectStore) {
         }
         const {index, checkpoint} = checked(library, authoring, request.project, request.draft, request.version);
         checkRevision(request.expectedRevision, library.revision, 'revision-conflict');
-        const prepared = unwrap(prepareTestCommit(library, checkpoint.draft), library, checkpoint.draft);
+        const ready = checkpoint.draft.status === 'ready' ? checkpoint.draft : validateDraft(library, checkpoint.draft);
+        const prepared = unwrap(prepareTestCommit(library, ready), library, ready);
         const next = readLibrary({...replaceProject(library, prepared.project), revision: prepared.expectedRevision + 1});
         const receipt: CommitReceipt = {id: prepared.draftId, project: request.project, test: prepared.testId,
           revision: next.revision, version: request.version};

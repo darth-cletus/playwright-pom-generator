@@ -15,6 +15,7 @@ export function DraftRecovery({project, inventory, orphaned, refresh, resume}: {
   const request = useRef(0);
   const drafts = [...inventory.recoverable.filter(item => item.draft.project === project?.id), ...orphaned];
   const checkpoint = drafts.find(item => item.draft.id === selected);
+  const orphanedWithCapture = !!checkpoint?.draft.capture && orphaned.some(item => item.draft.id === selected);
   const currentResult = result?.draft === selected && result?.version === checkpoint?.version ? result : undefined;
 
   const name = (target: typeof drafts[number]['draft']['target']) => target.kind === 'new' ? target.name
@@ -80,6 +81,7 @@ export function DraftRecovery({project, inventory, orphaned, refresh, resume}: {
         <button disabled={pending || checkpoint.draft.status === 'created'} onClick={() => void run(false)}>Validate checkpoint</button>
         <button disabled={pending} onClick={() => confirm(true)}>Discard checkpoint</button>
         {confirmation && <>
+          {orphanedWithCapture && <p>Discarding this checkpoint also discards its recording.</p>}
           <button disabled={pending} onClick={() => void run(true)}>Confirm checkpoint discard</button>
           <button disabled={pending} onClick={() => confirm(false)}>Cancel discard</button>
         </>}

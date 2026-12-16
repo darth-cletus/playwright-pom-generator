@@ -55,8 +55,10 @@ def workflow_page():
     )
     print(result.stdout)
     print(result.stderr, file=sys.stderr)
-    if expected in {"recorded", "popup", "spa", "discovery", "passing"}:
-        expected_count = {"discovery": 3, "passing": 4}.get(expected, 1)
+    if expected in {"recorded", "popup", "spa", "discovery", "passing", "live-pages"}:
+        expected_count = {"discovery": 3, "passing": 4, "live-pages": 2}.get(
+            expected, 1
+        )
         cases = parse(root / "report.xml").findall(".//testcase")
         assert len(cases) == expected_count
         assert all(len(case) == 0 for case in cases)
@@ -66,6 +68,8 @@ def workflow_page():
         assert result.returncode == 0 and "3 passed" in result.stdout
     elif expected == "passing":
         assert result.returncode == 0 and "4 passed" in result.stdout
+    elif expected == "live-pages":
+        assert result.returncode == 0 and "2 passed" in result.stdout
     elif expected == "wrong":
         assert result.returncode == 1 and "3 failed, 1 passed" in result.stdout
         assert "to_have_text" in result.stdout

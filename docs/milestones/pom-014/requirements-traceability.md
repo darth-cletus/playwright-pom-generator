@@ -800,3 +800,189 @@ The [verification report](automatic-discovery-verification.md) distinguishes bro
 | G-E2E-038 | Verify supported recording-limit behavior. | Implemented and verified | Packaged discovery and retained Chromium scenarios | Dedicated browser evidence |
 | G-E2E-039 | Verify responsive and keyboard-accessible discovery review. | Implemented and verified | Packaged discovery and retained Chromium scenarios | Dedicated browser evidence |
 | G-E2E-040 | Verify the exact packaged extension candidate. | Implemented and verified | Packaged discovery and retained Chromium scenarios | Dedicated browser evidence |
+
+## POM-014H workspace acceptance
+
+H.1 through H.10 are covered by the workspace architecture, lifecycle and the acceptance matrix. ARCH-001 through ARCH-012 continue in the [H comparison](graph-analysis/milestone-comparisons/pom-014h.md).
+
+| ID | Scenario | Status | Evidence | Coverage note |
+| --- | --- | --- | --- | --- |
+| H-AT-001 | Open page object workspace | Implemented and verified | Focused exact-package Pages journey | Committed pages are displayed for the active project. |
+| H-AT-002 | Create page manually | Implemented and verified | Focused exact-package Pages journey | Valid page is committed and available to test authoring. |
+| H-AT-003 | Edit page | Implemented and verified | Focused exact-package Pages journey | Metadata changes persist without changing page identity. |
+| H-AT-004 | Create element manually | Implemented and verified | Focused exact-package Pages journey | Element is associated with the correct page. |
+| H-AT-005 | Edit element | Implemented and verified | Focused exact-package Pages journey | Changes persist without breaking existing references. |
+| H-AT-006 | Rename referenced page | Implemented and verified | Retained packaged editor and project regression | Referencing tests remain valid. |
+| H-AT-007 | Rename referenced element | Implemented and verified | Focused exact-package Pages journey | Referencing tests remain valid. |
+| H-AT-008 | Update shared locator | Implemented and verified | Focused exact-package Pages journey | Referencing tests use the updated locator. |
+| H-AT-009 | Validate unique locator | Implemented and verified | Focused exact-package Pages journey | Exactly one matching element is reported. |
+| H-AT-010 | Validate ambiguous locator | Implemented and verified | Focused exact-package Pages journey | Multiple matches are reported accurately. |
+| H-AT-011 | Validate missing locator | Implemented and verified | Focused exact-package Pages journey | Zero matches are reported accurately. |
+| H-AT-012 | Discover new page | Implemented and verified | Retained packaged editor and project regression | Page is proposed and committed only after approval. |
+| H-AT-013 | Discover existing page | Implemented and verified | Focused exact-package Pages journey | Compatible existing page is reused. |
+| H-AT-014 | Discover existing element | Implemented and verified | Focused exact-package Pages journey | Compatible existing element is reused. |
+| H-AT-015 | Extend existing page | Implemented and verified | Focused exact-package Pages journey | Approved new elements are added without duplicating the page. |
+| H-AT-016 | Resolve ambiguous discovery | Implemented but not verified | Scan conflict review and shared discovery regression | The workspace blocks conflicting additions and supports exclusion or explicit locator repair. A dedicated workspace ambiguity browser case remains open. |
+| H-AT-017 | Cancel discovery | Implemented and verified | Focused exact-package Pages journey | Committed catalog remains unchanged. |
+| H-AT-018 | Inspect artifact usage | Implemented and verified | Focused exact-package Pages journey | Referencing tests and relevant steps are identified. |
+| H-AT-019 | Delete unreferenced element | Implemented and verified | Focused exact-package Pages journey | Element is removed safely. |
+| H-AT-020 | Delete referenced element | Implemented and verified | Focused exact-package Pages journey | Invalid deletion is prevented. |
+| H-AT-021 | Delete unreferenced page | Implemented and verified | Focused exact-package Pages journey | Page and owned artifacts are handled consistently. |
+| H-AT-022 | Delete referenced page | Implemented and verified | Focused exact-package Pages journey | Invalid deletion is prevented. |
+| H-AT-023 | Create conflicting artifact | Implemented and verified | Project application and catalog boundary tests | Conflict is surfaced and invalid commit is prevented. No dedicated H browser assertion. |
+| H-AT-024 | Navigate from test to element | Implemented and verified | Focused exact-package Pages journey | Correct workspace artifact is selected. |
+| H-AT-025 | Maintain artifact during test authoring | Implemented and verified | Focused exact-package Pages journey | Unrelated test draft changes are preserved. |
+| H-AT-026 | Encounter stale revision | Implemented and verified | Project application and catalog boundary tests | Conflict is handled without silent data loss. No dedicated H browser assertion. |
+| H-AT-027 | Reopen workspace | Implemented and verified | Focused exact-package Pages journey | Committed changes remain available. |
+| H-AT-028 | Restart extension | Implemented and verified | Retained packaged editor and project regression | Committed page objects remain available. |
+| H-AT-029 | Switch projects | Implemented and verified | Retained packaged editor and project regression | Page object catalogs remain isolated. |
+| H-AT-030 | Generate Python after maintenance | Implemented and verified | Focused exact-package Pages journey | Generated page objects and tests reflect committed changes. |
+| H-AT-031 | Execute generated pytest suite externally | Implemented and verified | Focused exact-package Pages journey | Generated tests execute successfully without workflows. |
+| H-AT-032 | Import external JUnit results | Superseded | External JUnit XML from maintained workflow-free pytest | ADR-014-015 keeps result import outside the extension. |
+| H-AT-033 | Simulate failed catalog mutation | Implemented and verified | Project application and catalog boundary tests | No partial changes or dangling references are persisted. No dedicated H browser assertion. |
+| H-AT-034 | Inspect uncommitted test discoveries | Implemented and verified | Project application and catalog boundary tests | Draft discoveries do not appear as committed workspace artifacts. No dedicated H browser assertion. |
+| H-AT-035 | Complete workspace-only maintenance journey | Implemented and verified | Focused exact-package Pages journey | No test or workflow creation is required. |
+
+## POM-014I schema v2 evidence
+
+| Scope | Status | Evidence and limits |
+| --- | --- | --- |
+| I-001 through I-011, I-016 through I-028 | Implemented in the current editor and generator | Explicit sequence placement, stable shared references and occurrence-targeted checks. Project, draft and application tests distinguish compatible edits from incompatible source replacement. Dedicated Chromium verifies intermediate positive and negative behavior and stable targeting after insertion. |
+| I-012 through I-015 | Superseded | ADR-014-016 replaces historical conversion with current-schema validation and unsupported-version rejection. |
+| I-029 through I-049 | Partial | Stable producer references, terminal integrity, PDF label and XLSX cell controls, and structured scalar cross-document authoring. Existing worker and external generated regression cover advanced selectors and comparisons. Arbitrary interleaving and the complete structured document editor are pending. |
+| I-050 through I-066 | Partial | Typed test parameter UUIDs, action and browser assertion bindings, environment-backed variant edits and dataset column mappings. Generated sync and async pytest verified with two typed variants. Dataset column and variant IDs, defaults and additional bindings remain open. |
+| I-067 through I-077 | Partial | Existing application validation and revision enforcement plus checkpointed typed parameters, variants and document settings. Recovery and atomic catalog updates have dedicated application evidence. Diagnostics and artifact ordering coverage remain incomplete. |
+| I-078 through I-083 | Regression and dedicated evidence | Generated sync and async tests, external JUnit, and the document workers are exercised externally. Runtime values remain environment-backed. |
+| I-084 and I-085 | Partial | Common assertion, dataset and document edits use the integrated draft. Focused Chromium checks cover PDF and XLSX controls at 280, 340 and 480 px. Advanced controls and the full accessibility journey remain open. |
+| I-086 | Working-tree evidence | The extracted, hash-identified working-tree ZIP was used for Chromium verification. A clean-commit release artifact requires commit authorization. |
+
+The mandatory end-to-end scenario remains open. [Capability inventory](assertion-data-capability-inventory.md) ? [Milestone report](pom-014i-completion-report.md)
+
+## POM-014X engineering credit
+
+| Phase | Implemented and verified engineering scope | Remaining X responsibility |
+| --- | --- | --- |
+| X.1 | Bounded Graphify analysis verified against source, targeted Git and source discovery, concise context, baseline retrieval | Assess the current architecture and identify actual consolidation targets. |
+| X.8 | Structured reporters, compact passing output, failure groups, progressive inspection, anomaly qualification, targeted verification, evidence retention and output measurements | Qualify regression and acceptance of the future X implementation. |
+| X.9 | Best-effort redaction for model-facing diagnostics, engineering-tool and evidence exclusion, release verifier integration and exact-package workflow | Product security and formal clean-commit release qualification. |
+| X.10 | Repository engineering policy, completion reporting, authoritative current-state ownership and run-ID evidence | Qualify the X changes and deliver their handoff. |
+
+Credit applies to the listed engineering scope. POM-014X has not begun. [POM-ENG-001 qualification](../../engineering/token-efficiency/te-d-qualification.md)
+
+## POM-014X.1 remaining requirements
+
+This assessment overlay records current dispositions for the remaining I-N scope. It retains historical qualification and earlier statuses for provenance. The original X phase references below remain traceable. X.2 now delivers the X.3 contracts and X.6 delivers the X.7 parity work. X.8–X.10 use a shared qualification slice with distinct product gates. [Revised delivery sequence](implementation-roadmap.md#pom-014x-implementation-order)
+
+| Scope | Current classification and evidence | Remaining gate |
+| --- | --- | --- |
+| I: 014-TA-03 ordered actions and assertions | Implemented and verified for browser assertions. Tests cover intermediate checks, insertion and portable lowering. Document placement is partial. | X.4 artifact execution order. |
+| I: 014-AS-01 in-recording assertions | Partial. Last-target visibility recording and the post-capture sequence editor are available. | Broader in-recording authoring needs parity evidence if it stays in scope. |
+| I: 014-AS-10 browser-to-document operands | Missing. Browser expectations and document extraction have separate value and target contracts. | X.4 witnessed producer/consumer and operand semantics. |
+| I: 014-AS-11 cross-document comparisons | Implemented and verified for terminal comparisons through generated pytest. Structured scalar editing exists. Broader structured authoring and interleaving are partial. | X.4 ordering and X.7 controls. |
+| I: I-012 through I-015 historical conversion | Superseded by ADR-014-016. Safe unsupported-version rejection is verified at the app boundary. | Verify rejection in current-schema backup/recovery. |
+| I: I-029 through I-049 artifacts, worker and comparison scope | Partial. Stable source references and current PDF/XLSX/cross-document workers are verified. Multiple independent validations and arbitrary interleaving depend on canonical producers and consumers. | X.2-X.4 identity, validation and execution, then X.7 UI and X.8 combined acceptance. |
+| I: I-050 through I-066 typed data scope | Partial. Typed browser inputs and expectations with environment-backed variants are verified. Stable column and variant IDs, defaults, optional values and remaining consumers are missing. | X.2-X.4 and X.7. |
+| I: I-067 through I-077 authoring integrity | Partial. Revision checks, atomic commit and checkpoint recovery have domain and application evidence. Shared dependency explanations and final artifact order rules remain open. | X.3 validation and X.5 recovery. |
+| I: I-078 through I-083 execution boundary | Implemented and verified for supported profiles, external pytest/JUnit and value-blind capture. | Broader scope depends on X.4 and X.8. |
+| I: I-084 through I-086 workflow parity and qualification | Partial. Key forms have responsive Chromium evidence. Exact current working-tree verification passed. Clean-commit package and the combined journey remain open. | X.7-X.10. |
+| J: 014-PR-03 active project | Implemented and verified for the shared shell, project switching and revision-aware workspaces. | Retain the tested ownership boundary. |
+| J: 014-PR-06 saving | Partial. Committed operations and acknowledged checkpoints persist. Unacknowledged editor/capture work can remain volatile. | X.5 save and interruption policy. |
+| J: 014-PR-08 existing page import | Implemented but insufficiently verified in the dedicated fresh-install page-import journey. The UI and reader exist. | X.5/X.8 prove individual page import and isolation. |
+| J: 014-PR-09 unsaved changes | Partial. Integrated draft buffer and advanced JSON editor have separate dirty-state handling. | X.5/X.7 verify conflict and navigation parity. |
+| J: 014-PR-11 recover interrupted work | Implemented and verified for acknowledged test drafts and capture prefixes, explicit rebase and lost acknowledgements. Quota, fault breadth and full backup/restore are partial. Historical draft conversion is obsolete. | X.5 recovery qualification. |
+| K: 014-GE-03 reuse generated page objects | Partial. Shared authored pages supply current locators, while lowering and rendered modules remain test-specific. | X.6 plan ownership and reuse with output equivalence. |
+| K: 014-GE-06 pytest framework integration | Implemented and verified for the supported synchronous existing fixture. Broader fixture discovery and compatibility are partial. | Preserve supported behavior through X.4 and X.6. |
+| K: 014-GE-09 external changes | Static reviewed Python comparison is implemented, but project-output conflict detection is missing. | X.6 compare selected committed exports to an explicit baseline with read-only preflight. |
+| L: authoring consolidation | Duplicated draft/portable controls and alternate direct write paths remain. Legacy catalog conversion and schema-v1 project-reader support are obsolete. Portable execution and workflows still have active capabilities. | X.7 retire callers after parity, and retain the portable boundary. |
+| M: E2E-001-003, 005-010, 012-019, 021-022, 025 | Implemented and verified at existing scenario scope across workflow-free discovery, catalog maintenance, editing, executable exports and value-blind capture. The 51 product IDs assigned M in the structured trace retain their existing verified scope. | X.8 combine the journey with the new typed and artifact requirements. |
+| M: E2E-004, 011, 020, 023-024 | Partial or insufficiently verified as an integrated journey. Baseline covers capture assertion visibility, acknowledged restart recovery, imported-project execution and individual tab/popup/frame behavior. | X.5/X.8 cover fresh install, suspension and combined scope with current semantics. |
+| M: E2E-026 | Dependent on X.6 project-output comparison. | X.8 prove read-only conflict detection and preservation of manual changes. |
+| N: candidate reproducibility, exact regression and integrity | Working-tree scope verified, including members and SHA-256. Formal clean-commit qualification is dependent on complete product scope and authorized commit. | X.9 run existing release prepare/verify and same-byte Chromium on the candidate. |
+| N: native browsers, current release audits, store and publication | Partial. Prior smoke and readiness checks exist. Current native toolbar/permissions, hosted/release qualification, certification and go/no-go are open. | X.9/X.10 retain existing release acceptance statuses. Publication requires authorization. |
+
+L and N are roadmap and release-acceptance scopes without dedicated product rows in the structured I-N traceability list. Product acceptance remains open. [Assessment and evidence](x1-architecture-assessment.md) ? [I requirements](#pom-014i-schema-v2-evidence) ? [E2E strategy](acceptance-test-strategy.md) ? [Release acceptance](../../release/acceptance.md)
+
+## POM-014X.2 foundation checkpoint
+
+| Opportunity | Evidence | Open qualification |
+| --- | --- | --- |
+| X1-01 | Existing source occurrences now receive shared missing, invalid and reused producer checks. | Stable dataset and unified artifact identities, explicit consumer placement and the v3 boundary remain open. |
+| X1-02 | Draft target and workflow references and reverse page usage share derived facts. | Dataset, assertion and artifact traversal across consumers, transitive impact and generation selection remain partial. |
+| X1-03 | Draft comparison configuration uses the shared reader without synthetic placement. Catalog suite verification reuses lowered cases. | Full lifecycle validation outside the renderer and structured readiness rejection remain open. |
+| X1-06 | Store mock verifies quota rejection leaves the acknowledged checkpoint and revision intact. Retry after reload commits once. | Final-schema recovery and real cross-context fault acceptance remain X.5 work. |
+
+X.2 acceptance remains open. [Implementation and verification evidence](x2-foundations-report.md)
+
+## POM-014X.2B dataset checkpoint
+
+| Opportunity | Evidence | Remaining scope |
+| --- | --- | --- |
+| X1-01 | Catalog, backup and draft use v3. Dataset columns, variant rows and column bindings have stable identities. | X.2C owns unified artifact identities and consumer placement. |
+| X1-02 | Dataset usage resolves test and variant column references over the reviewed project. | X.2D owns broader traversal and lifecycle validation. |
+| X1-06 | v3 checkpoint recovery, supported backup import and preservation of unsupported v2 records are covered by the application suite. | X.5 owns final-schema and real cross-context qualification. |
+
+The implementation extends I-050 through I-066 with stable column and variant identities. New value precedence and remaining authoring acceptance stay open. [X.2B report](x2b-dataset-identities.md)
+
+## POM-014X.2C artifact checkpoint
+
+| Opportunity | Evidence | Remaining scope |
+| --- | --- | --- |
+| X1-01 | One v3 record owns artifact and consumer UUIDs, download occurrences and execution boundaries. | X.4 owns interleaved execution and runtime instance management. |
+| X1-02 | Artifact dependencies and reverse usage operate on committed tests and draft overlays. | X.2D owns broader dependency traversal. |
+| X1-03 | Draft review distinguishes reference errors from unsupported execution and retains the checkpoint. | X.2D owns broader lifecycle validation. |
+
+The existing terminal PDF, XLSX and cross-document capabilities retain their portable renderer contracts. [X.2C report](x2c-runtime-artifacts.md)
+
+## POM-014X.2D dependency and lifecycle checkpoint
+
+| Opportunity | Evidence |
+| --- | --- |
+| X1-01 | Test copy remaps its sequence, parameters, checks and runtime dependencies together. Shared datasets, pages and workflows retain their project identities. |
+| X1-02 | Forward and reverse facts preserve test and workflow invocation identities. Shared edit and deletion checks report the affected references. |
+| X1-03 | Draft queries isolate one checkpoint. Reference integrity, unsupported execution, and application conflicts remain separately diagnosed. |
+| X1-06 | The application fixture and existing fault suite verify atomic mutations, rebase, storage failure and receipt behavior in the current local contract. X.5 retains cross-context qualification. |
+
+[Acceptance scenarios and evidence](x2d-dependency-lifecycle.md#acceptance-coverage) · [Dependency inventory and lifecycle matrix](x2d-dependency-contract.md)
+
+## POM-014X.4A execution lowering checkpoint
+
+| Scope | Evidence | Next boundary |
+| --- | --- | --- |
+| X1-01 through X1-03 | The ordered suite retains action, parameter, variant and artifact identities and validates dependency placement. Draft inspection and generation share the suite lowerer. | X.4B invokes one logical plan in independent runtime contexts. |
+| X.4 execution ordering | Interleaved shapes are represented and unsupported renderer shapes are rejected. The qualified terminal projection still supplies the existing workers. | X.4C implements interleaving. X.4E and X.4F qualify parity and retire the projection. |
+| X.4 typed values | Slots, typed parameter references, runtime-output declarations and variant environment references are represented. | X.4D implements runtime resolution and coercion. |
+
+[Acceptance scenarios and evidence](x4a-ordered-execution-plan.md#acceptance-evidence) · [Portable contract](x4a-execution-contract.md)
+
+## POM-014X.4B invocation lifecycle checkpoint
+
+| Scope | Evidence | Next boundary |
+| --- | --- | --- |
+| Invocation and variant isolation | Fresh context and private storage per invocation, including repeated variants and concurrent processes. | X.4C reuses the context to execute ordered artifact operations. |
+| Artifact availability and storage | Shared sync/async publication, checked lookup, size limits, cancellation and cleanup. | X.4C adds ordered consumer execution and dependency failures. |
+| Generated pytest and worker delivery | Terminal paths hand invocation-owned files to the existing workers. External pytest and JUnit remain the outcome boundary. | X.4E and X.4F qualify renderer parity and retire the terminal execution projection. |
+
+[Acceptance and package evidence](x4b-runtime-artifact-lifecycle.md#acceptance-evidence) · [Invocation contract](x4b-invocation-contract.md)
+
+## POM-014X.4C ordered artifact consumer checkpoint
+
+| Scope | Evidence | Next boundary |
+| --- | --- | --- |
+| C-AT-001–042 | Real ordered Playwright fixture qualifies producer order, reuse, PDF/XLSX validation and comparison through the invocation API. | X.4E migrates both production renderers. |
+| C-AT-043–064 | Fail-fast, worker-result, cancellation and variant coverage use the shared consumer module and retained invocation fault tests. | X.4D adds typed runtime values to the same invocation boundary. |
+| C-AT-065–076 | Delivered runtime modules, external JUnit, generated terminal parity and the interleaved generation gate are qualified separately. | X.4F retires the terminal projection after parity. |
+
+[Acceptance and runtime delivery evidence](x4c-interleaved-artifact-consumers.md) · [Consumer contract](x4c-consumer-contract.md)
+
+## POM-014X.4D typed runtime value checkpoint
+
+| Scope | Evidence |
+| --- | --- |
+| D4-AT-001–012, 033–042 | Resolver tests cover scalar types and lexical environment conversion. Ordered fixtures cover checksum and nested table keys. External JUnit checks value privacy. |
+| D4-AT-013–032 | Invocation tests and existing project identity and copy tests exercise typed slots, stable dataset columns and workflow binding. The authored model has no implicit missing-value defaults or general workflow-literal binding. |
+| D4-AT-043–054 | Invocation tests exercise declared outputs, publication, type and ownership failures, and cleanup. Extraction stays local to the worker. |
+| D4-AT-055–070 | TypeScript and Python check slot completeness. The ordered fixture and terminal browser suite exercise both format adapters and comparison. Runtime-produced document expectations require a future slot contract. |
+| D4-AT-071–092 | Ordered Playwright fixtures exercise typed fill, waiting assertions, variants, cleanup and plan immutability in both modes. Invocation tests cover isolation and resolver faults. Exhaustive live fault placement and generated ordered assertions are carried into renderer qualification. |
+| D4-AT-093–104 | Exact-package Chromium and the separately generated pytest archive exercise terminal compatibility, unsupported-shape gating, exported support source and external results. |
+
+[Acceptance and runtime delivery evidence](x4d-typed-runtime-values.md) · [Typed value contract](x4d-value-contract.md)

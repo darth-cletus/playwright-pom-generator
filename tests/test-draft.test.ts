@@ -1,15 +1,15 @@
 import {expect, it} from 'vitest';
 import {
-  affectedTests, emptyLibrary, generateProject, newArtifactId, newProject, readLibrary, resolveSuite,
+  affectedTests, downloadArtifacts, emptyLibrary, generateProject, newArtifactId, newProject, readLibrary, resolveSuite,
   testSequence, testWorkflowIds, type ProjectLibrary, type TestSequenceStep,
 } from '../src/core/project';
 import {readTestSuite} from '../src/core/pytest';
 import {
-  acknowledgeTestCommit, applyTestSequence, createTestDraft, editTestDraft, prepareTestCommit, readTestDraft,
+  acknowledgeTestCommit, applyTestSequence, createTestDraft, editTestDraft, inspectDraftExecution, prepareTestCommit, readTestDraft,
   rebaseTestDraft, recoverTestDraft, reviewTestDraft, serializeTestDraft, testBindingImpact, transitionTestDraft,
   type DraftResult, type DraftTarget, type SequenceOperation,
 } from '../src/core/test-draft';
-import legacy from './test-drafts/legacy-library.json';
+import current from './test-drafts/project-library.json';
 import unfinished from './test-drafts/unfinished.json';
 
 function value<T>(result: DraftResult<T>): T {
@@ -18,7 +18,7 @@ function value<T>(result: DraftResult<T>): T {
 }
 
 function fixture() {
-  const library = readLibrary(legacy);
+  const library = readLibrary(current);
   const project = library.projects[0];
   const [page] = project.pages;
   const [test] = project.tests;
@@ -40,16 +40,47 @@ function diagnostic(result: DraftResult<unknown>, code: string) {
 it('reports protected implicit input and terminal download bindings before review', () => {
   const {library, project, test, page, element, existing} = fixture();
   const workflow = project.workflows[0];
-  workflow.steps = [{action: 'fill', page: page.id, element: element.id}, {action: 'download', page: page.id, element: element.id}];
-  project.datasets[0].variants = [{id: 'default', variables: {value_1: 'POM_EMAIL'}}];
-  test.definition = {...test.definition, checks: [], download: {maxBytes: 100}};
+  workflow.steps = [
+    {id: newArtifactId(), action: 'fill', page: page.id, element: element.id},
+    {id: newArtifactId(), action: 'download', page: page.id, element: element.id},
+  ];
+  const column = project.datasets[0].columns[0].id;
+  test.inputColumns = {value_1: column};
+  project.datasets[0].variants = [{id: newArtifactId(), name: 'default', variables: {[column]: 'POM_EMAIL'}}];
   const [workflowEntry] = testSequence(test);
+  test.definition.checks = [];
+  test.runtime = downloadArtifacts(workflowEntry.id + '/' + workflow.steps[1].id, {maxBytes: 100});
   const next = [action(), ...testSequence(test)];
   expect(testBindingImpact(project, test, next)).toContainEqual({kind: 'parameter', position: 1, label: 'value_1'});
   const before = draftFor(library, project.id, existing, {operation: {kind: 'before', anchor: workflowEntry.id}, steps: [next[0]]});
   diagnostic(reviewTestDraft(library, before), 'indexed-binding');
   const after = draftFor(library, project.id, existing, {operation: {kind: 'after', anchor: workflowEntry.id}, steps: [action()]});
-  diagnostic(reviewTestDraft(library, after), 'indexed-binding');
+  expect(value(prepareTestCommit(library, value(reviewTestDraft(library, after)))).project.tests[0].runtime).toEqual(test.runtime);
+});
+
+it('commits delayed validation and rejects a consumer moved ahead of its producer', () => {
+  const {library, project, test, page, element, existing} = fixture();
+  const producer = {id: newArtifactId(), kind: 'action', action: {action: 'download', page: page.id, element: element.id}} as const;
+  const boundary = action();
+  const runtime = downloadArtifacts(producer.id + '/0', {maxBytes: 100});
+  const review = draftFor(library, project.id, existing, {steps: [producer, boundary],
+    runtime: {...runtime, consumers: [{...runtime.consumers[0], after: boundary.id + '/0'}]}});
+  const checkpoint = value(readTestDraft(JSON.parse(value(serializeTestDraft(review)))));
+  expect(checkpoint.runtime).toEqual(review.runtime);
+  const before = JSON.stringify(library);
+  const plan = value(inspectDraftExecution(library, checkpoint));
+  expect(plan.cases[0].operations.filter(item => item.kind !== 'check').slice(-3).map(item => item.kind))
+    .toEqual(['download', 'action', 'validate']);
+  expect(JSON.stringify(library)).toBe(before);
+  const committed = value(prepareTestCommit(library, value(reviewTestDraft(library, checkpoint))));
+  expect(committed.project.tests.find(item => item.id === test.id)?.runtime).toEqual(checkpoint.runtime);
+  diagnostic(reviewTestDraft(library, {...review, steps: [boundary, producer]}), 'invalid-reference');
+  const fresh = draftFor(library, project.id, {kind: 'new', name: 'Interleaved', test: newArtifactId(),
+    dataset: newArtifactId(), datasetMode: 'new'}, {steps: [producer, boundary], runtime});
+  const created = value(prepareTestCommit(library, value(reviewTestDraft(library, fresh))));
+  expect(created.project.tests.at(-1)?.runtime).toEqual(runtime);
+  const repaired = value(reviewTestDraft(library, {...review, steps: [boundary, producer], runtime}));
+  expect(value(prepareTestCommit(library, repaired)).project.tests.find(item => item.id === test.id)?.runtime).toEqual(runtime);
 });
 
 it('owns either a proposed test or an existing test within exactly one project', () => {
@@ -114,13 +145,14 @@ it('commits test and staged library changes together without creating a reusable
   expect(affectedTests(prepared.project, pageId, firstElement).map(item => item.id)).toEqual([test]);
   const restored = readLibrary({...library, projects: [prepared.project]}).projects[0];
   const files = generateProject(restored, {name: 'recorded', tests: [test]});
-  expect(files['pom_pages/recorded_test.py']).toContain('button:nth-child(1)');
+  expect(Object.entries(files).some(([path, source]) => path.startsWith('pom_pages/') && source.includes('button:nth-child(1)'))).toBe(true);
+  expect(files['pom_workflows/recorded_test.py']).not.toContain('button:nth-child(1)');
   expect(files['tests/test_recorded_test.py']).toContain('to_be_visible');
   expect(JSON.parse(files['test-manifest.json']).project.tests[0].workflows).toEqual([]);
   expect(value(acknowledgeTestCommit(ready, prepared)).status).toBe('committed');
 });
 
-it('keeps legacy variants, indexed assertions, identities and portable suite semantics', () => {
+it('keeps stable assertion sources, identities and portable suite semantics', () => {
   const {library, project, test, existing, page, element} = fixture();
   const portable = resolveSuite(project, project.suites[0]);
   expect(readTestSuite(JSON.parse(JSON.stringify(portable)))).toEqual(portable);
@@ -131,17 +163,22 @@ it('keeps legacy variants, indexed assertions, identities and portable suite sem
   const after = prepared.project.tests[0];
   expect(after.id).toBe(test.id);
   expect(after.dataset).toBe(test.dataset);
-  expect(testWorkflowIds(after)).toEqual([test.workflow]);
+  expect(testWorkflowIds(after)).toEqual(testWorkflowIds(test));
   expect(after.sequence?.[0]).toEqual(workflowStep);
-  expect(after.sequence?.at(-1)).toEqual(assertion);
+  expect(after.sequence?.[1]).toEqual(assertion);
   const resolved = resolveSuite(prepared.project, project.suites[0]);
   expect(resolved.cases[0].variants).toEqual(portable.cases[0].variants);
-  expect(resolved.cases[0].checks).toEqual(portable.cases[0].checks);
+  expect(resolved.cases[0].checks).toEqual([
+    portable.cases[0].checks![0], {...portable.cases[0].checks![1], after: 1},
+  ]);
   const updatedPage = prepared.project.pages[0];
   expect(updatedPage.id).toBe(page.id);
   expect(updatedPage.model.elements[0].id).toBe(element.id);
   const insert = draftFor(library, project.id, existing, {operation: {kind: 'before', anchor: workflowStep.id}, steps: [action()]});
-  diagnostic(reviewTestDraft(library, insert), 'indexed-binding');
+  const inserted = value(prepareTestCommit(library, value(reviewTestDraft(library, insert))));
+  expect(resolveSuite(inserted.project, project.suites[0]).cases[0].checks).toEqual([
+    {...portable.cases[0].checks![0], step: 2}, ...portable.cases[0].checks!.slice(1),
+  ]);
 });
 
 it('reports stale, deleted and conflicting artifacts without editing the original draft', () => {
@@ -158,8 +195,8 @@ it('reports stale, deleted and conflicting artifacts without editing the origina
   expect(rebased).toMatchObject({baseRevision: 4, status: 'editing'});
   expect(ready).toEqual(before);
   const [anchor] = testSequence(test);
-  const positioned = {...ready, operation: {kind: 'after', anchor: anchor.id} as const};
-  diagnostic(rebaseTestDraft(stale, positioned), 'stale-revision');
+  const positioned = {...ready, operation: {kind: 'after', anchor: newArtifactId()} as const};
+  diagnostic(rebaseTestDraft(stale, positioned), 'anchor-missing');
   expect(value(rebaseTestDraft(stale, positioned, {kind: 'after', anchor: anchor.id})).baseRevision).toBe(4);
   const changes = [{kind: 'page', page: page.id, route: 'https://fixture.test/login'}] as const;
   diagnostic(reviewTestDraft(library, {...review, discoveries: [...changes]}), 'discovery-conflict');
@@ -219,7 +256,7 @@ it('rejects unconfirmed targets, incomplete assertions and missing dataset param
   const step = {id: newArtifactId(), kind: 'action', action: {action: 'fill', page: page.id,
     element: element.id, parameter: 'new_parameter'}} as const;
   const review = draftFor(library, project.id, existing, {steps: [step]});
-  diagnostic(reviewTestDraft(library, review), 'invalid-test');
+  diagnostic(reviewTestDraft(library, review), 'invalid-reference');
   const target = {page: page.id, element: element.id};
   diagnostic(reviewTestDraft(library, {...review, targets: [{kind: 'proposed', step: step.id, target}]}), 'unresolved-target');
   diagnostic(readTestDraft({...review, steps: [{kind: 'assertion', id: step.id,
@@ -236,11 +273,14 @@ it('uses an explicitly selected compatible dataset without changing a shared dat
   const {library, project, test, page, element, existing} = fixture();
   const sibling = {...test, id: newArtifactId(), definition: {...test.definition, name: 'sibling'}};
   const shared = project.datasets[0];
-  const extended = {...shared, id: newArtifactId(), variants: shared.variants.map(variant =>
-    ({...variant, variables: {...variant.variables, other_email: 'POM_OTHER_EMAIL'}}))};
+  const column = newArtifactId();
+  const email = newArtifactId();
+  const extended = {...shared, id: newArtifactId(), columns: [{id: column, name: 'other_email'}, {id: email, name: 'email'}],
+    variants: shared.variants.map(variant => ({...variant, id: newArtifactId(),
+      variables: {[column]: 'POM_OTHER_EMAIL', [email]: 'POM_EMAIL'}}))};
   project.tests.push(sibling);
   project.datasets.push(extended);
-  const review = draftFor(library, project.id, {...existing, dataset: extended.id}, {steps: [{
+  const review = draftFor(library, project.id, {...existing, dataset: extended.id}, {inputColumns: {email, other_email: column}, steps: [{
     id: newArtifactId(), kind: 'action', action: {action: 'fill', page: page.id, element: element.id, parameter: 'other_email'},
   }]});
   const ready = value(reviewTestDraft(library, review));
@@ -248,4 +288,28 @@ it('uses an explicitly selected compatible dataset without changing a shared dat
   expect(after.tests[0].dataset).toBe(extended.id);
   expect(after.tests[1]).toEqual(sibling);
   expect(after.datasets).toEqual(project.datasets);
+});
+
+it('preserves column bindings and variant values through rename, reorder and draft recovery', () => {
+  const {library, project, test, existing} = fixture();
+  const [dataset] = project.datasets;
+  const [email] = dataset.columns;
+  const unused = {id: newArtifactId(), name: 'Unused'};
+  dataset.columns.unshift(unused);
+  const columns = [{...email, name: 'Login address'}, unused];
+  const variants = [...dataset.variants].reverse().map((variant, index) => ({...variant, name: 'Login ' + index}));
+  const review = draftFor(library, project.id, existing, {columns, variants});
+  const ready = value(reviewTestDraft(library, review));
+  const restored = value(readTestDraft(JSON.parse(value(serializeTestDraft(ready)))));
+  const after = value(prepareTestCommit(library, restored)).project;
+  expect(after.datasets[0]).toEqual({...dataset, columns, variants});
+  expect(after.tests[0].inputColumns).toEqual(test.inputColumns);
+  expect(resolveSuite(after, {name: 'Login', tests: [test.id]}).cases[0].variants).toEqual([
+    {id: 'login_0', variables: {email: 'POM_ALT_EMAIL'}},
+    {id: 'login_1', variables: {email: 'POM_EMAIL'}},
+  ]);
+  expect(reviewTestDraft(library, {...review, columns: [unused]})).toMatchObject({
+    ok: false, diagnostics: [{code: 'invalid-reference', artifact: test.id, path: 'inputColumns.email'}],
+  });
+  expect(value(reviewTestDraft(library, {...review, columns: [columns[0]]})).status).toBe('ready');
 });

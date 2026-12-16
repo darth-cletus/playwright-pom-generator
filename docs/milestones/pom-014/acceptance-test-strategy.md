@@ -267,3 +267,7 @@ Verify initial page discovery, repeated target reuse, shared extension, approved
 ## POM-014H Pages acceptance
 
 Use the independent maintenance browser journey for manual page and element creation, reviewed discovery, locator counts, usage, deletion, draft isolation and the exported workflow-free test. Retain the G and legacy project generation journeys for shared-reference, backup and external pytest coverage. The JUnit acceptance check is performed externally under ADR-014-015. [H verification](page-workspace-verification.md)
+
+## POM-014I schema v2 acceptance
+
+Current-schema tests cover safe rejection of unsupported data, occurrence identity across workflow invocations, stable lowering after reordering and atomic recovery of dataset and document edits. Dedicated Chromium checks exercise checkpointed PDF and XLSX controls, scalar comparison authoring and generated sync and async pytest with typed environment-backed variants. The intermediate assertion failure cases run externally against the synthetic fixture. The full mandatory workflow-free scenario remains open. [I verification](pom-014i-completion-report.md)

@@ -24,6 +24,7 @@ export function useWorkflow() {
   const continuation = useRef<(tab: number, url: string) => Promise<void>>(async () => {});
   const [advancing, setAdvancing] = useState(false);
   const [popupAttached, setPopupAttached] = useState(false);
+  const [recordingDocument, setRecordingDocument] = useState<{tab: number; document?: string; route: string}>();
   const releaseLease = useRef<(() => void) | undefined>(undefined);
   const popupReturn = useRef<() => Promise<void>>(async () => {});
   const active = useRef<{port: chrome.runtime.Port; session: string; tab: number; sequence: number; stopping: boolean} | undefined>(undefined);
@@ -52,9 +53,10 @@ export function useWorkflow() {
     releaseLease.current = undefined;
   }
 
-  async function startProject(tab: number, origin: string, document: string | undefined, project: string, window: number, capture?: CaptureOwner) {
+  async function startProject(tab: number, origin: string, document: string | undefined, project: string, window: number, capture?: CaptureOwner,
+    route?: string) {
     await lease(window);
-    try {start(tab, origin, document, false, project, undefined, window, capture);}
+    try {start(tab, origin, document, false, project, route, window, capture);}
     catch (error) {
       if (capture && journey.current?.capture === capture) clear();
       else unlock();
@@ -107,6 +109,7 @@ export function useWorkflow() {
     if (integrated?.capture) disconnect('idle');
     setOwner(undefined);
     setTestCapture(undefined);
+    setRecordingDocument(undefined);
     setPopupAttached(false);
     setSkipped(0);
     replace(empty());
@@ -133,6 +136,7 @@ export function useWorkflow() {
       setPopupAttached(false);
     }
     const integrated = journey.current;
+    if (integrated?.capture && route) setRecordingDocument({tab, document: documentId, route});
     if (append) {
       requireScope(tab, origin);
       if (integrated) integrated.running = true;
@@ -170,6 +174,8 @@ export function useWorkflow() {
         const observed = integrated ? recordingRoute(event.step?.route) : undefined;
         if (observed && new URL(observed).origin === integrated?.origin) {
           step.route = observed;
+          if (integrated.capture) setRecordingDocument(previous => previous?.route === observed && previous.tab === tab &&
+            previous.document === documentId ? previous : {tab, document: documentId, route: observed});
           const identity = integrated.capture && readRecordingIdentity(event.step?.identity);
           if (identity) step.identity = identity;
         }
@@ -422,7 +428,7 @@ export function useWorkflow() {
     };
   }, []);
 
-  return {workflow, phase, owner, testCapture, advancing, popupAttached, attachPopup, closePopup, message, skipped, setMessage, start, startProject, requireScope, send, replace, clear, moveHistory, canUndo: undo.current.length > 0,
+  return {workflow, phase, owner, testCapture, recordingDocument, advancing, popupAttached, attachPopup, closePopup, message, skipped, setMessage, start, startProject, requireScope, send, replace, clear, moveHistory, canUndo: undo.current.length > 0,
     canRedo: redo.current.length > 0};
 }
 

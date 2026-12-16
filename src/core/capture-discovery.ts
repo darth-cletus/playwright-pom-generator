@@ -1,6 +1,7 @@
 import {locatorKey, selectedCandidate} from './locator';
 import {pageMatchesUrl, type Project, type SavedPage, type SavedTarget} from './project';
 import {captureEntryId, type CaptureChoice, type DraftCapture} from './test-capture';
+import type {RecordedStep} from './workflow';
 
 export type DiscoverySuggestion = {
   status: 'reuse' | 'new-page' | 'new-element' | 'staged-repeat' | 'ambiguous' | 'unresolved';
@@ -26,6 +27,26 @@ export function matchingElementCandidates(page: SavedPage, keys: ReadonlySet<str
   return page.model.elements.filter(element => element.candidates.some(candidate => keys.has(locatorKey(candidate.locator))));
 }
 
+export function recordingPageBoundaries(steps: readonly RecordedStep[]) {
+  let boundary = 0;
+  let previousRoute: string | undefined;
+  return [...steps.map((step, index) => {
+    if (step.action === 'navigation') boundary = index + 1;
+    else if (step.route && previousRoute && previousRoute !== step.route) boundary = index;
+    previousRoute = step.route ?? previousRoute;
+    return boundary;
+  }), boundary];
+}
+
+export function boundRecordingPage(capture: DraftCapture, index: number) {
+  return capture.pages?.filter(page => page.from <= index).at(-1);
+}
+
+export function liveCaptureChoices(project: Project, capture: DraftCapture) {
+  return suggestCaptureTargets(project, capture).flatMap((suggestion, index) =>
+    suggestion?.choice && boundRecordingPage(capture, index) ? [suggestion.choice] : []);
+}
+
 export function suggestCaptureTargets(project: Project, capture: DraftCapture): (DiscoverySuggestion | undefined)[] {
   const pages = new Map<string, SavedPage[] | undefined>();
   const stagedPages = new Map<string, string>();
@@ -37,7 +58,9 @@ export function suggestCaptureTargets(project: Project, capture: DraftCapture): 
     if (identity?.repeated) return {status: 'ambiguous'};
     const context = JSON.stringify([route, identity?.state]);
     if (!pages.has(context)) pages.set(context, resolvePageAssociation(project.pages, route, identity?.state));
-    const matching = pages.get(context);
+    const selectedPage = boundRecordingPage(capture, index);
+    const matching = selectedPage
+      ? project.pages.filter(page => page.id === selectedPage.page) : pages.get(context);
     if (!matching || matching.length > 1) return {status: 'ambiguous'};
     const page = matching[0];
     const structural = locatorKey(locator);

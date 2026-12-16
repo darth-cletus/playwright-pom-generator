@@ -13,3 +13,9 @@ The Chromium test `records two workflow-free tests across documents and executes
 The test also reopens the first committed test, inserts one more recorded action after the selected result action, and verifies that the existing assertion and sequence IDs are preserved. The exported editable backup reopens as an independent project with two tests, two shared pages and zero workflows. The test exports the complete project in both basic Python profiles and runs pytest from each extracted ZIP. Both runs assert two passing tests. The recording checkpoint excludes captured input values. Generated tests use `POM_PRODUCT`.
 
 The scenario passed on the built extension and on the extracted production candidate. See [recording verification](recording-verification.md) for the artifact, harness and remaining coverage.
+
+## POM-014I schema v2 continuation
+
+The generated execution scenario builds one workflow-free draft with a typed integer input, two environment-backed variants and a value assertion using the same parameter ID. The scenario changes document state twice and asserts before each transition and after returning. Both Python profiles pass both variants. A wrong intermediate expectation fails both variants in each profile.
+
+The extension-based document comparison scenario uses the draft editor to create two distinct download occurrences. It checkpoints a PDF label and XLSX cell comparison, then reviews and commits the resulting test. This scenario verifies authored persistence and source identity. Real document processing and external JUnit are covered by the separate generated document-worker scenarios. The combined milestone journey that joins recording, discovery, authoring, recovery, and real document execution is still open. [Milestone report](pom-014i-completion-report.md)

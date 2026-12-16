@@ -54,15 +54,15 @@ H provides maintained shared targets, typed locator checks and stable references
 
 ## POM-014J Persistence and lifecycle hardening
 
-**Depends on** C/F/G. **Effort** M. **Scope and tasks** Test backup/restore, bounded imports and interrupted save under real extension contexts **Retain** Catalog v1, clipboard/file portability and recovery contract. **Affected components** Chrome storage adapter, session and local keys. **Migration and removals** Move only if measurements justify. Version and retain legacy fixtures **Acceptance and done** Cross-window conflict, restart, fresh install import and recovery tests.
+Depends on I. Harden current-schema checkpoint recovery, conflict handling, backup and restore, import transactions, storage quota and interrupted writes in real extension contexts. Verify restart, cross-window conflicts, fresh install imports, and safe rejection of unsupported records.
 
 ## POM-014K Export and regeneration
 
-**Depends on** B/E/H/I. **Effort** L. **Scope and tasks** Project snapshot request, output manifest and read-only conflict preflight. Reuse generator. **Retain** Sync, async and existing fixture outputs, format workers and safe paths. **Affected components** python.ts, pytest.ts, python-package.ts and static review. **Migration and removals** No writes into existing source tree by default. Keep old output format readable **Acceptance and done** Actual pytest for full/selected contexts and retained hand edits.
+Depends on B/E/H/I. Use committed current-schema snapshots for output manifests and read-only conflict preflight. Preserve synchronous, asynchronous and existing fixture output and format workers. Verify selected and full pytest exports and retained hand edits.
 
 ## POM-014L Consolidation and removals
 
-**Depends on** D–K. **Effort** M. **Scope and tasks** Remove duplicate presentation options only after parity; reduce orchestration surface **Retain** Legacy data and supported compatibility entry points. **Affected components** Projects, WorkflowControls, PytestControls, generation views. **Migration and removals** Old wire and schemas remain unless an approved removal has migration evidence **Acceptance and done** Prove callers migrated, historical snapshots reopen and full regressions pass.
+Depends on D–K. Retire duplicate authoring controls after current-schema capability parity. Verify current callers across Projects, Workflows and generation views, and run the full regression suite.
 
 ## POM-014M End-to-end verification
 
@@ -72,7 +72,33 @@ H provides maintained shared targets, typed locator checks and stable references
 
 **Depends on** M. **Effort** M. **Scope and tasks** Verify exact candidate, platform and native Chrome/Edge checks and publish decision **Retain** Existing prepare/verify workflow and release no-go gate. **Affected components** scripts/release.py, CI, documentation. **Migration and removals** Hosted external source transfer and publication require separate approval **Acceptance and done** Candidate reproducibility, checksums, advisories, accessibility, licenses and standalone fixture acceptance.
 
-The [traceability matrix](requirements-traceability.md) assigns requirement ownership. The [structured backlog](implementation-backlog.json) carries the same stage records. Begin with B as a smaller foundation after the assessment is accepted. B should land pure model and compatibility tests before any layout change or automatic data migration.
+## POM-014X Proposed foundation consolidation
+
+X.1 assessed the current POM-014I working-tree baseline and identified the ownership and ordering seams below. Reuse the POM-ENG-001 workflow for subsequent phases. [Assessment](x1-architecture-assessment.md)
+
+Reuse the verification wrapper and reporter processing, aggregate output, failure grouping, progressive retrieval, anomaly qualification, targeted regression guidance, evidence retention and measurement baseline under X.8. Reuse diagnostic redaction, allowlisted packaging, the existing release verifier and exact-extraction Chromium workflow under X.9. Reuse repository policy, baseline-bound context, delta handoffs and run-ID evidence under X.10. These items do not need new implementation in X.
+
+X retains canonical models, dependency resolution, validation, typed values, execution lowering, persistence, generation, security and architecture consolidation. Assessment and qualification of future product changes remain X work. POM-014I remains incomplete and publication remains gated. [Engineering qualification](../../engineering/token-efficiency/te-d-qualification.md) · [Traceability](requirements-traceability.md#pom-014x-engineering-credit)
+
+X.2 is complete with conservative rebase behavior for changes to shared workflow action bodies. The v3 identity, dependency and lifecycle contracts are qualified. X.4 consumes the stable artifact occurrences and bindings. [X.2 closure and qualification](x2d-dependency-lifecycle.md#x2-closure-and-handoff)
+
+X.4A qualified the ordered plan, X.4B qualified invocation state and artifact lifecycle, X.4C qualified interleaved consumers, and X.4D qualified invocation-scoped typed values, nested document bindings and browser output readback through the ordered test adapter. [X.4D.1](x4d1-shared-page-generation.md) establishes one generated class per referenced project page UUID. [X.4E](x4e-ordered-renderer.md) integrates ordered project execution in both renderers using the same mapping. [X.4F](x4f-terminal-retirement.md) closes X.4 by removing project terminal projection while retaining standalone portable contracts. [X.5](x5-recovery.md) qualifies cross-context recovery and regeneration. [Resume integrated authoring](x5-recovery.md#pom-014i-resumption) with the existing application and ordered renderer. [Hardening backlog](x5-recovery.md#pom-014j-backlog). [Typed value qualification and handoff](x4d-typed-runtime-values.md)
+
+The [structured backlog](implementation-backlog.json) carries the existing product stage records.
+
+### POM-014X implementation order
+
+Five delivery slices replace nine standalone workstreams. Original phase IDs remain traceability references. P0 work precedes affected product expansion. P1 work belongs with its consumer. P2 reuse is local and P3 optimization is deferred. [Register and approval points](x1-architecture-assessment.md#consolidation-opportunity-register)
+
+| Delivery slice | Original phases | Priority / effort | Dependencies | Affected milestones | Objective and exit criteria |
+| --- | --- | --- | --- | --- | --- |
+| X.2 Stable bindings and qualification | Combine X.2 and X.3 | P0 / Large | X.1 and schema decision | I, J, K | Use existing project/draft types, expansion and readers for stable column, variant and artifact refs, plus shared dependency and validation stages. Retire replaced positional/name fallbacks and synthetic draft placement when parity passes. Prove round-trip, rename, repeated invocation, safe deletion, and actionable invalid-order diagnostics. Hand off qualified references to X.4. |
+| X.4 Ordered execution and typed values | Retain X.4 with one execution slice | P0 / Large | X.2 and value/execution decisions | I, K, M | Extend existing pytest/Python lowering and workers. Prove two isolated, independently validated downloads, interleaving and comparison, missing and optional typed values, sync/async execution, synchronous existing fixture mode and failure cleanup. Retire project terminal branches after parity. Hand off finalized execution relationships to recovery and authoring. |
+| X.5 Recovery and persistence | Complete with documented limitations | P0 / Medium | X.2 and X.4 | J, I, M | [Qualified guarantees](x5-recovery.md#scenario-results-and-guarantee-matrix) cover acknowledged state, reload, restart, stale writers, quota, receipt reconciliation, backup and recovered execution. Keep product parity and release gates open. |
+| X.6 Export and authoring parity | Combine scoped X.6 and X.7 delivery. Reduce X.7 to demonstrated reuse. | P1 / Large | X.2, X.4, X.5 | I, K, L | Extend the existing manifest and read-only preflight. Complete structured controls against the finalized model. Prove identical/changed output, manual-file conflicts, selection and fixture output. Retire competing writes after parity. L audits remaining exceptions. Hand off the supported authoring/export journey to qualification. |
+| X.8?X.10 Product qualification | Remove duplicated engineering implementation. Keep distinct product gates. | P0 gate / Medium | X.6 | L, M, N | X.8 proves the combined workflow-free journey and external JUnit. X.9 verifies product trust boundaries and the exact authorized release candidate. X.10 compares architecture evidence, audits retirement and reconciles traceability. Release gates and separate publication authorization remain. |
+
+The first slice sets stable reference shape and lifecycle qualification before UI or recovery work can entrench temporary bindings. The value and execution slice proves document placement before presentation controls expand. Early store testing exercises infrastructure independently of schema refinement. Project output comparison uses actual emitted files and explicit baseline data. Product security checks start with affected changes and are repeated as applicable for the exact candidate. No slice adds historical migration, another store, a persisted graph, an execution engine, automatic merge or external writes.
 
 ## POM-014C handoff to D
 

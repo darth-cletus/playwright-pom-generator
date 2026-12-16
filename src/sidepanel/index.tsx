@@ -16,7 +16,7 @@ import {Review} from './review';
 import {GenerationControls, useGeneration} from './generation';
 import {resolveGeneration, type GenerationOptions} from '../core/generation-profile';
 import {WorkflowControls, useWorkflow} from './workflow';
-import {associateWorkflow} from '../core/workflow';
+import {associateWorkflow, recordingRoute} from '../core/workflow';
 import {PytestControls} from './pytest';
 import {projectsApplication} from '../infrastructure/projects';
 import type {CaptureStart} from '../core/test-capture';
@@ -229,7 +229,7 @@ function App() {
           try {
             const [authorized] = await chrome.tabs.query({active: true, currentWindow: true});
             if (authorized?.id !== active.id || authorized.url !== active.url) throw Error('The intended tab changed before recording.');
-            await recorder.startProject(active.id, url.origin, documentId, capture.project, active.windowId, started.value);
+            await recorder.startProject(active.id, url.origin, documentId, capture.project, active.windowId, started.value, recordingRoute(active.url));
           } catch (error) {
             const session = started.value;
             await projectsApplication.reviewCapture({...session, capture: session.id}, {kind: 'discard'});
@@ -602,6 +602,15 @@ function App() {
     startTestRecording={request => {void openPage('record', undefined, undefined, request.project, request);}}
     continueCapture={() => void openPage('append-record')}
     captureCheckpoint={captureCheckpoint}
+    scanRecordingPage={async ({tab, document, route}) => {
+      if (!document || !settings) throw Error('The recording document is unavailable.');
+      const before = await chrome.tabs.get(tab);
+      if (recordingRoute(before.url) !== route) throw Error('The recording page changed.');
+      const model: PageModel = await chrome.tabs.sendMessage(tab, {type: 'POM_SCAN', settings}, {documentId: document});
+      const after = await chrome.tabs.get(tab);
+      if (before.url !== after.url || recordingRoute(model.url) !== route) throw Error('The recording page changed during the scan.');
+      return model;
+    }}
     openReview={() => {
       if (!recordingReview.current) return;
       recordingReview.current.open = true;

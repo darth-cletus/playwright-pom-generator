@@ -1,21 +1,30 @@
+import {checkValue, comparisonDocument, portableTestCase, trailingCheckIndex, requireSupportedOperations, validateOperationOrder, type OrderedCase, type OrderedSuite, type ExecutionOperation, type RuntimeOperation, type ValueReference} from './ordered-execution';
 import {readGenerationProfile, generationProfiles, type GenerationProfile} from './generation-profile';
+import {readDocumentAssertions, type CrossDocumentPlan, type DocumentProfile, type DocumentAssertion} from './cross-document';
 import {locatorKey, selectedCandidate} from './locator';
 import {serializePage, type PageModel} from './model';
-import {defaultTestCase, generatePytest, readTestSuite, type TestCase, type TestCheck, type TestSuite} from './pytest';
+import {defaultTestCase, generateOrderedPytest, validateOrderedSuite, readExecutionSettings, parameterTypes, readCheckExpectation, readDownload, readTestSuite, type ElementCheck, type PageCheck,
+  type ProjectPageExports, type SharedLocator,
+  type ParameterType, type TestCase, type TestCheck, type TestDownload, type TestSuite} from './pytest';
 import {identifier} from './python-names';
+import {generateSource, projectClassName} from './python';
 import {readPageModel} from './review';
+import {artifactValueReferences, type ArtifactConsumer, type RuntimeArtifact, type RuntimeArtifacts} from './runtime-artifact';
 import {readRecordedStep, readRecordingIdentity, readWorkflow, recordingRoute, recordingToken, workflowLimit, workflowModel, type RecordedStep, type Workflow} from './workflow';
 
 export interface SavedPage {id: string; name: string; model: PageModel; routePattern?: string; recordingState?: string; description?: string}
 type Interaction = Omit<RecordedStep, 'locator' | 'tag' | 'approved' | 'identity'>;
 export type ProjectStep = {action: 'navigation'; navigation?: RecordedStep['navigation']; path?: string} | (Interaction & {page: string; element: string});
-export interface SavedWorkflow {id: string; name: string; steps: ProjectStep[]}
-export interface SavedDataset {id: string; name: string; variants: TestCase['variants']}
-export type SavedAssertion =
-  | {kind: 'visible' | 'hidden'; page: string; element: string}
-  | ({kind: 'text'; page: string; element: string} & ({variable: string} | {parameter: string}))
-  | {kind: 'count'; page: string; element: string; count: number}
-  | {kind: 'title' | 'url'; variable: string};
+export type SavedWorkflowStep = ProjectStep & {id: string};
+export interface SavedWorkflow {id: string; name: string; steps: SavedWorkflowStep[]}
+type SavedCheckTarget<T> = T extends {step: number} ? Omit<T, 'step' | 'after'> & {source: string} : Omit<T, 'after'>;
+export type SavedCheck = SavedCheckTarget<TestCheck> & {id: string};
+export type {ArtifactConsumer, RuntimeArtifact, RuntimeArtifacts} from './runtime-artifact';
+export interface SavedParameter {id: string; name: string; type: ParameterType; column: string}
+export interface DatasetColumn {id: string; name: string}
+export type SavedVariant = TestCase['variants'][number] & {name: string};
+export interface SavedDataset {id: string; name: string; columns: DatasetColumn[]; variants: SavedVariant[]}
+export type SavedAssertion = PageCheck | (ElementCheck & SavedTarget);
 export type TestSequenceStep = {id: string} & (
   | {kind: 'action'; action: ProjectStep}
   | {kind: 'workflow'; workflow: string}
@@ -23,13 +32,14 @@ export type TestSequenceStep = {id: string} & (
 );
 export interface SavedTest {
   id: string;
-  workflow?: string;
-  sequence?: TestSequenceStep[];
-  additionalWorkflows?: string[];
-  actions?: ProjectStep[];
-  assertions?: SavedAssertion[];
+  sequence: TestSequenceStep[];
   dataset: string;
-  definition: Omit<TestCase, 'workflow' | 'variants'>;
+  inputColumns?: Record<string, string>;
+  parameters?: SavedParameter[];
+  runtime?: RuntimeArtifacts;
+  definition: Omit<TestCase, 'workflow' | 'variants' | 'checks' | 'download' | 'crossDocument'> & {
+    checks?: SavedCheck[];
+  };
 }
 export interface SavedSuite {id: string; name: string; tests: string[]}
 export interface Project {
@@ -45,17 +55,196 @@ export interface Project {
   tests: SavedTest[];
   suites: SavedSuite[];
 }
-export interface ProjectLibrary {schemaVersion: 1; revision: number; active?: string; projects: Project[]}
+export const projectSchemaVersion = 3;
+export interface ProjectLibrary {schemaVersion: typeof projectSchemaVersion; revision: number; active?: string; projects: Project[]}
 
 export const projectStorageKey = 'pom.projects.v1';
 export const newArtifactId = () => crypto.randomUUID();
-export const emptyLibrary: ProjectLibrary = {schemaVersion: 1, revision: 0, projects: []};
+export const emptyLibrary: ProjectLibrary = {schemaVersion: projectSchemaVersion, revision: 0, projects: []};
 export const projectLimit = 4_000_000;
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 export function id(value: unknown): string {
   if (typeof value !== 'string' || !uuid.test(value)) throw Error('Invalid project artifact identifier.');
   return value;
 }
+export function isArtifactId(value: unknown): value is string {
+  return typeof value === 'string' && uuid.test(value);
+}
+
+export function readParameters(value: unknown): SavedParameter[] {
+  const items = distinct(list(value, 40).map(input => {
+    const {id: key, name: label, type, column} = row(input);
+    if (!parameterTypes.includes(type as ParameterType)) throw Error('Choose a parameter type and a valid dataset column.');
+    const display = name(label);
+    return {id: id(key), name: display, type: type as ParameterType, column: id(column)};
+  }));
+  if (new Set(items.map(item => identifier(item.name))).size !== items.length) {
+    throw Error('Use parameter names with distinct generated identifiers.');
+  }
+  return items;
+}
+
+export function parameterName(parameters: SavedParameter[], reference: string): string {
+  return isArtifactId(reference) ? identifier(lookup(parameters, reference, 'test parameter').name) : reference;
+}
+
+export function bindParameters(steps: ProjectStep[], parameters: SavedParameter[]): ProjectStep[] {
+  return steps.map(step => 'parameter' in step && step.parameter
+    ? {...step, parameter: parameterName(parameters, step.parameter)} : step);
+}
+export function actionOccurrence(value: unknown): string {
+  if (typeof value !== 'string') throw Error('Select an action occurrence.');
+  const [entry, action, extra] = value.split('/');
+  if (extra !== undefined) throw Error('Select an action occurrence.');
+  id(entry);
+  if (action !== '0') id(action);
+  return value;
+}
+
+export function resolveDocumentProducers(
+  expanded: ReturnType<typeof expandTestSequence>,
+  artifacts: readonly {id: string; source: string}[],
+) {
+  const byOccurrence = new Map(expanded.map((item, index) => [item.id, {action: item.action, step: index + 1}]));
+  const used = new Set<string>();
+  const positions = new Map<string, number>();
+  for (const artifact of artifacts) {
+    const source = actionOccurrence(artifact.source);
+    const occurrence = byOccurrence.get(source);
+    if (!occurrence) return {issue: 'missing-producer', artifact} as const;
+    if (occurrence.action.action !== 'download') return {issue: 'invalid-producer', artifact} as const;
+    if (used.has(source)) return {issue: 'duplicate-producer', artifact} as const;
+    used.add(source);
+    positions.set(source, occurrence.step);
+  }
+  return {positions};
+}
+
+export function readRuntimeArtifacts(input: unknown): RuntimeArtifacts {
+  const {artifacts, consumers} = row(input);
+  return {
+    artifacts: distinct(list(artifacts, 20).map(item => {
+      const value = row(item);
+      if ('step' in value || 'after' in value || 'sha256Variable' in value) throw Error('Use stable runtime bindings.');
+      const {id: key, name: label, source, maxBytes, pdf, xlsx} = value;
+      return {id: id(key), name: name(label), source: actionOccurrence(source), ...readDownload({maxBytes, pdf, xlsx})!};
+    })),
+    consumers: distinct(list(consumers, 20).map((item): ArtifactConsumer => {
+      const value = row(item);
+      const base = {id: id(value.id), after: actionOccurrence(value.after)};
+      if (value.kind === 'validate') {
+        const {sha256Variable} = readDownload({maxBytes: 1, sha256Variable: value.sha256Variable})!;
+        return {...base, kind: 'validate', artifact: id(value.artifact), ...(sha256Variable && {sha256Variable})};
+      }
+      if (value.kind !== 'compare') throw Error('Choose an artifact consumer kind.');
+      const [{id: _id, ...comparison}] = readDocumentAssertions([{...row(value.comparison), id: base.id}], isArtifactId);
+      return {...base, kind: 'compare', comparison};
+    })),
+  };
+}
+
+export function downloadArtifacts(source: string, config: TestDownload, prior?: RuntimeArtifacts): RuntimeArtifacts {
+  const {sha256Variable, ...profile} = config;
+  const artifact = {id: prior?.artifacts[0]?.id ?? newArtifactId(), name: prior?.artifacts[0]?.name ?? 'Download', source, ...profile};
+  return {artifacts: [artifact], consumers: [{id: prior?.consumers[0]?.id ?? newArtifactId(),
+    kind: 'validate', artifact: artifact.id, after: source, ...(sha256Variable && {sha256Variable})}]};
+}
+
+export function comparisonArtifacts(plan: CrossDocumentPlan, sourceFor: (step: number) => string): RuntimeArtifacts {
+  const artifacts = plan.artifacts.map(({name, step, maxBytes, ...item}): RuntimeArtifact => ({
+    id: newArtifactId(), name, source: sourceFor(step), maxBytes,
+    ...(item.format === 'pdf' ? {pdf: item.profile} : {xlsx: item.profile}),
+  }));
+  const last = plan.artifacts.reduce((max, artifact) => Math.max(max, artifact.step), 0);
+  const reference = (ref: DocumentAssertion['left']) => ({...ref, artifact: artifacts[
+    plan.artifacts.findIndex(artifact => artifact.id === ref.artifact)].id});
+  return {artifacts, consumers: plan.assertions.map(({id: _id, left, right, ...spec}) => ({
+    kind: 'compare', id: newArtifactId(), after: sourceFor(last), comparison: {...spec, left: reference(left), right: reference(right)},
+  }))};
+}
+
+export function artifactReferences(test: Pick<SavedTest, 'id' | 'runtime'>, runtime = test.runtime) {
+  return {
+    producers: (runtime?.artifacts ?? []).map(artifact => ({test: test.id, artifact: artifact.id, source: artifact.source})),
+    consumers: (runtime?.consumers ?? []).map(consumer => ({test: test.id, consumer: consumer.id, after: consumer.after,
+      artifacts: consumer.kind === 'validate' ? [consumer.artifact] : [consumer.comparison.left.artifact, consumer.comparison.right.artifact]})),
+  };
+}
+
+export function artifactUsage(test: Pick<SavedTest, 'id' | 'runtime'>, artifact: string, overlay = test.runtime) {
+  return artifactReferences(test, overlay).consumers.filter(item => item.artifacts.includes(artifact));
+}
+
+export function copyRuntimeArtifacts(runtime: RuntimeArtifacts, occurrence = (key: string) => key): RuntimeArtifacts {
+  const copy = structuredClone(runtime);
+  const keys = new Map(copy.artifacts.map(item => [item.id, newArtifactId()]));
+  const copyReference = (ref: DocumentAssertion['left']) => ({...ref, artifact: keys.get(ref.artifact)!});
+  return {
+    artifacts: copy.artifacts.map(item => ({...item, id: keys.get(item.id)!, source: occurrence(item.source)})),
+    consumers: copy.consumers.map(item => item.kind === 'validate'
+      ? {...item, id: newArtifactId(), after: occurrence(item.after), artifact: keys.get(item.artifact)!}
+      : {...item, id: newArtifactId(), after: occurrence(item.after), comparison: {...item.comparison,
+        left: copyReference(item.comparison.left), right: copyReference(item.comparison.right)}}),
+  };
+}
+
+export function duplicateRuntimeArtifact(artifact: RuntimeArtifact, source: string): RuntimeArtifact {
+  return {...structuredClone(artifact), id: newArtifactId(), source: actionOccurrence(source)};
+}
+
+export function resolveRuntimeOperations(expanded: ReturnType<typeof expandTestSequence>, runtime?: RuntimeArtifacts):
+  {issue: import('./ordered-execution').ExecutionIssue; boundaries?: never} |
+  {issue?: never; boundaries: Map<string, RuntimeOperation[]>} {
+  const boundaries = new Map<string, RuntimeOperation[]>();
+  if (!runtime) return {boundaries};
+  const producers = resolveDocumentProducers(expanded, runtime.artifacts);
+  if (producers.issue) return {issue: {code: 'invalid-reference', artifact: producers.artifact.id,
+    step: producers.artifact.source, path: producers.issue}};
+  const positions = new Map(expanded.map((step, index) => [step.id, index + 1]));
+  const profiles = runtime.artifacts.flatMap((item): DocumentProfile[] => {
+    const {id, name, maxBytes, pdf, xlsx} = item;
+    if (pdf) return [{id, name, maxBytes, format: 'pdf', profile: pdf}];
+    if (xlsx) return [{id, name, maxBytes, format: 'xlsx', profile: xlsx}];
+    return [];
+  });
+  for (const reference of artifactReferences({id: '', runtime}).consumers) {
+    const boundary = positions.get(reference.after);
+    if (boundary === undefined) return {issue: {code: 'invalid-reference', consumer: reference.consumer,
+      step: reference.after, path: 'consumer.after'}};
+    for (const key of reference.artifacts) {
+      const artifact = runtime.artifacts.find(item => item.id === key);
+      if (!artifact || producers.positions.get(artifact.source)! > boundary) {
+        return {issue: {code: 'invalid-reference', artifact: key, consumer: reference.consumer, step: reference.after,
+          path: artifact ? 'consumer.before-producer' : 'consumer.artifact'}};
+      }
+    }
+    const consumer = runtime.consumers.find(item => item.id === reference.consumer);
+    if (consumer?.kind === 'compare') {
+      try {readDocumentAssertions([{id: consumer.id, ...consumer.comparison}], isArtifactId, profiles);}
+      catch {
+        return {issue: {code: 'invalid-reference', consumer: consumer.id, step: reference.after, path: 'consumer.comparison'}};
+      }
+    }
+  }
+  for (const artifact of runtime.artifacts) {
+    boundaries.set(artifact.source, [{kind: 'download', id: 'artifact:' + artifact.id, occurrence: artifact.source, artifact}]);
+  }
+  for (const consumer of runtime.consumers) {
+    const operations = boundaries.get(consumer.after) ?? [];
+    if (consumer.kind === 'validate') {
+      const artifact = runtime.artifacts.find(item => item.id === consumer.artifact)!;
+      const values = artifactValueReferences(artifact, consumer.sha256Variable);
+      operations.push({kind: 'validate', id: 'consumer:' + consumer.id, consumer,
+        requires: [consumer.artifact], ...(values.length && {values})});
+    } else {
+      operations.push({kind: 'compare', id: 'consumer:' + consumer.id, consumer,
+        requires: [consumer.comparison.left.artifact, consumer.comparison.right.artifact]});
+    }
+    boundaries.set(consumer.after, operations);
+  }
+  return {boundaries};
+}
+
 function name(value: unknown) {
   if (typeof value !== 'string' || !value.trim() || value.length > 100) throw Error('Enter a name from 1 to 100 characters.');
   return value.trim();
@@ -76,6 +265,84 @@ function lookup<T extends {id: string}>(items: T[], key: string, description: st
 function distinct<T extends {id: string}>(items: T[]) {
   if (new Set(items.map(item => item.id)).size !== items.length) throw Error('Use distinct artifact identifiers.');
   return items;
+}
+
+export function readDatasetVariants(input: unknown): SavedDataset['variants'] {
+  const variants = list(input, 20).map(variant => {
+    const {id: key, name: label, variables, pdfVariables, xlsxVariables} = row(variant);
+    const env = (map: unknown, columns = false): Record<string, string> => {
+      const pairs = Object.entries(row(map));
+      if (pairs.length > workflowLimit || pairs.some(([parameter, variable]) => !(columns ? isArtifactId(parameter) : /^[a-zA-Z][a-zA-Z0-9_]{0,63}$/.test(parameter)) ||
+        typeof variable !== 'string' || !/^[A-Z][A-Z0-9_]{0,63}$/.test(variable))) throw Error('Datasets must use environment references.');
+      return Object.fromEntries(pairs) as Record<string, string>;
+    };
+    return {id: id(key), name: name(label), variables: env(variables, true), ...(pdfVariables === undefined ? {} : {pdfVariables: env(pdfVariables)}),
+      ...(xlsxVariables === undefined ? {} : {xlsxVariables: env(xlsxVariables)})};
+  });
+  if (!variants.length) throw Error('Add at least one test data variant.');
+  if (new Set(variants.map(variant => identifier(variant.name))).size !== variants.length) {
+    throw Error('Choose variant names that produce distinct pytest identifiers.');
+  }
+  return distinct(variants);
+}
+
+export function readDatasetColumns(input: unknown): DatasetColumn[] {
+  return distinct(list(input, workflowLimit).map(value => {
+    const column = row(value);
+    return {id: id(column.id), name: name(column.name)};
+  }));
+}
+
+export function readInputColumns(input: unknown): Record<string, string> {
+  const entries = Object.entries(row(input));
+  if (entries.length > workflowLimit || entries.some(([key]) => !/^[a-z][a-z0-9_]{0,47}$/.test(key))) {
+    throw Error('Choose valid workflow input bindings.');
+  }
+  return Object.fromEntries(entries.map(([key, value]) => [key, id(value)]));
+}
+
+export function workflowInputSlots(actions: ProjectStep[]): string[] {
+  return [...new Set(actions.flatMap((action, index) => {
+    const slot = workflowInputSlot(action, index);
+    return slot === undefined ? [] : [slot];
+  }))];
+}
+
+function workflowInputSlot(action: ProjectStep, index: number) {
+  const parameter = 'parameter' in action ? action.parameter : undefined;
+  if (['fill', 'select', 'upload'].includes(action.action) && !isArtifactId(parameter)) {
+    return parameter || 'value_' + (index + 1);
+  }
+}
+
+export function datasetReferences(test: Pick<SavedTest, 'id' | 'dataset' | 'inputColumns' | 'parameters'>) {
+  return [
+    ...Object.entries(test.inputColumns ?? {}).map(([key, column]) => ({
+      test: test.id, dataset: test.dataset, column, path: 'inputColumns.' + key,
+    })),
+    ...(test.parameters ?? []).map(parameter => ({
+      test: test.id, dataset: test.dataset, column: parameter.column, path: 'parameters.' + parameter.id + '.column',
+    })),
+  ];
+}
+
+export function datasetUsage(project: Project, dataset: SavedDataset, overlay?: SavedTest) {
+  const consumers = project.tests.filter(test => test.id !== overlay?.id);
+  if (overlay) consumers.push(overlay);
+  const tests = consumers.filter(test => test.dataset === dataset.id);
+  return {tests, columns: tests.flatMap(datasetReferences), variants: dataset.variants.flatMap(variant =>
+    Object.keys(variant.variables).map(column => ({dataset: dataset.id, variant: variant.id, column, path: 'variables.' + column})))};
+}
+
+// Portable defaults are used only when authoring a new dataset.
+export function datasetDefaults(variants: TestCase['variants'], existing: Record<string, string> = {}) {
+  const inputColumns = Object.fromEntries(Object.keys(variants[0]?.variables ?? {})
+    .map(key => [key, Object.hasOwn(existing, key) ? existing[key] : newArtifactId()]));
+  const columns = [...new Map(Object.entries(inputColumns).map(([name, id]) => [id, {id, name}])).values()];
+  return {inputColumns, columns, variants: variants.map(({id: name, variables, ...overrides}) => ({
+    ...overrides, id: newArtifactId(), name,
+    variables: Object.fromEntries(Object.entries(variables).map(([key, value]) => [inputColumns[key], value])),
+  }))};
 }
 export function newProject(title: string): Project {
   return {id: newArtifactId(), name: name(title), baseUrlVariable: 'POM_BASE_URL', mode: 'standalone',
@@ -117,7 +384,7 @@ export function updateSavedElement(page: SavedPage, elementId: string, replaceme
   return {...page, model: readPageModel(serializePage({...page.model, elements}))};
 }
 
-export function resolveWorkflow(project: Project, record: SavedWorkflow): Workflow {
+export function resolveWorkflow(project: Project, record: Pick<SavedWorkflow, 'name'> & {steps: ProjectStep[]}): Workflow {
   return readWorkflow({schemaVersion: 2, name: identifier(record.name), steps: record.steps.map((step, index) => {
     if (!('page' in step)) return step;
     const page = lookup(project.pages, step.page, 'page object');
@@ -164,13 +431,14 @@ export function recordingTargets(project: Project, step: RecordedStep): SavedTar
 export function bindRecording(project: Project, workflow: Workflow, title: string,
   assignments: Readonly<Record<number, SavedTarget>> = {}): SavedWorkflow {
   const recording = readWorkflow(workflow);
-  const steps = recording.steps.map((step, index): ProjectStep => {
-    if (step.action === 'navigation') return {action: 'navigation', ...(step.navigation ? {navigation: step.navigation, path: step.path} : {})};
+  const steps = recording.steps.map((step, index): SavedWorkflowStep => {
+    const id = newArtifactId();
+    if (step.action === 'navigation') return {id, action: 'navigation', ...(step.navigation ? {navigation: step.navigation, path: step.path} : {})};
     if (!step.approved || !step.locator) throw Error(`Approve recorded target for step ${index + 1}.`);
     const matches = recordingTargets(project, step);
     const target = assignments[index] ?? (matches.length === 1 ? matches[0] : undefined);
     if (!target) throw Error(`Step ${index + 1} has ${matches.length} saved matches. Assign its page and element explicitly.`);
-    return {...target, action: step.action, ...(step.parameter ? {parameter: step.parameter} : {}),
+    return {id, ...target, action: step.action, ...(step.parameter ? {parameter: step.parameter} : {}),
       ...(step.key ? {key: step.key} : {}), ...(step.popup ? {popup: step.popup} : {})};
   });
   if (!steps.some(step => step.action !== 'navigation')) throw Error('Record at least one reviewed application action.');
@@ -222,84 +490,345 @@ export function recordingProposal(project: Project, workflow: Workflow, title: s
 }
 
 export function newProjectTest(project: Project, workflowId: string, title: string) {
-  const workflow = resolveWorkflow(project, lookup(project.workflows, workflowId, 'workflow'));
-  const {workflow: _snapshot, variants, ...definition} = defaultTestCase(workflow, workflow.steps.at(-1)?.action === 'download');
-  const dataset = {id: newArtifactId(), name: name(title), variants};
-  const test = {id: newArtifactId(), workflow: workflowId, dataset: dataset.id, definition: {...definition, name: identifier(title)}};
+  const record = lookup(project.workflows, workflowId, 'workflow');
+  const workflow = resolveWorkflow(project, record);
+  const last = record.steps.at(-1);
+  const {workflow: _snapshot, variants, checks: _checks, crossDocument: _crossDocument, download, ...definition} =
+    defaultTestCase(workflow, last?.action === 'download');
+  const {inputColumns, ...data} = datasetDefaults(variants);
+  const dataset = {id: newArtifactId(), name: name(title), ...data};
+  const invocation = newArtifactId();
+  const test: SavedTest = {id: newArtifactId(), sequence: [{id: invocation, kind: 'workflow', workflow: workflowId}],
+    dataset: dataset.id, inputColumns, definition: {...definition, name: identifier(title)},
+    ...(download && last ? {runtime: downloadArtifacts(invocation + '/' + last.id, download)} : {})};
   return {dataset, test};
 }
 
-export function resolveSuite(project: Project, suite: Pick<SavedSuite, 'name' | 'tests'>): TestSuite {
-  return readTestSuite({schemaVersion: 1, name: identifier(suite.name), baseUrlVariable: project.baseUrlVariable,
-    mode: project.mode, fixture: project.fixture, cases: suite.tests.map(key => {
+export function resolveSuite(project: Project, suite: Pick<SavedSuite, 'name' | 'tests'>): TestSuite;
+export function resolveSuite(project: Project, suite: Pick<SavedSuite, 'name' | 'tests'>, format: 'ordered'): OrderedSuite;
+export function resolveSuite(project: Project, suite: Pick<SavedSuite, 'name' | 'tests'>, format?: 'ordered') {
+  const ordered = lowerOrderedSuite(project, suite);
+  if (format === 'ordered') return ordered;
+  const {name, baseUrlVariable, mode, fixture} = ordered;
+  return readTestSuite({schemaVersion: 1, name, baseUrlVariable, mode, fixture, cases: ordered.cases.map(portableTestCase)});
+}
+
+export function lowerOrderedSuite(project: Project, suite: Pick<SavedSuite, 'name' | 'tests'>): OrderedSuite {
+  const cases = suite.tests.map((key): OrderedCase => {
       const test = lookup(project.tests, key, 'test case');
       const sequence = testSequence(test);
       const firstWorkflow = sequence.find(step => step.kind === 'workflow');
       const source = {id: test.id, name: firstWorkflow
         ? lookup(project.workflows, firstWorkflow.workflow, 'workflow').name : test.definition.name};
-      const workflow = resolveWorkflow(project, {...source, steps: expandTestSequence(project, sequence).map(item => item.action)});
+      const expanded = expandTestSequence(project, sequence);
+      const parameters = readParameters(test.parameters ?? []);
+      const rawActions = expanded.map(item => item.action);
+      const workflow = resolveWorkflow(project, {...source, steps: bindParameters(rawActions, parameters)});
       const dataset = lookup(project.datasets, test.dataset, 'dataset');
-      const assertions = sequence.flatMap(step => step.kind === 'assertion' ? [step.assertion] : []).map((check): TestCheck => {
-        if (!('page' in check)) return check.kind === 'url' ? {kind: 'url', variable: check.variable}
-          : {kind: 'title', variable: check.variable};
-        const {page, element, ...spec} = check;
-        const [target] = resolveWorkflow(project, {...source, steps: [{action: 'assert', page, element}]}).steps;
-        return {...spec, locator: target.locator!};
+      const namedInputs = workflowInputSlots(rawActions);
+      const bindings = new Map([...namedInputs].map(key => [key, test.inputColumns?.[key]]));
+      for (const parameter of parameters) {
+        const key = identifier(parameter.name);
+        if (bindings.has(key)) throw Error('Choose a parameter name distinct from the other inputs.');
+        bindings.set(key, parameter.column);
+      }
+      const columns = new Set(dataset.columns.map(column => column.id));
+      for (const reference of datasetReferences(test)) {
+        if (!columns.has(reference.column)) throw Error(`Test ${reference.test} field ${reference.path} references a column outside dataset ${dataset.id}.`);
+      }
+      for (const [key, column] of bindings) {
+        if (!column || !columns.has(column)) throw Error(`Test ${test.id} input ${key} requires a column from dataset ${dataset.id}.`);
+      }
+      const slots = [...bindings].map(([slot, column]) => {
+        const parameter = parameters.find(item => identifier(item.name) === slot);
+        return {slot, column: column!, type: parameter?.type ?? 'string', ...(parameter && {parameter: parameter.id})} as const;
       });
-      return {...test.definition, workflow, variants: dataset.variants, checks: [...(test.definition.checks ?? []), ...assertions]};
-    })});
+      const variants = dataset.variants.map(({id, name, variables, pdfVariables, xlsxVariables}) => {
+        const values = slots.map(({column}) => {
+          const variable = variables[column];
+          if (typeof variable !== 'string' || !/^[A-Z][A-Z0-9_]{0,63}$/.test(variable)) {
+            throw Error(`invalid-reference: test ${test.id}, dataset ${dataset.id}, variant ${id}, column ${column}`);
+          }
+          return {column, reference: {kind: 'environment' as const, name: variable}};
+        });
+        return {id, name: identifier(name), values: [...new Map(values.map(value => [value.column, value])).values()],
+          ...(pdfVariables && {pdfVariables}), ...(xlsxVariables && {xlsxVariables})};
+      });
+      const runtime = resolveRuntimeOperations(expanded, test.runtime);
+      if (runtime.issue) throw Error(`${runtime.issue.code}: ${runtime.issue.path} (${runtime.issue.consumer ?? runtime.issue.artifact})`);
+      const valueFor = (reference: string): ValueReference => {
+        const binding = slots.find(item => item.parameter === reference || item.slot === reference);
+        if (!binding) throw Error(`invalid-reference: test ${test.id}, value binding ${reference}`);
+        return binding.parameter ? {kind: 'parameter', id: binding.parameter, type: binding.type}
+          : {kind: 'workflow-input', slot: binding.slot, type: binding.type};
+      };
+      const actions = new Map(expanded.map(({id}, index) => [id, {action: workflow.steps[index], index}]));
+      const byEntry = new Map<string, typeof expanded>();
+      for (const item of expanded) {
+        const key = item.id.split('/')[0];
+        const group = byEntry.get(key) ?? [];
+        group.push(item);
+        byEntry.set(key, group);
+      }
+      const operations: ExecutionOperation[] = [];
+      const terminal: ExecutionOperation[] = [];
+      let occurrence: string | undefined;
+      for (const check of distinct(test.definition.checks ?? [])) {
+        const {id: checkId, ...spec} = check;
+        id(checkId);
+        if ('step' in spec || 'after' in spec) throw Error('Use a stable action reference for a saved assertion.');
+        const source = 'source' in spec ? actionOccurrence(spec.source) : undefined;
+        if (source && !actions.has(source)) throw Error(`invalid-reference: check ${checkId}, occurrence ${source}`);
+        const config = {...readCheckExpectation(spec, true), ...('locator' in spec && {locator: spec.locator})};
+        terminal.push({kind: 'check', id: 'check:' + checkId, check: config, target: source,
+          value: checkValue(config, valueFor)});
+      }
+      for (const entry of sequence) {
+        if (entry.kind === 'assertion') {
+          const check = 'parameter' in entry.assertion ? {...entry.assertion,
+            parameter: parameterName(parameters, entry.assertion.parameter)} : entry.assertion;
+          const config = 'page' in check ? (() => {
+            const {page, element, ...spec} = check;
+            const [target] = resolveWorkflow(project, {...source, steps: [{action: 'assert', page, element}]}).steps;
+            return {...spec, locator: target.locator!};
+          })() : check;
+          const isTerminal = occurrence === expanded.at(-1)?.id;
+          const operation = {kind: 'assertion' as const, id: 'assertion:' + entry.id, check: config, after: occurrence,
+            value: checkValue(config, valueFor), ...(isTerminal && {terminal: true as const})};
+          // Existing end-of-workflow checks run before the renderer's terminal downloads.
+          if (isTerminal) terminal.push(operation);
+          else operations.push(operation);
+          continue;
+        }
+        for (const item of byEntry.get(entry.id) ?? []) {
+          const {action, index} = actions.get(item.id)!;
+          occurrence = item.id;
+          const boundary = runtime.boundaries.get(occurrence) ?? [];
+          const download = boundary.find(item => item.kind === 'download');
+          const slot = workflowInputSlot(item.action, index);
+          const value = 'parameter' in item.action && isArtifactId(item.action.parameter) ? valueFor(item.action.parameter)
+            : slot === undefined ? undefined : valueFor(slot);
+          operations.push(download ? {...download, action} : {kind: 'action', id: 'action:' + occurrence, occurrence, action, value},
+            ...boundary.filter(item => item.kind !== 'download'));
+        }
+      }
+      if (terminal.length) operations.splice(trailingCheckIndex(operations), 0, ...terminal);
+      const plan = {id: test.id, name: test.definition.name, workflow: {name: workflow.name, schemaVersion: workflow.schemaVersion},
+        markers: test.definition.markers, dataset: dataset.id, slots, variants, operations};
+      validateOperationOrder(plan);
+      requireSupportedOperations(plan);
+      return plan;
+    });
+  const ordered: OrderedSuite = {schemaVersion: 1, kind: 'ordered-pytest', project: project.id,
+    name: identifier(suite.name), baseUrlVariable: project.baseUrlVariable, mode: project.mode, fixture: project.fixture,
+    profile: project.profile, cases};
+  validateOrderedSuite(ordered);
+  return structuredClone(ordered);
 }
 
 export function expandTestSequence(project: Project, sequence: TestSequenceStep[]) {
   return sequence.flatMap(step => {
-    const actions = step.kind === 'action' ? [step.action] : step.kind === 'workflow'
-      ? lookup(project.workflows, step.workflow, 'workflow').steps : [];
-    return actions.map((action, index) => ({id: step.id + '/' + index, action}));
+    if (step.kind === 'action') return [{id: step.id + '/0', action: step.action}];
+    if (step.kind !== 'workflow') return [];
+    return lookup(project.workflows, step.workflow, 'workflow').steps.map(({id, ...action}) =>
+      ({id: step.id + '/' + id, action}));
   });
 }
 
 export function testSequence(test: SavedTest): TestSequenceStep[] {
-  const steps: TestSequenceStep[] = test.sequence ?? [
-    ...[test.workflow, ...(test.additionalWorkflows ?? [])].flatMap((workflow, index) =>
-      workflow === undefined ? [] : [{id: legacyStepId(index), kind: 'workflow' as const, workflow}]),
-    ...(test.actions ?? []).map((action, index) => ({id: legacyStepId(100 + index), kind: 'action' as const, action})),
-  ];
-  return [...steps, ...(test.sequence ? [] : test.assertions ?? []).map((assertion, index) =>
-    ({id: legacyStepId(1000 + index), kind: 'assertion' as const, assertion}))];
+  return test.sequence;
 }
 
-function legacyStepId(index: number) {
-  return `00000000-0000-0000-0000-${index.toString(16).padStart(12, '0')}`;
+export function copyProjectTest(original: SavedTest, title: string): SavedTest {
+  const test = structuredClone(original);
+  const entries = new Map(test.sequence.map(entry => [entry.id, newArtifactId()]));
+  const parameters = new Map((test.parameters ?? []).map(parameter => [parameter.id, newArtifactId()]));
+  const occurrence = (value: string) => {
+    const [entry, local] = value.split('/');
+    return entries.get(entry)! + '/' + local;
+  };
+  const parameterBinding = <T extends {parameter?: string}>(input: T): T =>
+    input.parameter && parameters.has(input.parameter) ? {...input, parameter: parameters.get(input.parameter)} : input;
+  return {...test, id: newArtifactId(), parameters: test.parameters?.map(parameter => ({...parameter, id: parameters.get(parameter.id)!})),
+    sequence: test.sequence.map(entry => {
+      const id = entries.get(entry.id)!;
+      if (entry.kind === 'action' && 'parameter' in entry.action) return {...entry, id, action: parameterBinding(entry.action)};
+      if (entry.kind === 'assertion' && 'parameter' in entry.assertion) return {...entry, id, assertion: parameterBinding(entry.assertion)};
+      return {...entry, id};
+    }),
+    definition: {...test.definition, name: identifier(title), checks: test.definition.checks?.map(check => ({
+      ...check, id: newArtifactId(), ...('source' in check && {source: occurrence(check.source)}),
+    }))},
+    runtime: test.runtime && copyRuntimeArtifacts(test.runtime, occurrence),
+  };
 }
 
 export function testWorkflowIds(test: SavedTest): string[] {
-  return testSequence(test).flatMap(step => step.kind === 'workflow' ? [step.workflow] : []);
+  return sequenceReferences(testSequence(test)).workflows.map(item => item.workflow);
+}
+
+// Allocate against the whole catalog so an overlapping export cannot rename a dependency.
+function pageNames(pages: SavedPage[]) {
+  const counts = new Map<string, number>();
+  const increment = (key: string) => counts.set(key, (counts.get(key) ?? 0) + 1);
+  const names = distinct(pages).map(({id, name, model}) => {
+    let module = identifier(name).replace(/_+/g, '_').slice(0, 60).replace(/_$/, '');
+    if (/^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/.test(module)) module = 'page_' + module;
+    const className = projectClassName(model.className);
+    increment('module:' + module);
+    increment('class:' + className);
+    return {id, module, className};
+  });
+  for (const item of names) {
+    const suffix = '__' + item.id.replaceAll('-', '');
+    if (counts.get('module:' + item.module)! > 1) item.module += suffix;
+    if (counts.get('class:' + item.className)! > 1) {
+      item.className += suffix;
+      while (counts.has('class:' + item.className)) item.className += '_';
+    }
+  }
+  return names.sort((a, b) => a.id.localeCompare(b.id));
 }
 
 export function generateProject(project: Project, suite: Pick<SavedSuite, 'name' | 'tests'>) {
-  const files = generatePytest(resolveSuite(project, suite), project.profile, false, project.mode === 'existing');
-  const ownership = JSON.parse(files['test-manifest.json']);
+  const plans = lowerOrderedSuite(project, suite);
   const tests = suite.tests.map(key => lookup(project.tests, key, 'test case'));
-  ownership.project = {id: project.id, suite: 'id' in suite ? suite.id : undefined, tests: tests.map(test => ({
+  const targets = tests.map((test, index) => {
+    const actions = expandTestSequence(project, testSequence(test));
+    const byOccurrence = new Map(actions.map(({id, action}) => [id, 'page' in action ? action : undefined]));
+    const assertions = new Map<string, SavedTarget>(test.sequence.flatMap(entry => entry.kind === 'assertion' && 'page' in entry.assertion
+      ? [[`assertion:${entry.id}`, entry.assertion] as const] : []));
+    const {operations} = plans.cases[index];
+    return {
+      name: test.definition.name,
+      actions: operations.flatMap(operation => operation.kind === 'action' || operation.kind === 'download'
+        ? [byOccurrence.get(operation.occurrence)] : []),
+      checks: [...operations.filter(operation => operation.kind === 'check'),
+        ...operations.filter(operation => operation.kind === 'assertion')].map(operation =>
+        operation.kind === 'check' && operation.target ? byOccurrence.get(operation.target) : assertions.get(operation.id)),
+    };
+  });
+  const selected = new Map<string, Set<string>>();
+  for (const target of targets.flatMap(item => [...item.actions, ...item.checks])) {
+    if (!target) continue;
+    const elements = selected.get(target.page) ?? new Set();
+    elements.add(target.element);
+    selected.set(target.page, elements);
+  }
+  const pages: ProjectPageExports['files'] = {};
+  const members = new Map<string, Map<string, SharedLocator>>();
+  const mappings = pageNames(project.pages).filter(page => selected.has(page.id));
+  for (const {id, module, className} of mappings) {
+    const {model} = lookup(project.pages, id, 'page object');
+    const selectedElements = selected.get(id)!;
+    const pageProfile = {...project.profile, options: {...project.profile.options, navigationPath: '',
+      baseClass: '', baseModule: '', superPage: false, superRoot: false, forwardBaseDependencies: false, dependencies: [], logger: ''}};
+    const output = generateSource({className, url: model.url,
+      elements: model.elements.filter(element => selectedElements.has(element.id)).map(element => ({...element, selected: true})),
+      generation: {assertions: false, interactions: false, methods: []}}, 'browser', pageProfile);
+    pages[`pom_pages/${module}.py`] = output.source;
+    members.set(id, new Map([...output.members].map(([element, member]) =>
+      [element, {module, className, member}])));
+  }
+  const bind = (target?: SavedTarget) => {
+    if (!target) return undefined;
+    const member = members.get(target.page)?.get(target.element);
+    if (!member) throw Error(`Missing generated element ${target.element} on page ${target.page}.`);
+    return member;
+  };
+  const cases = new Map(targets.map(({name, actions, checks}) => [name, {actions: actions.map(bind), checks: checks.map(bind)}]));
+  for (const plan of plans.cases) {
+    const document = comparisonDocument(plan);
+    if (document) pages[`document-plans/${plan.name}.json`] = JSON.stringify(document, null, 2) + '\n';
+  }
+  const files = generateOrderedPytest(plans, {files: pages, cases});
+  const ownership = JSON.parse(files['test-manifest.json']);
+  ownership.project = {id: project.id, pages: mappings, suite: 'id' in suite ? suite.id : undefined, tests: tests.map((test, index) => ({
     id: test.id, name: test.definition.name, workflows: testWorkflowIds(test),
-    dataset: test.dataset, files: [`tests/test_${test.definition.name}.py`, `pom_pages/${test.definition.name}.py`],
+    pages: [...new Set([...targets[index].actions, ...targets[index].checks].flatMap(target => target ? [target.page] : []))].sort(),
+    dataset: test.dataset, files: [`tests/test_${test.definition.name}.py`, `pom_workflows/${test.definition.name}.py`,
+      ...new Set([...cases.get(test.definition.name)!.actions, ...cases.get(test.definition.name)!.checks]
+        .flatMap(target => target ? [`pom_pages/${target.module}.py`] : []))],
   }))};
   files['test-manifest.json'] = JSON.stringify(ownership, null, 2) + '\n';
   return files;
 }
 
+export function sequenceReferences(sequence: TestSequenceStep[]) {
+  const targets: {entry: string; target: SavedTarget}[] = [];
+  const workflows: {entry: string; workflow: string}[] = [];
+  for (const step of sequence) {
+    if (step.kind === 'workflow') {
+      workflows.push({entry: step.id, workflow: step.workflow});
+    } else {
+      const target = step.kind === 'action' ? step.action : step.assertion;
+      if ('page' in target) targets.push({entry: step.id, target: {page: target.page, element: target.element}});
+    }
+  }
+  return {targets, workflows};
+}
+
+export function testReferences(project: Project, test: SavedTest) {
+  const sequence = sequenceReferences(test.sequence);
+  const invocations = new Map(sequence.workflows.map(item => [item.entry, item.workflow]));
+  const expanded = expandTestSequence(project, test.sequence.filter(item => item.kind !== 'workflow' ||
+    project.workflows.some(workflow => workflow.id === item.workflow)));
+  const workflowTargets = expanded.flatMap(({id: occurrence, action}) => {
+    const [entry, local] = occurrence.split('/');
+    const workflow = invocations.get(entry);
+    return workflow && 'page' in action ?
+      [{entry, workflow, action: local, occurrence, target: {page: action.page, element: action.element}}] : [];
+  });
+  const parameters = [
+    ...expanded.flatMap(({id: occurrence, action}) => 'parameter' in action && action.parameter ?
+      [{entry: occurrence.split('/')[0], occurrence, parameter: action.parameter}] : []),
+    ...test.sequence.flatMap(entry => entry.kind === 'assertion' && 'parameter' in entry.assertion ?
+      [{entry: entry.id, parameter: entry.assertion.parameter}] : []),
+  ];
+  const inputs = expanded.flatMap(({id: occurrence, action}, index) => {
+    const slot = workflowInputSlot(action, index);
+    return slot === undefined ? [] : [{occurrence, slot, column: test.inputColumns?.[slot]}];
+  });
+  return {test: test.id, dataset: test.dataset, ...sequence, workflowTargets, columns: datasetReferences(test),
+    parameters, inputs, artifacts: artifactReferences(test), checks: (test.definition.checks ?? []).flatMap(check =>
+      'source' in check ? [{check: check.id, occurrence: check.source}] : []),
+    suites: project.suites.filter(suite => suite.tests.includes(test.id)).map(suite => suite.id)};
+}
+
+export function workflowTargetsFor(workflow: SavedWorkflow) {
+  return workflow.steps.flatMap(step => 'page' in step ?
+    [{workflow: workflow.id, action: step.id, target: {page: step.page, element: step.element}}] : []);
+}
+
+export function workflowUsage(project: Project, workflow: string) {
+  return project.tests.flatMap(test => sequenceReferences(test.sequence).workflows
+    .filter(reference => reference.workflow === workflow).map(reference => ({test: test.id, ...reference})));
+}
+
 export function pageDependents(project: Project, page: string, element?: string) {
-  return project.workflows.filter(workflow => workflow.steps.some(step => 'page' in step && step.page === page &&
-    (element === undefined || step.element === element)));
+  return project.workflows.filter(workflow => workflowTargetsFor(workflow).some(({target}) =>
+    matchesTarget(target, page, element)));
+}
+
+function matchesTarget(target: SavedTarget, page: string, element?: string) {
+  return target.page === page && (element === undefined || target.element === element);
+}
+
+export function pageUsage(project: Project, page: string, element?: string) {
+  const workflows = pageDependents(project, page, element);
+  const workflowReferences = workflows.flatMap(workflowTargetsFor).filter(({target}) => matchesTarget(target, page, element));
+  const ids = new Set(workflows.map(item => item.id));
+  const references = project.tests.flatMap(test => {
+    const refs = testReferences(project, test);
+    return [...refs.targets, ...refs.workflowTargets.filter(item => ids.has(item.workflow))]
+      .filter(({target}) => matchesTarget(target, page, element)).map(reference => ({test: test.id, ...reference}));
+  });
+  const consumers = new Set(references.map(item => item.test));
+  return {workflows, tests: project.tests.filter(test => consumers.has(test.id)), references, workflowReferences};
 }
 
 export function affectedTests(project: Project, page: string, element?: string) {
-  const workflows = new Set(pageDependents(project, page, element).map(item => item.id));
-  return project.tests.filter(test => testSequence(test).some(step => {
-    if (step.kind === 'workflow') return workflows.has(step.workflow);
-    const target = step.kind === 'action' ? step.action : step.assertion;
-    return 'page' in target && target.page === page && (element === undefined || target.element === element);
-  }));
+  return pageUsage(project, page, element).tests;
 }
 
 function readSteps(input: unknown): ProjectStep[] {
@@ -311,18 +840,10 @@ function readSteps(input: unknown): ProjectStep[] {
   });
 }
 
-function readAssertion(input: unknown): SavedAssertion {
+export function readAssertion(input: unknown): SavedAssertion {
   const check = row(input);
-  if (check.kind === 'title' || check.kind === 'url') return {kind: check.kind, variable: check.variable as string};
-  const target = {page: id(check.page), element: id(check.element)};
-  switch (check.kind) {
-    case 'visible': case 'hidden': return {...target, kind: check.kind};
-    case 'text': return check.parameter === undefined
-      ? {...target, kind: check.kind, variable: check.variable as string}
-      : {...target, kind: check.kind, parameter: check.parameter as string};
-    case 'count': return {...target, kind: check.kind, count: check.count as number};
-    default: throw Error('Unsupported project assertion.');
-  }
+  const spec = readCheckExpectation(check, true);
+  return spec.kind === 'title' || spec.kind === 'url' ? spec : {...spec, page: id(check.page), element: id(check.element)};
 }
 
 export function readTestSequence(input: unknown): TestSequenceStep[] {
@@ -337,12 +858,16 @@ export function readTestSequence(input: unknown): TestSequenceStep[] {
   return sequence;
 }
 
+function readSavedDefinition(input: unknown): SavedTest['definition'] {
+  const value = row(input);
+  if ('download' in value || 'crossDocument' in value) throw Error('Use canonical runtime artifacts.');
+  return value as unknown as SavedTest['definition'];
+}
+
 export function readProject(input: unknown): Project {
   const value = row(input);
-  const config = readTestSuite({schemaVersion: 1, name: 'project', baseUrlVariable: value.baseUrlVariable,
-    mode: value.mode, fixture: value.fixture, cases: []});
-  const project: Project = {id: id(value.id), name: name(value.name), baseUrlVariable: config.baseUrlVariable, mode: config.mode,
-    fixture: config.fixture, profile: readGenerationProfile(value.profile),
+  const project: Project = {id: id(value.id), name: name(value.name), ...readExecutionSettings(value),
+    profile: readGenerationProfile(value.profile),
     pages: distinct(list(value.pages).map(entry => {
       const item = row(entry);
       const model = readPageModel(JSON.stringify(item.model));
@@ -361,37 +886,31 @@ export function readProject(input: unknown): Project {
     })),
     workflows: distinct(list(value.workflows).map(entry => {
       const item = row(entry);
-      const steps = readSteps(item.steps);
+      const actions = list(item.steps, workflowLimit);
+      const steps = distinct(readSteps(actions).map((action, index) => ({...action, id: id(row(actions[index]).id)})));
       return {id: id(item.id), name: name(item.name), steps};
     })),
     datasets: distinct(list(value.datasets).map(entry => {
       const item = row(entry);
-      const variants = list(item.variants, 20).map(variant => {
-        const {id: key, variables, pdfVariables, xlsxVariables} = row(variant);
-        if (typeof key !== 'string' || !/^[a-z][a-z0-9_]{0,47}$/.test(key)) throw Error('Invalid variant identifier.');
-        const env = (map: unknown): Record<string, string> => {
-          const pairs = Object.entries(row(map));
-          if (pairs.length > workflowLimit || pairs.some(([parameter, variable]) => !/^[a-zA-Z][a-zA-Z0-9_]{0,63}$/.test(parameter) ||
-            typeof variable !== 'string' || !/^[A-Z][A-Z0-9_]{0,63}$/.test(variable))) throw Error('Datasets must use environment references.');
-          return Object.fromEntries(pairs) as Record<string, string>;
-        };
-        return {id: key, variables: env(variables), ...(pdfVariables === undefined ? {} : {pdfVariables: env(pdfVariables)}),
-          ...(xlsxVariables === undefined ? {} : {xlsxVariables: env(xlsxVariables)})};
-      });
-      if (!variants.length) throw Error('Add at least one test data variant.');
-      return {id: id(item.id), name: name(item.name), variants: distinct(variants)};
+      const columns = readDatasetColumns(item.columns);
+      const variants = readDatasetVariants(item.variants);
+      for (const variant of variants) {
+        if (Object.keys(variant.variables).some(key => !columns.some(column => column.id === key))) {
+          throw Error(`Variant ${variant.id} references a column outside dataset ${id(item.id)}.`);
+        }
+      }
+      return {id: id(item.id), name: name(item.name), columns, variants};
     })),
     tests: distinct(list(value.tests).map(entry => {
       const item = row(entry);
-      if (item.sequence !== undefined && (item.workflow !== undefined || item.additionalWorkflows !== undefined || item.actions !== undefined || item.assertions !== undefined)) {
-        throw Error('Use one test sequence representation.');
+      if (['workflow', 'additionalWorkflows', 'actions', 'assertions'].some(field => field in item)) {
+        throw Error('Use the current test sequence representation.');
       }
-      return {id: id(item.id), ...(item.sequence === undefined ? {workflow: id(item.workflow)} :
-        {sequence: readTestSequence(item.sequence)}), dataset: id(item.dataset),
-        ...(item.additionalWorkflows === undefined ? {} : {additionalWorkflows: list(item.additionalWorkflows, 10).map(id)}),
-        ...(item.actions === undefined ? {} : {actions: readSteps(item.actions)}),
-        ...(item.assertions === undefined ? {} : {assertions: list(item.assertions, 20).map(readAssertion)}),
-        definition: row(item.definition) as unknown as SavedTest['definition']};
+      return {id: id(item.id), sequence: readTestSequence(item.sequence), dataset: id(item.dataset),
+        ...(item.inputColumns === undefined ? {} : {inputColumns: readInputColumns(item.inputColumns)}),
+        ...(item.parameters === undefined ? {} : {parameters: readParameters(item.parameters)}),
+        ...(item.runtime === undefined ? {} : {runtime: readRuntimeArtifacts(item.runtime)}),
+        definition: readSavedDefinition(item.definition)};
     })),
     suites: distinct(list(value.suites).map(entry => {
       const item = row(entry);
@@ -400,31 +919,35 @@ export function readProject(input: unknown): Project {
       return {id: id(item.id), name: name(item.name), tests};
     })),
   };
+  distinct(project.datasets.flatMap(dataset => dataset.columns));
+  distinct(project.datasets.flatMap(dataset => dataset.variants));
+  distinct(project.tests.flatMap(test => test.runtime?.artifacts ?? []));
+  distinct(project.tests.flatMap(test => test.runtime?.consumers ?? []));
   project.workflows.forEach(workflow => resolveWorkflow(project, workflow));
+
   project.tests = project.tests.map(test => {
-    const sequence = distinct(testSequence(test));
-    const firstAssertion = sequence.findIndex(step => step.kind === 'assertion');
-    if (firstAssertion >= 0 && sequence.slice(firstAssertion).some(step => step.kind !== 'assertion')) {
-      throw Error('Place saved test assertions after executable actions.');
-    }
-    const savedChecks = sequence.filter(step => step.kind === 'assertion').length;
-    const {workflow: _workflow, variants: _variants, ...definition} = resolveSuite(project, {name: 'test', tests: [test.id]}).cases[0];
-    return {...test, definition: {...definition, checks: definition.checks?.slice(0, definition.checks.length - savedChecks)}};
+    distinct(testSequence(test));
+    const plan = lowerOrderedSuite(project, {name: 'test', tests: [test.id]}).cases[0];
+    const checks = plan.operations.flatMap((op): SavedCheck[] => {
+      if (op.kind !== 'check') return [];
+      return [{...op.check, id: op.id.slice('check:'.length), ...(op.target && {source: op.target})} as SavedCheck];
+    });
+    return {...test, definition: {name: plan.name, markers: plan.markers, checks}};
   });
   if (new Set(project.tests.map(test => test.definition.name)).size !== project.tests.length) {
     throw Error('Use distinct generated test case names in this project.');
   }
-  project.suites.forEach(suite => resolveSuite(project, suite));
+  project.suites.forEach(suite => lowerOrderedSuite(project, suite));
   return project;
 }
 
 export function readLibrary(input: unknown): ProjectLibrary {
   if (JSON.stringify(input)?.length > projectLimit) throw Error('The local project library exceeds 4 MB.');
   const {schemaVersion, revision, active, projects: source} = row(input);
-  if (schemaVersion !== 1 || typeof revision !== 'number' || !Number.isSafeInteger(revision) || revision < 0) {
+  if (schemaVersion !== projectSchemaVersion || typeof revision !== 'number' || !Number.isSafeInteger(revision) || revision < 0) {
     throw Error('Unsupported project library version.');
   }
   const projects = distinct(list(source, 20).map(readProject));
   const key = active === undefined ? undefined : lookup(projects, id(active), 'active project').id;
-  return {schemaVersion: 1, revision, projects, ...(key === undefined ? {} : {active: key})};
+  return {schemaVersion: projectSchemaVersion, revision, projects, ...(key === undefined ? {} : {active: key})};
 }

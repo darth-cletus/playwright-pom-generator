@@ -1,0 +1,422 @@
+{
+  "schemaVersion": 1,
+  "kind": "ordered-pytest",
+  "project": "00000000-0000-4000-8000-000000000020",
+  "cases": [
+    {
+      "id": "00000000-0000-4000-8000-00000000001e",
+      "name": "interleaved",
+      "dataset": "00000000-0000-4000-8000-00000000001f",
+      "variants": [
+        {
+          "id": "00000000-0000-4000-8000-000000000014",
+          "name": "primary",
+          "values": [
+            {
+              "column": "00000000-0000-4000-8000-000000000036",
+              "reference": {
+                "kind": "environment",
+                "name": "POM_PROGRESS"
+              }
+            }
+          ]
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000015",
+          "pdfVariables": {
+            "POM_DATE": "POM_VARIANT_DATE",
+            "POM_PDF_KEY": "POM_ALT_PDF_KEY"
+          },
+          "name": "alternate",
+          "values": [
+            {
+              "column": "00000000-0000-4000-8000-000000000036",
+              "reference": {
+                "kind": "environment",
+                "name": "POM_ALT_PROGRESS"
+              }
+            }
+          ],
+          "xlsxVariables": {
+            "POM_XLSX_KEY": "POM_ALT_XLSX_KEY"
+          }
+        }
+      ],
+      "operations": [
+        {
+          "kind": "action",
+          "id": "action:00000000-0000-4000-8000-000000000007/0",
+          "occurrence": "00000000-0000-4000-8000-000000000007/0",
+          "action": {
+            "action": "click",
+            "locator": {
+              "strategy": "css",
+              "selector": "#step"
+            },
+            "approved": true,
+            "tag": "button"
+          }
+        },
+        {
+          "kind": "download",
+          "id": "artifact:00000000-0000-4000-8000-000000000001",
+          "occurrence": "00000000-0000-4000-8000-000000000005/0",
+          "action": {
+            "action": "download",
+            "locator": {
+              "strategy": "css",
+              "selector": "#pdf"
+            },
+            "approved": true,
+            "tag": "a"
+          },
+          "artifact": {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "Plan summary",
+            "maxBytes": 100000,
+            "pdf": {
+              "schemaVersion": 1,
+              "requiredText": [],
+              "checks": [
+                {
+                  "target": {
+                    "field": "effective"
+                  },
+                  "operator": "equals",
+                  "variable": "POM_DATE"
+                },
+                {
+                  "target": {
+                    "table": "plans",
+                    "keyVariable": "POM_PDF_KEY",
+                    "column": "premium"
+                  },
+                  "operator": "present"
+                }
+              ],
+              "fields": [
+                {
+                  "id": "effective",
+                  "type": "date",
+                  "required": true,
+                  "strategy": "label",
+                  "match": "Effective Date"
+                }
+              ],
+              "tables": [
+                {
+                  "id": "plans",
+                  "key": "plan",
+                  "columns": [
+                    {
+                      "id": "plan",
+                      "type": "string",
+                      "header": "Plan ID"
+                    },
+                    {
+                      "id": "premium",
+                      "type": "currency",
+                      "header": "Monthly Premium"
+                    },
+                    {
+                      "id": "deductible",
+                      "type": "currency",
+                      "header": "Individual Deductible"
+                    }
+                  ]
+                }
+              ]
+            },
+            "source": "00000000-0000-4000-8000-000000000005/0"
+          }
+        },
+        {
+          "kind": "validate",
+          "id": "consumer:00000000-0000-4000-8000-00000000000b",
+          "requires": [
+            "00000000-0000-4000-8000-000000000001"
+          ],
+          "consumer": {
+            "id": "00000000-0000-4000-8000-00000000000b",
+            "kind": "validate",
+            "artifact": "00000000-0000-4000-8000-000000000001",
+            "after": "00000000-0000-4000-8000-000000000005/0",
+            "sha256Variable": "POM_DIGEST"
+          },
+          "values": [
+            {
+              "kind": "environment",
+              "name": "POM_DIGEST"
+            },
+            {
+              "kind": "environment",
+              "name": "POM_DATE",
+              "override": "pdf"
+            },
+            {
+              "kind": "environment",
+              "name": "POM_PDF_KEY",
+              "override": "pdf"
+            }
+          ]
+        },
+        {
+          "kind": "action",
+          "id": "action:00000000-0000-4000-8000-000000000008/0",
+          "occurrence": "00000000-0000-4000-8000-000000000008/0",
+          "action": {
+            "action": "click",
+            "locator": {
+              "strategy": "css",
+              "selector": "#step"
+            },
+            "approved": true,
+            "tag": "button"
+          }
+        },
+        {
+          "kind": "download",
+          "id": "artifact:00000000-0000-4000-8000-000000000002",
+          "occurrence": "00000000-0000-4000-8000-000000000006/0",
+          "action": {
+            "action": "download",
+            "locator": {
+              "strategy": "css",
+              "selector": "#xlsx"
+            },
+            "approved": true,
+            "tag": "a"
+          },
+          "artifact": {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "name": "Plan workbook",
+            "maxBytes": 100000,
+            "xlsx": {
+              "schemaVersion": 1,
+              "worksheets": [
+                "Plans"
+              ],
+              "formulas": "reject",
+              "checks": [
+                {
+                  "target": {
+                    "field": "starts"
+                  },
+                  "operator": "equals",
+                  "variable": "POM_DATE"
+                },
+                {
+                  "target": {
+                    "table": "rates",
+                    "keyVariables": [
+                      "POM_XLSX_KEY"
+                    ],
+                    "column": "cost"
+                  },
+                  "operator": "present"
+                }
+              ],
+              "fields": [
+                {
+                  "id": "starts",
+                  "type": "date",
+                  "required": true,
+                  "sheet": "Plans",
+                  "cell": "E1"
+                }
+              ],
+              "tables": [
+                {
+                  "id": "rates",
+                  "sheet": "Plans",
+                  "range": "A1:C8",
+                  "key": [
+                    "identifier"
+                  ],
+                  "columns": [
+                    {
+                      "id": "identifier",
+                      "type": "string",
+                      "header": "Plan Identifier"
+                    },
+                    {
+                      "id": "cost",
+                      "type": "decimal",
+                      "header": "Monthly Cost"
+                    },
+                    {
+                      "id": "deductible",
+                      "type": "integer",
+                      "header": "Deductible"
+                    }
+                  ]
+                }
+              ]
+            },
+            "source": "00000000-0000-4000-8000-000000000006/0"
+          }
+        },
+        {
+          "kind": "validate",
+          "id": "consumer:00000000-0000-4000-8000-00000000000c",
+          "requires": [
+            "00000000-0000-4000-8000-000000000002"
+          ],
+          "consumer": {
+            "id": "00000000-0000-4000-8000-00000000000c",
+            "kind": "validate",
+            "artifact": "00000000-0000-4000-8000-000000000002",
+            "after": "00000000-0000-4000-8000-000000000006/0"
+          },
+          "values": [
+            {
+              "kind": "environment",
+              "name": "POM_DATE",
+              "override": "xlsx"
+            },
+            {
+              "kind": "environment",
+              "name": "POM_XLSX_KEY",
+              "override": "xlsx"
+            }
+          ]
+        },
+        {
+          "kind": "compare",
+          "id": "consumer:00000000-0000-4000-8000-00000000000d",
+          "requires": [
+            "00000000-0000-4000-8000-000000000001",
+            "00000000-0000-4000-8000-000000000002"
+          ],
+          "consumer": {
+            "id": "00000000-0000-4000-8000-00000000000d",
+            "kind": "compare",
+            "after": "00000000-0000-4000-8000-000000000006/0",
+            "comparison": {
+              "mode": "scalar",
+              "left": {
+                "artifact": "00000000-0000-4000-8000-000000000001"
+              },
+              "right": {
+                "artifact": "00000000-0000-4000-8000-000000000002"
+              },
+              "keys": [],
+              "fields": [
+                {
+                  "left": "effective",
+                  "right": "starts",
+                  "operator": "equals"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "kind": "validate",
+          "id": "consumer:00000000-0000-4000-8000-00000000000e",
+          "requires": [
+            "00000000-0000-4000-8000-000000000002"
+          ],
+          "consumer": {
+            "id": "00000000-0000-4000-8000-00000000000e",
+            "kind": "validate",
+            "artifact": "00000000-0000-4000-8000-000000000002",
+            "after": "00000000-0000-4000-8000-000000000006/0"
+          },
+          "values": [
+            {
+              "kind": "environment",
+              "name": "POM_DATE",
+              "override": "xlsx"
+            },
+            {
+              "kind": "environment",
+              "name": "POM_XLSX_KEY",
+              "override": "xlsx"
+            }
+          ]
+        },
+        {
+          "kind": "action",
+          "id": "action:00000000-0000-4000-8000-000000000037/0",
+          "occurrence": "00000000-0000-4000-8000-000000000037/0",
+          "action": {
+            "action": "fill",
+            "locator": {
+              "strategy": "css",
+              "selector": "#progress"
+            },
+            "tag": "input",
+            "approved": true,
+            "parameter": "progress"
+          },
+          "value": {
+            "kind": "parameter",
+            "id": "00000000-0000-4000-8000-000000000035",
+            "type": "integer"
+          },
+          "outputs": [
+            {
+              "name": "observed",
+              "type": "integer"
+            }
+          ]
+        },
+        {
+          "kind": "action",
+          "id": "action:00000000-0000-4000-8000-000000000009/0",
+          "occurrence": "00000000-0000-4000-8000-000000000009/0",
+          "action": {
+            "action": "click",
+            "locator": {
+              "strategy": "css",
+              "selector": "#finish"
+            },
+            "approved": true,
+            "tag": "button"
+          }
+        },
+        {
+          "kind": "assertion",
+          "id": "assertion:00000000-0000-4000-8000-00000000000f",
+          "after": "00000000-0000-4000-8000-000000000009/0",
+          "check": {
+            "kind": "title",
+            "parameter": "progress"
+          },
+          "value": {
+            "kind": "runtime-value",
+            "operation": "action:00000000-0000-4000-8000-000000000037/0",
+            "output": "observed",
+            "type": "integer"
+          }
+        }
+      ],
+      "workflow": {
+        "name": "interleaved",
+        "schemaVersion": 2
+      },
+      "markers": [],
+      "slots": [
+        {
+          "slot": "progress",
+          "parameter": "00000000-0000-4000-8000-000000000035",
+          "column": "00000000-0000-4000-8000-000000000036",
+          "type": "integer"
+        }
+      ]
+    }
+  ],
+  "name": "interleaved_runtime",
+  "baseUrlVariable": "POM_BASE_URL",
+  "mode": "standalone",
+  "fixture": "workflow_page",
+  "profile": {
+    "schemaVersion": 1,
+    "id": "sync",
+    "name": "Fixture sync",
+    "description": "Ordered runtime verification",
+    "revision": 1,
+    "options": {}
+  }
+}

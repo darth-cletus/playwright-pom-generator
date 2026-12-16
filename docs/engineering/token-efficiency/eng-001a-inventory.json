@@ -1,0 +1,1918 @@
+{
+  "baseline": "X.5 working tree before ENG-001A",
+  "productionImports": "Relative src imports resolve inside each historical tree. Shared tools come from installed dependencies.",
+  "preservation": "Retain in place. Five release trees also match Git blobs after CRLF normalization. The C snapshot has no proven commit.",
+  "recommendation": "Exclude all six trees from current qualification.",
+  "disposition": "Excluded from default, focused and full unit runs. No history removed.",
+  "fileCounts": {
+    "equivalent": 60,
+    "superseded": 13,
+    "obsolete": 6,
+    "restored": 5,
+    "exact": 12
+  },
+  "caseCounts": {
+    "equivalent": 353,
+    "superseded": 47,
+    "obsolete": 24,
+    "restored": 5,
+    "exact": 63
+  },
+  "files": [
+    {
+      "path": ".venv/playwright-pom-generator/tests/components.test.ts",
+      "source": "4191a60",
+      "current": "tests/components.test.ts",
+      "sha256": "5501c191e513085d8c52c63d3d281df323883287c2db7024aab374cb2caa34c8",
+      "executions": 8,
+      "classification": "equivalent"
+    },
+    {
+      "path": ".venv/playwright-pom-generator/tests/context.test.ts",
+      "source": "4191a60",
+      "current": "tests/context.test.ts",
+      "sha256": "d4bd48cf357bc770aa10d87f464c5b3043f47cc0ae55e15069bd1f35344ed298",
+      "executions": 2,
+      "classification": "equivalent"
+    },
+    {
+      "path": ".venv/playwright-pom-generator/tests/cross-document.test.ts",
+      "source": "4191a60",
+      "current": "tests/cross-document.test.ts",
+      "sha256": "5ece197e08d83854531afc694ee75c29453f3409fb402d142cb5375faa7215db",
+      "executions": 2,
+      "classification": "superseded"
+    },
+    {
+      "path": ".venv/playwright-pom-generator/tests/generation-profile.test.ts",
+      "source": "4191a60",
+      "current": "tests/generation-profile.test.ts",
+      "sha256": "92845c5638efc2ace05c7803ffe69864906e08faccd699f9e5a9b1db2adf4375",
+      "executions": 8,
+      "classification": "equivalent"
+    },
+    {
+      "path": ".venv/playwright-pom-generator/tests/inspector.test.ts",
+      "source": "4191a60",
+      "current": "tests/inspector.test.ts",
+      "sha256": "12c4398dd00246e0c3a417dc68116898737fec000bcde4637bcd84aea022717d",
+      "executions": 4,
+      "classification": "equivalent"
+    },
+    {
+      "path": ".venv/playwright-pom-generator/tests/lifecycle.test.ts",
+      "source": "4191a60",
+      "current": "tests/lifecycle.test.ts",
+      "sha256": "fffa7cfb911e0beb99e519e0835d91d9b6789cec2331b9cc1266fa2646a75168",
+      "executions": 3,
+      "classification": "equivalent"
+    },
+    {
+      "path": ".venv/playwright-pom-generator/tests/pdf-profile.test.ts",
+      "source": "4191a60",
+      "current": "tests/pdf-profile.test.ts",
+      "sha256": "4b2032185be79f99776c95a0284e9905807a93b4bbc2e82aa654b1048f81406a",
+      "executions": 3,
+      "classification": "equivalent"
+    },
+    {
+      "path": ".venv/playwright-pom-generator/tests/pytest-generation.test.ts",
+      "source": "4191a60",
+      "current": "tests/pytest-generation.test.ts",
+      "sha256": "eb1edd1dd4f1d2cfb6a1d6db3473c1bde6da670dd375c3c995f44470c99c9b0b",
+      "executions": 5,
+      "classification": "superseded"
+    },
+    {
+      "path": ".venv/playwright-pom-generator/tests/python.test.ts",
+      "source": "4191a60",
+      "current": "tests/python.test.ts",
+      "sha256": "5f059bbd5816bb1dae4fc7d958fc2ef51c3c0f007f69a0fbd725fcedd89fae20",
+      "executions": 8,
+      "classification": "equivalent"
+    },
+    {
+      "path": ".venv/playwright-pom-generator/tests/report.test.ts",
+      "source": "4191a60",
+      "current": null,
+      "sha256": "e9f02c20141a91ca8dc06059c6fb4f0f6169b4dfd2743654491d9a4e22ff45e7",
+      "executions": 4,
+      "classification": "obsolete"
+    },
+    {
+      "path": ".venv/playwright-pom-generator/tests/review.test.ts",
+      "source": "4191a60",
+      "current": "tests/review.test.ts",
+      "sha256": "40b927e1fce77dae47ed666857151c79786ad89988ac7b08568c2edae98cced4",
+      "executions": 2,
+      "classification": "equivalent"
+    },
+    {
+      "path": ".venv/playwright-pom-generator/tests/runtime.test.ts",
+      "source": "4191a60",
+      "current": "tests/runtime.test.ts",
+      "sha256": "d3c146936537d13e076a034a35b834918c3a406b0a6466d3a4db438c9c2e3f00",
+      "executions": 6,
+      "classification": "equivalent"
+    },
+    {
+      "path": ".venv/playwright-pom-generator/tests/scoring.test.ts",
+      "source": "4191a60",
+      "current": "tests/scoring.test.ts",
+      "sha256": "d4ec22aa76e4e2f9d40f0c5fd044ec34b574eac4e173a620bfad89f574d5057d",
+      "executions": 13,
+      "classification": "equivalent"
+    },
+    {
+      "path": ".venv/playwright-pom-generator/tests/workflow.test.ts",
+      "source": "4191a60",
+      "current": "tests/workflow.test.ts",
+      "sha256": "ff81ed42fa5a678eef5f208102f633ad9ed435f225907334e49b0d8cf30749c3",
+      "executions": 4,
+      "classification": "equivalent"
+    },
+    {
+      "path": ".venv/playwright-pom-generator/tests/xlsx-profile.test.ts",
+      "source": "4191a60",
+      "current": "tests/xlsx-profile.test.ts",
+      "sha256": "043e75d19d52386103442bea5deab2774dd90c4860ac2add2afa82248f2c9bd2",
+      "executions": 2,
+      "classification": "equivalent"
+    },
+    {
+      "path": ".venv/pom013-release/playwright-pom-generator/tests/components.test.ts",
+      "source": "f608a48",
+      "current": "tests/components.test.ts",
+      "sha256": "5501c191e513085d8c52c63d3d281df323883287c2db7024aab374cb2caa34c8",
+      "executions": 8,
+      "classification": "equivalent"
+    },
+    {
+      "path": ".venv/pom013-release/playwright-pom-generator/tests/context.test.ts",
+      "source": "f608a48",
+      "current": "tests/context.test.ts",
+      "sha256": "d4bd48cf357bc770aa10d87f464c5b3043f47cc0ae55e15069bd1f35344ed298",
+      "executions": 2,
+      "classification": "equivalent"
+    },
+    {
+      "path": ".venv/pom013-release/playwright-pom-generator/tests/cross-document.test.ts",
+      "source": "f608a48",
+      "current": "tests/cross-document.test.ts",
+      "sha256": "5ece197e08d83854531afc694ee75c29453f3409fb402d142cb5375faa7215db",
+      "executions": 2,
+      "classification": "superseded"
+    },
+    {
+      "path": ".venv/pom013-release/playwright-pom-generator/tests/generation-profile.test.ts",
+      "source": "f608a48",
+      "current": "tests/generation-profile.test.ts",
+      "sha256": "92845c5638efc2ace05c7803ffe69864906e08faccd699f9e5a9b1db2adf4375",
+      "executions": 8,
+      "classification": "equivalent"
+    },
+    {
+      "path": ".venv/pom013-release/playwright-pom-generator/tests/inspector.test.ts",
+      "source": "f608a48",
+      "current": "tests/inspector.test.ts",
+      "sha256": "12c4398dd00246e0c3a417dc68116898737fec000bcde4637bcd84aea022717d",
+      "executions": 4,
+      "classification": "equivalent"
+    },
+    {
+      "path": ".venv/pom013-release/playwright-pom-generator/tests/lifecycle.test.ts",
+      "source": "f608a48",
+      "current": "tests/lifecycle.test.ts",
+      "sha256": "fffa7cfb911e0beb99e519e0835d91d9b6789cec2331b9cc1266fa2646a75168",
+      "executions": 3,
+      "classification": "equivalent"
+    },
+    {
+      "path": ".venv/pom013-release/playwright-pom-generator/tests/pdf-profile.test.ts",
+      "source": "f608a48",
+      "current": "tests/pdf-profile.test.ts",
+      "sha256": "4b2032185be79f99776c95a0284e9905807a93b4bbc2e82aa654b1048f81406a",
+      "executions": 3,
+      "classification": "equivalent"
+    },
+    {
+      "path": ".venv/pom013-release/playwright-pom-generator/tests/project.test.ts",
+      "source": "f608a48",
+      "current": "tests/project.test.ts",
+      "sha256": "6373213b3976c1fd58a8b8c65dd2146ea7876de671faacf58b0d55cecf878629",
+      "executions": 6,
+      "classification": "restored"
+    },
+    {
+      "path": ".venv/pom013-release/playwright-pom-generator/tests/pytest-generation.test.ts",
+      "source": "f608a48",
+      "current": "tests/pytest-generation.test.ts",
+      "sha256": "eb1edd1dd4f1d2cfb6a1d6db3473c1bde6da670dd375c3c995f44470c99c9b0b",
+      "executions": 5,
+      "classification": "superseded"
+    },
+    {
+      "path": ".venv/pom013-release/playwright-pom-generator/tests/python.test.ts",
+      "source": "f608a48",
+      "current": "tests/python.test.ts",
+      "sha256": "5f059bbd5816bb1dae4fc7d958fc2ef51c3c0f007f69a0fbd725fcedd89fae20",
+      "executions": 8,
+      "classification": "equivalent"
+    },
+    {
+      "path": ".venv/pom013-release/playwright-pom-generator/tests/report.test.ts",
+      "source": "f608a48",
+      "current": null,
+      "sha256": "e9f02c20141a91ca8dc06059c6fb4f0f6169b4dfd2743654491d9a4e22ff45e7",
+      "executions": 4,
+      "classification": "obsolete"
+    },
+    {
+      "path": ".venv/pom013-release/playwright-pom-generator/tests/review.test.ts",
+      "source": "f608a48",
+      "current": "tests/review.test.ts",
+      "sha256": "40b927e1fce77dae47ed666857151c79786ad89988ac7b08568c2edae98cced4",
+      "executions": 2,
+      "classification": "equivalent"
+    },
+    {
+      "path": ".venv/pom013-release/playwright-pom-generator/tests/runtime.test.ts",
+      "source": "f608a48",
+      "current": "tests/runtime.test.ts",
+      "sha256": "d3c146936537d13e076a034a35b834918c3a406b0a6466d3a4db438c9c2e3f00",
+      "executions": 6,
+      "classification": "equivalent"
+    },
+    {
+      "path": ".venv/pom013-release/playwright-pom-generator/tests/scoring.test.ts",
+      "source": "f608a48",
+      "current": "tests/scoring.test.ts",
+      "sha256": "d4ec22aa76e4e2f9d40f0c5fd044ec34b574eac4e173a620bfad89f574d5057d",
+      "executions": 13,
+      "classification": "equivalent"
+    },
+    {
+      "path": ".venv/pom013-release/playwright-pom-generator/tests/workflow.test.ts",
+      "source": "f608a48",
+      "current": "tests/workflow.test.ts",
+      "sha256": "ff81ed42fa5a678eef5f208102f633ad9ed435f225907334e49b0d8cf30749c3",
+      "executions": 4,
+      "classification": "equivalent"
+    },
+    {
+      "path": ".venv/pom013-release/playwright-pom-generator/tests/xlsx-profile.test.ts",
+      "source": "f608a48",
+      "current": "tests/xlsx-profile.test.ts",
+      "sha256": "043e75d19d52386103442bea5deab2774dd90c4860ac2add2afa82248f2c9bd2",
+      "executions": 2,
+      "classification": "equivalent"
+    },
+    {
+      "path": ".venv/pom013c-final/playwright-pom-generator/tests/components.test.ts",
+      "source": "5213f9a",
+      "current": "tests/components.test.ts",
+      "sha256": "5501c191e513085d8c52c63d3d281df323883287c2db7024aab374cb2caa34c8",
+      "executions": 8,
+      "classification": "equivalent"
+    },
+    {
+      "path": ".venv/pom013c-final/playwright-pom-generator/tests/context.test.ts",
+      "source": "5213f9a",
+      "current": "tests/context.test.ts",
+      "sha256": "d4bd48cf357bc770aa10d87f464c5b3043f47cc0ae55e15069bd1f35344ed298",
+      "executions": 2,
+      "classification": "equivalent"
+    },
+    {
+      "path": ".venv/pom013c-final/playwright-pom-generator/tests/cross-document.test.ts",
+      "source": "5213f9a",
+      "current": "tests/cross-document.test.ts",
+      "sha256": "5ece197e08d83854531afc694ee75c29453f3409fb402d142cb5375faa7215db",
+      "executions": 2,
+      "classification": "superseded"
+    },
+    {
+      "path": ".venv/pom013c-final/playwright-pom-generator/tests/generation-profile.test.ts",
+      "source": "5213f9a",
+      "current": "tests/generation-profile.test.ts",
+      "sha256": "92845c5638efc2ace05c7803ffe69864906e08faccd699f9e5a9b1db2adf4375",
+      "executions": 8,
+      "classification": "equivalent"
+    },
+    {
+      "path": ".venv/pom013c-final/playwright-pom-generator/tests/inspector.test.ts",
+      "source": "5213f9a",
+      "current": "tests/inspector.test.ts",
+      "sha256": "12c4398dd00246e0c3a417dc68116898737fec000bcde4637bcd84aea022717d",
+      "executions": 4,
+      "classification": "equivalent"
+    },
+    {
+      "path": ".venv/pom013c-final/playwright-pom-generator/tests/lifecycle.test.ts",
+      "source": "5213f9a",
+      "current": "tests/lifecycle.test.ts",
+      "sha256": "fffa7cfb911e0beb99e519e0835d91d9b6789cec2331b9cc1266fa2646a75168",
+      "executions": 3,
+      "classification": "equivalent"
+    },
+    {
+      "path": ".venv/pom013c-final/playwright-pom-generator/tests/pdf-profile.test.ts",
+      "source": "5213f9a",
+      "current": "tests/pdf-profile.test.ts",
+      "sha256": "4b2032185be79f99776c95a0284e9905807a93b4bbc2e82aa654b1048f81406a",
+      "executions": 3,
+      "classification": "equivalent"
+    },
+    {
+      "path": ".venv/pom013c-final/playwright-pom-generator/tests/project.test.ts",
+      "source": "5213f9a",
+      "current": "tests/project.test.ts",
+      "sha256": "55a6e94e1d2401d155ecf25c9b719761b621cab74145d1676508a5e17b800d1e",
+      "executions": 8,
+      "classification": "restored"
+    },
+    {
+      "path": ".venv/pom013c-final/playwright-pom-generator/tests/pytest-generation.test.ts",
+      "source": "5213f9a",
+      "current": "tests/pytest-generation.test.ts",
+      "sha256": "eb1edd1dd4f1d2cfb6a1d6db3473c1bde6da670dd375c3c995f44470c99c9b0b",
+      "executions": 5,
+      "classification": "superseded"
+    },
+    {
+      "path": ".venv/pom013c-final/playwright-pom-generator/tests/python.test.ts",
+      "source": "5213f9a",
+      "current": "tests/python.test.ts",
+      "sha256": "5f059bbd5816bb1dae4fc7d958fc2ef51c3c0f007f69a0fbd725fcedd89fae20",
+      "executions": 8,
+      "classification": "equivalent"
+    },
+    {
+      "path": ".venv/pom013c-final/playwright-pom-generator/tests/report.test.ts",
+      "source": "5213f9a",
+      "current": null,
+      "sha256": "e9f02c20141a91ca8dc06059c6fb4f0f6169b4dfd2743654491d9a4e22ff45e7",
+      "executions": 4,
+      "classification": "obsolete"
+    },
+    {
+      "path": ".venv/pom013c-final/playwright-pom-generator/tests/review.test.ts",
+      "source": "5213f9a",
+      "current": "tests/review.test.ts",
+      "sha256": "40b927e1fce77dae47ed666857151c79786ad89988ac7b08568c2edae98cced4",
+      "executions": 2,
+      "classification": "equivalent"
+    },
+    {
+      "path": ".venv/pom013c-final/playwright-pom-generator/tests/runtime.test.ts",
+      "source": "5213f9a",
+      "current": "tests/runtime.test.ts",
+      "sha256": "d3c146936537d13e076a034a35b834918c3a406b0a6466d3a4db438c9c2e3f00",
+      "executions": 6,
+      "classification": "equivalent"
+    },
+    {
+      "path": ".venv/pom013c-final/playwright-pom-generator/tests/scoring.test.ts",
+      "source": "5213f9a",
+      "current": "tests/scoring.test.ts",
+      "sha256": "d4ec22aa76e4e2f9d40f0c5fd044ec34b574eac4e173a620bfad89f574d5057d",
+      "executions": 13,
+      "classification": "equivalent"
+    },
+    {
+      "path": ".venv/pom013c-final/playwright-pom-generator/tests/workflow.test.ts",
+      "source": "5213f9a",
+      "current": "tests/workflow.test.ts",
+      "sha256": "ff81ed42fa5a678eef5f208102f633ad9ed435f225907334e49b0d8cf30749c3",
+      "executions": 4,
+      "classification": "equivalent"
+    },
+    {
+      "path": ".venv/pom013c-final/playwright-pom-generator/tests/xlsx-profile.test.ts",
+      "source": "5213f9a",
+      "current": "tests/xlsx-profile.test.ts",
+      "sha256": "043e75d19d52386103442bea5deab2774dd90c4860ac2add2afa82248f2c9bd2",
+      "executions": 2,
+      "classification": "equivalent"
+    },
+    {
+      "path": ".venv/pom013c-release/playwright-pom-generator/tests/components.test.ts",
+      "source": "fe44bbb",
+      "current": "tests/components.test.ts",
+      "sha256": "5501c191e513085d8c52c63d3d281df323883287c2db7024aab374cb2caa34c8",
+      "executions": 8,
+      "classification": "equivalent"
+    },
+    {
+      "path": ".venv/pom013c-release/playwright-pom-generator/tests/context.test.ts",
+      "source": "fe44bbb",
+      "current": "tests/context.test.ts",
+      "sha256": "d4bd48cf357bc770aa10d87f464c5b3043f47cc0ae55e15069bd1f35344ed298",
+      "executions": 2,
+      "classification": "equivalent"
+    },
+    {
+      "path": ".venv/pom013c-release/playwright-pom-generator/tests/cross-document.test.ts",
+      "source": "fe44bbb",
+      "current": "tests/cross-document.test.ts",
+      "sha256": "5ece197e08d83854531afc694ee75c29453f3409fb402d142cb5375faa7215db",
+      "executions": 2,
+      "classification": "superseded"
+    },
+    {
+      "path": ".venv/pom013c-release/playwright-pom-generator/tests/generation-profile.test.ts",
+      "source": "fe44bbb",
+      "current": "tests/generation-profile.test.ts",
+      "sha256": "92845c5638efc2ace05c7803ffe69864906e08faccd699f9e5a9b1db2adf4375",
+      "executions": 8,
+      "classification": "equivalent"
+    },
+    {
+      "path": ".venv/pom013c-release/playwright-pom-generator/tests/inspector.test.ts",
+      "source": "fe44bbb",
+      "current": "tests/inspector.test.ts",
+      "sha256": "12c4398dd00246e0c3a417dc68116898737fec000bcde4637bcd84aea022717d",
+      "executions": 4,
+      "classification": "equivalent"
+    },
+    {
+      "path": ".venv/pom013c-release/playwright-pom-generator/tests/lifecycle.test.ts",
+      "source": "fe44bbb",
+      "current": "tests/lifecycle.test.ts",
+      "sha256": "fffa7cfb911e0beb99e519e0835d91d9b6789cec2331b9cc1266fa2646a75168",
+      "executions": 3,
+      "classification": "equivalent"
+    },
+    {
+      "path": ".venv/pom013c-release/playwright-pom-generator/tests/pdf-profile.test.ts",
+      "source": "fe44bbb",
+      "current": "tests/pdf-profile.test.ts",
+      "sha256": "4b2032185be79f99776c95a0284e9905807a93b4bbc2e82aa654b1048f81406a",
+      "executions": 3,
+      "classification": "equivalent"
+    },
+    {
+      "path": ".venv/pom013c-release/playwright-pom-generator/tests/project.test.ts",
+      "source": "fe44bbb",
+      "current": "tests/project.test.ts",
+      "sha256": "a57a3d79b039ca52a169f8ce12668c035ed71364ece96dea2e0fb0a16bd2c98f",
+      "executions": 8,
+      "classification": "restored"
+    },
+    {
+      "path": ".venv/pom013c-release/playwright-pom-generator/tests/pytest-generation.test.ts",
+      "source": "fe44bbb",
+      "current": "tests/pytest-generation.test.ts",
+      "sha256": "eb1edd1dd4f1d2cfb6a1d6db3473c1bde6da670dd375c3c995f44470c99c9b0b",
+      "executions": 5,
+      "classification": "superseded"
+    },
+    {
+      "path": ".venv/pom013c-release/playwright-pom-generator/tests/python.test.ts",
+      "source": "fe44bbb",
+      "current": "tests/python.test.ts",
+      "sha256": "5f059bbd5816bb1dae4fc7d958fc2ef51c3c0f007f69a0fbd725fcedd89fae20",
+      "executions": 8,
+      "classification": "equivalent"
+    },
+    {
+      "path": ".venv/pom013c-release/playwright-pom-generator/tests/report.test.ts",
+      "source": "fe44bbb",
+      "current": null,
+      "sha256": "e9f02c20141a91ca8dc06059c6fb4f0f6169b4dfd2743654491d9a4e22ff45e7",
+      "executions": 4,
+      "classification": "obsolete"
+    },
+    {
+      "path": ".venv/pom013c-release/playwright-pom-generator/tests/review.test.ts",
+      "source": "fe44bbb",
+      "current": "tests/review.test.ts",
+      "sha256": "40b927e1fce77dae47ed666857151c79786ad89988ac7b08568c2edae98cced4",
+      "executions": 2,
+      "classification": "equivalent"
+    },
+    {
+      "path": ".venv/pom013c-release/playwright-pom-generator/tests/runtime.test.ts",
+      "source": "fe44bbb",
+      "current": "tests/runtime.test.ts",
+      "sha256": "d3c146936537d13e076a034a35b834918c3a406b0a6466d3a4db438c9c2e3f00",
+      "executions": 6,
+      "classification": "equivalent"
+    },
+    {
+      "path": ".venv/pom013c-release/playwright-pom-generator/tests/scoring.test.ts",
+      "source": "fe44bbb",
+      "current": "tests/scoring.test.ts",
+      "sha256": "d4ec22aa76e4e2f9d40f0c5fd044ec34b574eac4e173a620bfad89f574d5057d",
+      "executions": 13,
+      "classification": "equivalent"
+    },
+    {
+      "path": ".venv/pom013c-release/playwright-pom-generator/tests/workflow.test.ts",
+      "source": "fe44bbb",
+      "current": "tests/workflow.test.ts",
+      "sha256": "ff81ed42fa5a678eef5f208102f633ad9ed435f225907334e49b0d8cf30749c3",
+      "executions": 4,
+      "classification": "equivalent"
+    },
+    {
+      "path": ".venv/pom013c-release/playwright-pom-generator/tests/xlsx-profile.test.ts",
+      "source": "fe44bbb",
+      "current": "tests/xlsx-profile.test.ts",
+      "sha256": "043e75d19d52386103442bea5deab2774dd90c4860ac2add2afa82248f2c9bd2",
+      "executions": 2,
+      "classification": "equivalent"
+    },
+    {
+      "path": ".venv/pom014a-baseline/playwright-pom-generator/tests/components.test.ts",
+      "source": "3f49c9e",
+      "current": "tests/components.test.ts",
+      "sha256": "5501c191e513085d8c52c63d3d281df323883287c2db7024aab374cb2caa34c8",
+      "executions": 8,
+      "classification": "equivalent"
+    },
+    {
+      "path": ".venv/pom014a-baseline/playwright-pom-generator/tests/context.test.ts",
+      "source": "3f49c9e",
+      "current": "tests/context.test.ts",
+      "sha256": "d4bd48cf357bc770aa10d87f464c5b3043f47cc0ae55e15069bd1f35344ed298",
+      "executions": 2,
+      "classification": "equivalent"
+    },
+    {
+      "path": ".venv/pom014a-baseline/playwright-pom-generator/tests/cross-document.test.ts",
+      "source": "3f49c9e",
+      "current": "tests/cross-document.test.ts",
+      "sha256": "5ece197e08d83854531afc694ee75c29453f3409fb402d142cb5375faa7215db",
+      "executions": 2,
+      "classification": "superseded"
+    },
+    {
+      "path": ".venv/pom014a-baseline/playwright-pom-generator/tests/generation-profile.test.ts",
+      "source": "3f49c9e",
+      "current": "tests/generation-profile.test.ts",
+      "sha256": "92845c5638efc2ace05c7803ffe69864906e08faccd699f9e5a9b1db2adf4375",
+      "executions": 8,
+      "classification": "equivalent"
+    },
+    {
+      "path": ".venv/pom014a-baseline/playwright-pom-generator/tests/inspector.test.ts",
+      "source": "3f49c9e",
+      "current": "tests/inspector.test.ts",
+      "sha256": "12c4398dd00246e0c3a417dc68116898737fec000bcde4637bcd84aea022717d",
+      "executions": 4,
+      "classification": "equivalent"
+    },
+    {
+      "path": ".venv/pom014a-baseline/playwright-pom-generator/tests/lifecycle.test.ts",
+      "source": "3f49c9e",
+      "current": "tests/lifecycle.test.ts",
+      "sha256": "fffa7cfb911e0beb99e519e0835d91d9b6789cec2331b9cc1266fa2646a75168",
+      "executions": 3,
+      "classification": "equivalent"
+    },
+    {
+      "path": ".venv/pom014a-baseline/playwright-pom-generator/tests/pdf-profile.test.ts",
+      "source": "3f49c9e",
+      "current": "tests/pdf-profile.test.ts",
+      "sha256": "4b2032185be79f99776c95a0284e9905807a93b4bbc2e82aa654b1048f81406a",
+      "executions": 3,
+      "classification": "equivalent"
+    },
+    {
+      "path": ".venv/pom014a-baseline/playwright-pom-generator/tests/project.test.ts",
+      "source": "3f49c9e",
+      "current": "tests/project.test.ts",
+      "sha256": "55a6e94e1d2401d155ecf25c9b719761b621cab74145d1676508a5e17b800d1e",
+      "executions": 8,
+      "classification": "restored"
+    },
+    {
+      "path": ".venv/pom014a-baseline/playwright-pom-generator/tests/pytest-generation.test.ts",
+      "source": "3f49c9e",
+      "current": "tests/pytest-generation.test.ts",
+      "sha256": "eb1edd1dd4f1d2cfb6a1d6db3473c1bde6da670dd375c3c995f44470c99c9b0b",
+      "executions": 5,
+      "classification": "superseded"
+    },
+    {
+      "path": ".venv/pom014a-baseline/playwright-pom-generator/tests/python.test.ts",
+      "source": "3f49c9e",
+      "current": "tests/python.test.ts",
+      "sha256": "5f059bbd5816bb1dae4fc7d958fc2ef51c3c0f007f69a0fbd725fcedd89fae20",
+      "executions": 8,
+      "classification": "equivalent"
+    },
+    {
+      "path": ".venv/pom014a-baseline/playwright-pom-generator/tests/report.test.ts",
+      "source": "3f49c9e",
+      "current": null,
+      "sha256": "e9f02c20141a91ca8dc06059c6fb4f0f6169b4dfd2743654491d9a4e22ff45e7",
+      "executions": 4,
+      "classification": "obsolete"
+    },
+    {
+      "path": ".venv/pom014a-baseline/playwright-pom-generator/tests/review.test.ts",
+      "source": "3f49c9e",
+      "current": "tests/review.test.ts",
+      "sha256": "40b927e1fce77dae47ed666857151c79786ad89988ac7b08568c2edae98cced4",
+      "executions": 2,
+      "classification": "equivalent"
+    },
+    {
+      "path": ".venv/pom014a-baseline/playwright-pom-generator/tests/runtime.test.ts",
+      "source": "3f49c9e",
+      "current": "tests/runtime.test.ts",
+      "sha256": "d3c146936537d13e076a034a35b834918c3a406b0a6466d3a4db438c9c2e3f00",
+      "executions": 6,
+      "classification": "equivalent"
+    },
+    {
+      "path": ".venv/pom014a-baseline/playwright-pom-generator/tests/scoring.test.ts",
+      "source": "3f49c9e",
+      "current": "tests/scoring.test.ts",
+      "sha256": "d4ec22aa76e4e2f9d40f0c5fd044ec34b574eac4e173a620bfad89f574d5057d",
+      "executions": 13,
+      "classification": "equivalent"
+    },
+    {
+      "path": ".venv/pom014a-baseline/playwright-pom-generator/tests/workflow.test.ts",
+      "source": "3f49c9e",
+      "current": "tests/workflow.test.ts",
+      "sha256": "ff81ed42fa5a678eef5f208102f633ad9ed435f225907334e49b0d8cf30749c3",
+      "executions": 4,
+      "classification": "equivalent"
+    },
+    {
+      "path": ".venv/pom014a-baseline/playwright-pom-generator/tests/xlsx-profile.test.ts",
+      "source": "3f49c9e",
+      "current": "tests/xlsx-profile.test.ts",
+      "sha256": "043e75d19d52386103442bea5deab2774dd90c4860ac2add2afa82248f2c9bd2",
+      "executions": 2,
+      "classification": "equivalent"
+    },
+    {
+      "path": ".venv/pom014c-graph-before/tests/components.test.ts",
+      "source": "pom014c-graph-before",
+      "current": "tests/components.test.ts",
+      "sha256": "20a8bb52d5c4c82d27117e4d6dcada51a615703b465d76e86b25f538d0c8332d",
+      "executions": 8,
+      "classification": "exact"
+    },
+    {
+      "path": ".venv/pom014c-graph-before/tests/context.test.ts",
+      "source": "pom014c-graph-before",
+      "current": "tests/context.test.ts",
+      "sha256": "0389eb09b361a0754341160544ad5ca8f6394c0d2ec31380f143abc5792ff945",
+      "executions": 2,
+      "classification": "exact"
+    },
+    {
+      "path": ".venv/pom014c-graph-before/tests/cross-document.test.ts",
+      "source": "pom014c-graph-before",
+      "current": "tests/cross-document.test.ts",
+      "sha256": "049268da573aafd8f0c3dcf49e5539a57e315f8806e4153e1b5ee3f6029e5924",
+      "executions": 2,
+      "classification": "superseded"
+    },
+    {
+      "path": ".venv/pom014c-graph-before/tests/generation-profile.test.ts",
+      "source": "pom014c-graph-before",
+      "current": "tests/generation-profile.test.ts",
+      "sha256": "8e4f73dd1b26e0b072bf1c58a32fe6491f50de133b610fd5b34385fffbe48ef8",
+      "executions": 8,
+      "classification": "exact"
+    },
+    {
+      "path": ".venv/pom014c-graph-before/tests/inspector.test.ts",
+      "source": "pom014c-graph-before",
+      "current": "tests/inspector.test.ts",
+      "sha256": "096aeda93f513d98adb30532762013f97cc29addc4e32803be001c649d75cc31",
+      "executions": 4,
+      "classification": "exact"
+    },
+    {
+      "path": ".venv/pom014c-graph-before/tests/lifecycle.test.ts",
+      "source": "pom014c-graph-before",
+      "current": "tests/lifecycle.test.ts",
+      "sha256": "5cf1a6507b30c64912373fd5897c0986076a7bf3afbbc95a8ffdb468dce3db08",
+      "executions": 3,
+      "classification": "exact"
+    },
+    {
+      "path": ".venv/pom014c-graph-before/tests/pdf-profile.test.ts",
+      "source": "pom014c-graph-before",
+      "current": "tests/pdf-profile.test.ts",
+      "sha256": "480ba09bfea34950fe3def8eab8e6c98e4c0b681e4a71ed678eacc447780932d",
+      "executions": 3,
+      "classification": "exact"
+    },
+    {
+      "path": ".venv/pom014c-graph-before/tests/project.test.ts",
+      "source": "pom014c-graph-before",
+      "current": "tests/project.test.ts",
+      "sha256": "55a6e94e1d2401d155ecf25c9b719761b621cab74145d1676508a5e17b800d1e",
+      "executions": 8,
+      "classification": "restored"
+    },
+    {
+      "path": ".venv/pom014c-graph-before/tests/pytest-generation.test.ts",
+      "source": "pom014c-graph-before",
+      "current": "tests/pytest-generation.test.ts",
+      "sha256": "d13f42eccba81ceba627505b9613b4e5a85ae0c1c933065dc821edc998634cd2",
+      "executions": 5,
+      "classification": "superseded"
+    },
+    {
+      "path": ".venv/pom014c-graph-before/tests/python.test.ts",
+      "source": "pom014c-graph-before",
+      "current": "tests/python.test.ts",
+      "sha256": "53eee3a70617c9fd7ad904a8fbcb71ad875271fbd8955d1ea38e8b447286033c",
+      "executions": 8,
+      "classification": "exact"
+    },
+    {
+      "path": ".venv/pom014c-graph-before/tests/report.test.ts",
+      "source": "pom014c-graph-before",
+      "current": null,
+      "sha256": "a83d56c502565a0fb2a82d544fd977aef1c1a61ae31a7eb438932c8bd30ce791",
+      "executions": 4,
+      "classification": "obsolete"
+    },
+    {
+      "path": ".venv/pom014c-graph-before/tests/review.test.ts",
+      "source": "pom014c-graph-before",
+      "current": "tests/review.test.ts",
+      "sha256": "bd247fe640c088338fbe2cd57c87e907f7ddcfa4077bbbb2a1997f950f66fa58",
+      "executions": 2,
+      "classification": "exact"
+    },
+    {
+      "path": ".venv/pom014c-graph-before/tests/runtime.test.ts",
+      "source": "pom014c-graph-before",
+      "current": "tests/runtime.test.ts",
+      "sha256": "419bc620fcaaa8fa4e416445a3df27ba5b4c78b4106672c4c41504714311142d",
+      "executions": 6,
+      "classification": "exact"
+    },
+    {
+      "path": ".venv/pom014c-graph-before/tests/scoring.test.ts",
+      "source": "pom014c-graph-before",
+      "current": "tests/scoring.test.ts",
+      "sha256": "c6e25a936b128ede1e7b8336a00ec99fd3924d05a9b79416bfda130b2c863261",
+      "executions": 13,
+      "classification": "exact"
+    },
+    {
+      "path": ".venv/pom014c-graph-before/tests/test-draft.test.ts",
+      "source": "pom014c-graph-before",
+      "current": "tests/test-draft.test.ts",
+      "sha256": "70d1c2d4dcb9e90555bb91c73f837ffa2854926c3cce45b89f9386457d4f9da2",
+      "executions": 10,
+      "classification": "superseded"
+    },
+    {
+      "path": ".venv/pom014c-graph-before/tests/workflow.test.ts",
+      "source": "pom014c-graph-before",
+      "current": "tests/workflow.test.ts",
+      "sha256": "1e107843a24323b51df48a16c9546bb702b0d76c31ae998dfa3879ee84b03426",
+      "executions": 4,
+      "classification": "exact"
+    },
+    {
+      "path": ".venv/pom014c-graph-before/tests/xlsx-profile.test.ts",
+      "source": "pom014c-graph-before",
+      "current": "tests/xlsx-profile.test.ts",
+      "sha256": "3214cee1a4052526578b0bc5ab3b30bc66e7d2c965b484a3b494e23285201833",
+      "executions": 2,
+      "classification": "exact"
+    }
+  ],
+  "groups": {
+    "5501c191e513085d8c52c63d3d281df323883287c2db7024aab374cb2caa34c8": {
+      "normalized": "1834972617a8035160db3a32c80dfbf8c3eeac6e1b1c3c5e7d3c67387c8f21f3",
+      "imports": [
+        "vitest",
+        "../src/core/components",
+        "../src/core/locator",
+        "../src/core/model",
+        "../src/core/python",
+        "../src/core/python-package"
+      ],
+      "cases": [
+        [
+          "computes deterministic multiset similarity and tolerates one extra slot",
+          "equivalent"
+        ],
+        [
+          "renders one reusable class, lazy parameter and index lookups, and separate modules",
+          "equivalent"
+        ],
+        [
+          "rejects cycles, missing relationships, duplicate roots, and unsupported schema versions",
+          "equivalent"
+        ],
+        [
+          "keeps edits across repeated observation and distinguishes optional absence",
+          "equivalent"
+        ],
+        [
+          "composes scoped filters and rejects unsafe selector engines and indexes",
+          "equivalent"
+        ],
+        [
+          "writes deterministic ZIPs and rejects unsafe archive paths",
+          "equivalent"
+        ],
+        [
+          "excludes fresh wrong-root evidence from automatic component ranking while retaining a manual choice",
+          "equivalent"
+        ],
+        [
+          "requires an explicit choice before using a positional component root",
+          "equivalent"
+        ]
+      ]
+    },
+    "d4bd48cf357bc770aa10d87f464c5b3043f47cc0ae55e15069bd1f35344ed298": {
+      "normalized": "755cbf0730b74794e54b9bffc0906ebe84b5537e306fe563b00e6f607447a237",
+      "imports": [
+        "vitest",
+        "../src/core/context",
+        "../src/core/locator",
+        "../src/core/model",
+        "../src/core/python"
+      ],
+      "cases": [
+        [
+          "composes a mixed path using distinct frame transitions",
+          "equivalent"
+        ],
+        [
+          "validates context messages and exports a portable scoped model",
+          "equivalent"
+        ]
+      ]
+    },
+    "5ece197e08d83854531afc694ee75c29453f3409fb402d142cb5375faa7215db": {
+      "normalized": "6ecc5f8bb3022c423fdfe9b40d37f81a84975816bafab234a649701116b41760",
+      "imports": [
+        "vitest",
+        "../src/core/pytest",
+        "../src/core/cross-document",
+        "../src/core/generation-profile",
+        "../src/core/workflow",
+        "./cross-document/plan.json"
+      ],
+      "cases": [
+        [
+          "round trips cross-document suites through the existing schema and package pipeline",
+          "superseded"
+        ],
+        [
+          "rejects unresolved references, invalid types, operators, tolerances and unreviewed downloads",
+          "equivalent"
+        ]
+      ]
+    },
+    "92845c5638efc2ace05c7803ffe69864906e08faccd699f9e5a9b1db2adf4375": {
+      "normalized": "4d0f14c45f97eb2ee24b217ea288cdae3e94539e3c0c5c16af13fcec1851ee18",
+      "imports": [
+        "vitest",
+        "../src/core/generation-profile",
+        "../src/core/python",
+        "../src/core/python-package",
+        "../src/core/model",
+        "../src/core/review"
+      ],
+      "cases": [
+        [
+          "resolves successive overrides and round trips saved profile options",
+          "equivalent"
+        ],
+        [
+          "separates lazy async locator factories from awaited operations",
+          "equivalent"
+        ],
+        [
+          "renders framework imports and constructor injection without logging values",
+          "equivalent"
+        ],
+        [
+          "rejects unsafe options and renders header templates as comments",
+          "equivalent"
+        ],
+        [
+          "produces identical package bytes and stable manifest paths",
+          "equivalent"
+        ],
+        [
+          "renders explicit steps and validates page-level overrides",
+          "equivalent"
+        ],
+        [
+          "measures generation with 1,000 selected fields",
+          "equivalent"
+        ],
+        [
+          "distinguishes static constructor compatibility from unresolved dependencies",
+          "equivalent"
+        ]
+      ]
+    },
+    "12c4398dd00246e0c3a417dc68116898737fec000bcde4637bcd84aea022717d": {
+      "normalized": "43b7c29c92cd0c76e232f1fdc1efb2f15e58672930854f6d5e885acde2188b4e",
+      "imports": [
+        "vitest",
+        "../src/core/inspector",
+        "../src/core/locator",
+        "../src/core/model",
+        "../src/core/python"
+      ],
+      "cases": [
+        [
+          "accepts inspector messages only when commands and settings are valid",
+          "equivalent"
+        ],
+        [
+          "updates live evidence using identity while preserving order, names, choice and selection",
+          "equivalent"
+        ],
+        [
+          "does not match entries from replacement documents or by shared selector",
+          "equivalent"
+        ],
+        [
+          "exports static locator attributes and blocks known detached selections",
+          "equivalent"
+        ]
+      ]
+    },
+    "fffa7cfb911e0beb99e519e0835d91d9b6789cec2331b9cc1266fa2646a75168": {
+      "normalized": "cb37f0212f89af8fb949dcb12739bdfbf9806ebd8213fd515b4956e35649078e",
+      "imports": [
+        "vitest",
+        "../src/core/lifecycle",
+        "../src/core/locator",
+        "../src/core/model",
+        "../src/core/python"
+      ],
+      "cases": [
+        [
+          "preserves choice, action, selection and name when a stable replacement is verified",
+          "equivalent"
+        ],
+        [
+          "preserves unavailable rows and requires review in a different navigation",
+          "equivalent"
+        ],
+        [
+          "ignores duplicate and foreign updates and recovers gaps with a full update",
+          "equivalent"
+        ]
+      ]
+    },
+    "4b2032185be79f99776c95a0284e9905807a93b4bbc2e82aa654b1048f81406a": {
+      "normalized": "c5c1735e5e875a5912c9229b8efe365d82f3a46c4ed095b41981af7cf73ba5c7",
+      "imports": [
+        "vitest",
+        "../src/core/pdf-profile",
+        "../src/core/python-package"
+      ],
+      "cases": [
+        [
+          "round-trips document profiles and enumerates only expected environment names",
+          "equivalent"
+        ],
+        [
+          "rejects duplicate IDs, invalid page references and invalid tolerance settings",
+          "equivalent"
+        ],
+        [
+          "allows only the named PDF support files in pytest packages",
+          "equivalent"
+        ]
+      ]
+    },
+    "eb1edd1dd4f1d2cfb6a1d6db3473c1bde6da670dd375c3c995f44470c99c9b0b": {
+      "normalized": "6cb0391ba355c324f24de16f2d0fe32e4b590a86a2e7c5b0b4be988ff54fd2dc",
+      "imports": [
+        "vitest",
+        "../src/core/generation-profile",
+        "../src/core/pytest",
+        "../src/core/python-package"
+      ],
+      "cases": [
+        [
+          "produces deterministic archives with environment references and optional collection CI",
+          "equivalent"
+        ],
+        [
+          "rejects literal variant values, fixture collisions and pytest control markers",
+          "equivalent"
+        ],
+        [
+          "uses a declared external fixture without emitting project-wide configuration",
+          "equivalent"
+        ],
+        [
+          "requires an explicit terminal download and emits bounded safe temporary output",
+          "superseded"
+        ],
+        [
+          "measures generation of 30 cases with 20 variants",
+          "superseded"
+        ]
+      ]
+    },
+    "5f059bbd5816bb1dae4fc7d958fc2ef51c3c0f007f69a0fbd725fcedd89fae20": {
+      "normalized": "2d551dcc6c0066dd7f0f90a7959b6bfa91509054d4a55fa7c24d0ea448f25a5d",
+      "imports": [
+        "vitest",
+        "../src/core/locator",
+        "../src/core/python",
+        "../src/core/model"
+      ],
+      "cases": [
+        [
+          "generator generates fill method",
+          "equivalent"
+        ],
+        [
+          "generator rejects ambiguous locator",
+          "equivalent"
+        ],
+        [
+          "generator handles reserved names",
+          "equivalent"
+        ],
+        [
+          "generator deduplicates names",
+          "equivalent"
+        ],
+        [
+          "generator preserves manual overrides in code and JSON and supports returning to automatic",
+          "equivalent"
+        ],
+        [
+          "generator rejects a manual override that matches the wrong target",
+          "equivalent"
+        ],
+        [
+          "generator escapes strings and keeps Unicode readable",
+          "equivalent"
+        ],
+        [
+          "generator emits exact semantic locators and a custom Playwright configuration note",
+          "equivalent"
+        ]
+      ]
+    },
+    "e9f02c20141a91ca8dc06059c6fb4f0f6169b4dfd2743654491d9a4e22ff45e7": {
+      "normalized": "ad94567b0e9cadd7796709b9f745278d9eccdf33e1efe3afec355b9c893cc11b",
+      "imports": [
+        "vitest",
+        "../src/core/report",
+        "../src/core/python-package"
+      ],
+      "cases": [
+        [
+          "matches variants independently and excludes ambiguous identities from comparison",
+          "obsolete"
+        ],
+        [
+          "exports an escaped JUnit subset and preserves unknown duration",
+          "obsolete"
+        ],
+        [
+          "uses three unambiguous pass or fail results from the same labeled project for flaky evidence",
+          "obsolete"
+        ],
+        [
+          "rejects archive entries with unsafe or original attachment paths",
+          "obsolete"
+        ]
+      ]
+    },
+    "40b927e1fce77dae47ed666857151c79786ad89988ac7b08568c2edae98cced4": {
+      "normalized": "6c6a80ea1b495695da041df12d8ceecf677aef9d95d045a7dc4c4280d3f9b328",
+      "imports": [
+        "vitest",
+        "../src/core/review",
+        "../src/core/locator",
+        "../src/core/model"
+      ],
+      "cases": [
+        [
+          "opens portable models without current document identity",
+          "equivalent"
+        ],
+        [
+          "suggests a replacement only for a single observed field with a unique locator",
+          "equivalent"
+        ]
+      ]
+    },
+    "d3c146936537d13e076a034a35b834918c3a406b0a6466d3a4db438c9c2e3f00": {
+      "normalized": "3e6bcfcf30ab60682e7e133163ff48d7e966d8ae49ebb55fc12b0bf56f41dcdd",
+      "imports": [
+        "vitest",
+        "../src/core/locator",
+        "../src/core/model",
+        "../src/core/python",
+        "../src/core/runtime",
+        "../src/sidepanel/runtime-client"
+      ],
+      "cases": [
+        [
+          "excludes fresh wrong-target without changing the manual choice",
+          "equivalent"
+        ],
+        [
+          "excludes fresh ambiguous without changing the manual choice",
+          "equivalent"
+        ],
+        [
+          "excludes fresh no-match without changing the manual choice",
+          "equivalent"
+        ],
+        [
+          "uses confirmed evidence as a tie-breaker while preserving inherent quality",
+          "equivalent"
+        ],
+        [
+          "allows offline generation with historical evidence and enforces opt-in policy",
+          "equivalent"
+        ],
+        [
+          "validates response identity and whitelists exported evidence fields",
+          "equivalent"
+        ]
+      ]
+    },
+    "d4ec22aa76e4e2f9d40f0c5fd044ec34b574eac4e173a620bfad89f574d5057d": {
+      "normalized": "e77936e2e7f5cc1a80a0025dbbb96a76fe954cd13e06f0c90f5dd534a8870698",
+      "imports": [
+        "vitest",
+        "../src/core/locator",
+        "../src/core/scoring"
+      ],
+      "cases": [
+        [
+          "explains instability for :r0:",
+          "equivalent"
+        ],
+        [
+          "explains instability for _r_0_",
+          "equivalent"
+        ],
+        [
+          "explains instability for react-select-12-input",
+          "equivalent"
+        ],
+        [
+          "explains instability for component-25",
+          "equivalent"
+        ],
+        [
+          "explains instability for css-a3c4df",
+          "equivalent"
+        ],
+        [
+          "explains instability for email-aaff1100",
+          "equivalent"
+        ],
+        [
+          "explains instability for a17c02b8-2542-4a3c-867b-ccd941c4ee02",
+          "equivalent"
+        ],
+        [
+          "keeps stable numbered identifier address-line-2",
+          "equivalent"
+        ],
+        [
+          "keeps stable numbered identifier section2025",
+          "equivalent"
+        ],
+        [
+          "keeps stable numbered identifier email-2",
+          "equivalent"
+        ],
+        [
+          "uses configurable priorities and explains the stability penalty",
+          "equivalent"
+        ],
+        [
+          "ranks deterministically and never recommends a wrong target",
+          "equivalent"
+        ],
+        [
+          "normalizes and de-duplicates test attributes without changing their priority",
+          "equivalent"
+        ]
+      ]
+    },
+    "ff81ed42fa5a678eef5f208102f633ad9ed435f225907334e49b0d8cf30749c3": {
+      "normalized": "75fe7ca4d33beef7db0b4110f008b8fefb7efb07c8ae4939a0b029ca431800f1",
+      "imports": [
+        "vitest",
+        "../src/core/generation-profile",
+        "../src/core/python",
+        "../src/core/workflow",
+        "../src/core/locator"
+      ],
+      "cases": [
+        [
+          "keeps only supported structural input in imported workflow data",
+          "equivalent"
+        ],
+        [
+          "requires review and emits parameterized sync and async code",
+          "equivalent"
+        ],
+        [
+          "adds a workflow only to compatible scanned references and reuses their locators",
+          "equivalent"
+        ],
+        [
+          "measures validation and lowering for bounded workflow inputs",
+          "equivalent"
+        ]
+      ]
+    },
+    "043e75d19d52386103442bea5deab2774dd90c4860ac2add2afa82248f2c9bd2": {
+      "normalized": "af882973c660bc2f21a69eb9292cd2ef0689dda63fde90cb2803d0f3ff3bed63",
+      "imports": [
+        "vitest",
+        "../src/core/xlsx-profile"
+      ],
+      "cases": [
+        [
+          "normalizes portable workbook profiles without reading expected values",
+          "equivalent"
+        ],
+        [
+          "rejects unbounded addressing, duplicate keys, and incomplete record assertions",
+          "equivalent"
+        ]
+      ]
+    },
+    "6373213b3976c1fd58a8b8c65dd2146ea7876de671faacf58b0d55cecf878629": {
+      "normalized": "053a56dec68571f0c6b5cf6e5437514f8f12cd9f613bf1b52a5ba4ef909ef546",
+      "imports": [
+        "vitest",
+        "../src/core/generation-profile",
+        "../src/core/model",
+        "../src/core/project",
+        "../src/core/python-package",
+        "../src/core/cross-document",
+        "../src/core/pytest",
+        "../src/core/workflow",
+        "./cross-document/plan.json"
+      ],
+      "cases": [
+        [
+          "round trips one authoritative project and isolates copied projects by catalog identity",
+          "restored"
+        ],
+        [
+          "resolves effective locators after repair and enumerates affected tests without changing identity",
+          "superseded"
+        ],
+        [
+          "rejects recorded ambiguities and preserves the original value-blind recorder contract",
+          "superseded"
+        ],
+        [
+          "generates all applicable fixture modes and rejects non-environment datasets and foreign references",
+          "superseded"
+        ],
+        [
+          "packages the existing cross-document runtime through project generation",
+          "superseded"
+        ],
+        [
+          "measures catalog import, page save, project switching and selected generation on a representative library",
+          "equivalent"
+        ]
+      ]
+    },
+    "55a6e94e1d2401d155ecf25c9b719761b621cab74145d1676508a5e17b800d1e": {
+      "normalized": "62d3c187045ee1b8de99becb97ca22bce4fe4c7a23db2ee77dd89966111a3596",
+      "imports": [
+        "vitest",
+        "../src/core/generation-profile",
+        "../src/core/model",
+        "../src/core/project",
+        "../src/core/python-package",
+        "../src/core/cross-document",
+        "../src/core/pytest",
+        "../src/core/workflow",
+        "./cross-document/plan.json"
+      ],
+      "cases": [
+        [
+          "round trips one authoritative project and isolates copied projects by catalog identity",
+          "restored"
+        ],
+        [
+          "resolves effective locators after repair and enumerates affected tests without changing identity",
+          "superseded"
+        ],
+        [
+          "rejects recorded ambiguities and preserves the original value-blind recorder contract",
+          "superseded"
+        ],
+        [
+          "generates all applicable fixture modes and rejects non-environment datasets and foreign references",
+          "superseded"
+        ],
+        [
+          "packages the existing cross-document runtime through project generation",
+          "superseded"
+        ],
+        [
+          "measures catalog import, page save, project switching and selected generation on a representative library",
+          "equivalent"
+        ],
+        [
+          "proposes scoped recording candidates, reuses dynamic route targets, and never mutates the library during review",
+          "superseded"
+        ],
+        [
+          "renders reviewed navigation and popup transitions through the existing workflow generator",
+          "equivalent"
+        ]
+      ]
+    },
+    "a57a3d79b039ca52a169f8ce12668c035ed71364ece96dea2e0fb0a16bd2c98f": {
+      "normalized": "ea05f44a93ccb77393237597e6f050e1a25670e036ef6d448825a359272991db",
+      "imports": [
+        "vitest",
+        "../src/core/generation-profile",
+        "../src/core/model",
+        "../src/core/project",
+        "../src/core/python-package",
+        "../src/core/cross-document",
+        "../src/core/pytest",
+        "../src/core/workflow",
+        "./cross-document/plan.json"
+      ],
+      "cases": [
+        [
+          "round trips one authoritative project and isolates copied projects by catalog identity",
+          "restored"
+        ],
+        [
+          "resolves effective locators after repair and enumerates affected tests without changing identity",
+          "superseded"
+        ],
+        [
+          "rejects recorded ambiguities and preserves the original value-blind recorder contract",
+          "superseded"
+        ],
+        [
+          "generates all applicable fixture modes and rejects non-environment datasets and foreign references",
+          "superseded"
+        ],
+        [
+          "packages the existing cross-document runtime through project generation",
+          "superseded"
+        ],
+        [
+          "measures catalog import, page save, project switching and selected generation on a representative library",
+          "equivalent"
+        ],
+        [
+          "proposes scoped recording candidates, reuses dynamic route targets, and never mutates the library during review",
+          "superseded"
+        ],
+        [
+          "renders reviewed navigation and popup transitions through the existing workflow generator",
+          "equivalent"
+        ]
+      ]
+    },
+    "20a8bb52d5c4c82d27117e4d6dcada51a615703b465d76e86b25f538d0c8332d": {
+      "normalized": "1834972617a8035160db3a32c80dfbf8c3eeac6e1b1c3c5e7d3c67387c8f21f3",
+      "imports": [
+        "vitest",
+        "../src/core/components",
+        "../src/core/locator",
+        "../src/core/model",
+        "../src/core/python",
+        "../src/core/python-package"
+      ],
+      "cases": [
+        [
+          "computes deterministic multiset similarity and tolerates one extra slot",
+          "exact"
+        ],
+        [
+          "renders one reusable class, lazy parameter and index lookups, and separate modules",
+          "exact"
+        ],
+        [
+          "rejects cycles, missing relationships, duplicate roots, and unsupported schema versions",
+          "exact"
+        ],
+        [
+          "keeps edits across repeated observation and distinguishes optional absence",
+          "exact"
+        ],
+        [
+          "composes scoped filters and rejects unsafe selector engines and indexes",
+          "exact"
+        ],
+        [
+          "writes deterministic ZIPs and rejects unsafe archive paths",
+          "exact"
+        ],
+        [
+          "excludes fresh wrong-root evidence from automatic component ranking while retaining a manual choice",
+          "exact"
+        ],
+        [
+          "requires an explicit choice before using a positional component root",
+          "exact"
+        ]
+      ]
+    },
+    "0389eb09b361a0754341160544ad5ca8f6394c0d2ec31380f143abc5792ff945": {
+      "normalized": "755cbf0730b74794e54b9bffc0906ebe84b5537e306fe563b00e6f607447a237",
+      "imports": [
+        "vitest",
+        "../src/core/context",
+        "../src/core/locator",
+        "../src/core/model",
+        "../src/core/python"
+      ],
+      "cases": [
+        [
+          "composes a mixed path using distinct frame transitions",
+          "exact"
+        ],
+        [
+          "validates context messages and exports a portable scoped model",
+          "exact"
+        ]
+      ]
+    },
+    "049268da573aafd8f0c3dcf49e5539a57e315f8806e4153e1b5ee3f6029e5924": {
+      "normalized": "6ecc5f8bb3022c423fdfe9b40d37f81a84975816bafab234a649701116b41760",
+      "imports": [
+        "vitest",
+        "../src/core/pytest",
+        "../src/core/cross-document",
+        "../src/core/generation-profile",
+        "../src/core/workflow",
+        "./cross-document/plan.json"
+      ],
+      "cases": [
+        [
+          "round trips cross-document suites through the existing schema and package pipeline",
+          "superseded"
+        ],
+        [
+          "rejects unresolved references, invalid types, operators, tolerances and unreviewed downloads",
+          "equivalent"
+        ]
+      ]
+    },
+    "8e4f73dd1b26e0b072bf1c58a32fe6491f50de133b610fd5b34385fffbe48ef8": {
+      "normalized": "4d0f14c45f97eb2ee24b217ea288cdae3e94539e3c0c5c16af13fcec1851ee18",
+      "imports": [
+        "vitest",
+        "../src/core/generation-profile",
+        "../src/core/python",
+        "../src/core/python-package",
+        "../src/core/model",
+        "../src/core/review"
+      ],
+      "cases": [
+        [
+          "resolves successive overrides and round trips saved profile options",
+          "exact"
+        ],
+        [
+          "separates lazy async locator factories from awaited operations",
+          "exact"
+        ],
+        [
+          "renders framework imports and constructor injection without logging values",
+          "exact"
+        ],
+        [
+          "rejects unsafe options and renders header templates as comments",
+          "exact"
+        ],
+        [
+          "produces identical package bytes and stable manifest paths",
+          "exact"
+        ],
+        [
+          "renders explicit steps and validates page-level overrides",
+          "exact"
+        ],
+        [
+          "measures generation with 1,000 selected fields",
+          "exact"
+        ],
+        [
+          "distinguishes static constructor compatibility from unresolved dependencies",
+          "exact"
+        ]
+      ]
+    },
+    "096aeda93f513d98adb30532762013f97cc29addc4e32803be001c649d75cc31": {
+      "normalized": "43b7c29c92cd0c76e232f1fdc1efb2f15e58672930854f6d5e885acde2188b4e",
+      "imports": [
+        "vitest",
+        "../src/core/inspector",
+        "../src/core/locator",
+        "../src/core/model",
+        "../src/core/python"
+      ],
+      "cases": [
+        [
+          "accepts inspector messages only when commands and settings are valid",
+          "exact"
+        ],
+        [
+          "updates live evidence using identity while preserving order, names, choice and selection",
+          "exact"
+        ],
+        [
+          "does not match entries from replacement documents or by shared selector",
+          "exact"
+        ],
+        [
+          "exports static locator attributes and blocks known detached selections",
+          "exact"
+        ]
+      ]
+    },
+    "5cf1a6507b30c64912373fd5897c0986076a7bf3afbbc95a8ffdb468dce3db08": {
+      "normalized": "cb37f0212f89af8fb949dcb12739bdfbf9806ebd8213fd515b4956e35649078e",
+      "imports": [
+        "vitest",
+        "../src/core/lifecycle",
+        "../src/core/locator",
+        "../src/core/model",
+        "../src/core/python"
+      ],
+      "cases": [
+        [
+          "preserves choice, action, selection and name when a stable replacement is verified",
+          "exact"
+        ],
+        [
+          "preserves unavailable rows and requires review in a different navigation",
+          "exact"
+        ],
+        [
+          "ignores duplicate and foreign updates and recovers gaps with a full update",
+          "exact"
+        ]
+      ]
+    },
+    "480ba09bfea34950fe3def8eab8e6c98e4c0b681e4a71ed678eacc447780932d": {
+      "normalized": "c5c1735e5e875a5912c9229b8efe365d82f3a46c4ed095b41981af7cf73ba5c7",
+      "imports": [
+        "vitest",
+        "../src/core/pdf-profile",
+        "../src/core/python-package"
+      ],
+      "cases": [
+        [
+          "round-trips document profiles and enumerates only expected environment names",
+          "exact"
+        ],
+        [
+          "rejects duplicate IDs, invalid page references and invalid tolerance settings",
+          "exact"
+        ],
+        [
+          "allows only the named PDF support files in pytest packages",
+          "exact"
+        ]
+      ]
+    },
+    "d13f42eccba81ceba627505b9613b4e5a85ae0c1c933065dc821edc998634cd2": {
+      "normalized": "6cb0391ba355c324f24de16f2d0fe32e4b590a86a2e7c5b0b4be988ff54fd2dc",
+      "imports": [
+        "vitest",
+        "../src/core/generation-profile",
+        "../src/core/pytest",
+        "../src/core/python-package"
+      ],
+      "cases": [
+        [
+          "produces deterministic archives with environment references and optional collection CI",
+          "equivalent"
+        ],
+        [
+          "rejects literal variant values, fixture collisions and pytest control markers",
+          "equivalent"
+        ],
+        [
+          "uses a declared external fixture without emitting project-wide configuration",
+          "equivalent"
+        ],
+        [
+          "requires an explicit terminal download and emits bounded safe temporary output",
+          "superseded"
+        ],
+        [
+          "measures generation of 30 cases with 20 variants",
+          "superseded"
+        ]
+      ]
+    },
+    "53eee3a70617c9fd7ad904a8fbcb71ad875271fbd8955d1ea38e8b447286033c": {
+      "normalized": "2d551dcc6c0066dd7f0f90a7959b6bfa91509054d4a55fa7c24d0ea448f25a5d",
+      "imports": [
+        "vitest",
+        "../src/core/locator",
+        "../src/core/python",
+        "../src/core/model"
+      ],
+      "cases": [
+        [
+          "generator generates fill method",
+          "exact"
+        ],
+        [
+          "generator rejects ambiguous locator",
+          "exact"
+        ],
+        [
+          "generator handles reserved names",
+          "exact"
+        ],
+        [
+          "generator deduplicates names",
+          "exact"
+        ],
+        [
+          "generator preserves manual overrides in code and JSON and supports returning to automatic",
+          "exact"
+        ],
+        [
+          "generator rejects a manual override that matches the wrong target",
+          "exact"
+        ],
+        [
+          "generator escapes strings and keeps Unicode readable",
+          "exact"
+        ],
+        [
+          "generator emits exact semantic locators and a custom Playwright configuration note",
+          "exact"
+        ]
+      ]
+    },
+    "a83d56c502565a0fb2a82d544fd977aef1c1a61ae31a7eb438932c8bd30ce791": {
+      "normalized": "ad94567b0e9cadd7796709b9f745278d9eccdf33e1efe3afec355b9c893cc11b",
+      "imports": [
+        "vitest",
+        "../src/core/report",
+        "../src/core/python-package"
+      ],
+      "cases": [
+        [
+          "matches variants independently and excludes ambiguous identities from comparison",
+          "obsolete"
+        ],
+        [
+          "exports an escaped JUnit subset and preserves unknown duration",
+          "obsolete"
+        ],
+        [
+          "uses three unambiguous pass or fail results from the same labeled project for flaky evidence",
+          "obsolete"
+        ],
+        [
+          "rejects archive entries with unsafe or original attachment paths",
+          "obsolete"
+        ]
+      ]
+    },
+    "bd247fe640c088338fbe2cd57c87e907f7ddcfa4077bbbb2a1997f950f66fa58": {
+      "normalized": "6c6a80ea1b495695da041df12d8ceecf677aef9d95d045a7dc4c4280d3f9b328",
+      "imports": [
+        "vitest",
+        "../src/core/review",
+        "../src/core/locator",
+        "../src/core/model"
+      ],
+      "cases": [
+        [
+          "opens portable models without current document identity",
+          "exact"
+        ],
+        [
+          "suggests a replacement only for a single observed field with a unique locator",
+          "exact"
+        ]
+      ]
+    },
+    "419bc620fcaaa8fa4e416445a3df27ba5b4c78b4106672c4c41504714311142d": {
+      "normalized": "3e6bcfcf30ab60682e7e133163ff48d7e966d8ae49ebb55fc12b0bf56f41dcdd",
+      "imports": [
+        "vitest",
+        "../src/core/locator",
+        "../src/core/model",
+        "../src/core/python",
+        "../src/core/runtime",
+        "../src/sidepanel/runtime-client"
+      ],
+      "cases": [
+        [
+          "excludes fresh wrong-target without changing the manual choice",
+          "exact"
+        ],
+        [
+          "excludes fresh ambiguous without changing the manual choice",
+          "exact"
+        ],
+        [
+          "excludes fresh no-match without changing the manual choice",
+          "exact"
+        ],
+        [
+          "uses confirmed evidence as a tie-breaker while preserving inherent quality",
+          "exact"
+        ],
+        [
+          "allows offline generation with historical evidence and enforces opt-in policy",
+          "exact"
+        ],
+        [
+          "validates response identity and whitelists exported evidence fields",
+          "exact"
+        ]
+      ]
+    },
+    "c6e25a936b128ede1e7b8336a00ec99fd3924d05a9b79416bfda130b2c863261": {
+      "normalized": "e77936e2e7f5cc1a80a0025dbbb96a76fe954cd13e06f0c90f5dd534a8870698",
+      "imports": [
+        "vitest",
+        "../src/core/locator",
+        "../src/core/scoring"
+      ],
+      "cases": [
+        [
+          "explains instability for :r0:",
+          "exact"
+        ],
+        [
+          "explains instability for _r_0_",
+          "exact"
+        ],
+        [
+          "explains instability for react-select-12-input",
+          "exact"
+        ],
+        [
+          "explains instability for component-25",
+          "exact"
+        ],
+        [
+          "explains instability for css-a3c4df",
+          "exact"
+        ],
+        [
+          "explains instability for email-aaff1100",
+          "exact"
+        ],
+        [
+          "explains instability for a17c02b8-2542-4a3c-867b-ccd941c4ee02",
+          "exact"
+        ],
+        [
+          "keeps stable numbered identifier address-line-2",
+          "exact"
+        ],
+        [
+          "keeps stable numbered identifier section2025",
+          "exact"
+        ],
+        [
+          "keeps stable numbered identifier email-2",
+          "exact"
+        ],
+        [
+          "uses configurable priorities and explains the stability penalty",
+          "exact"
+        ],
+        [
+          "ranks deterministically and never recommends a wrong target",
+          "exact"
+        ],
+        [
+          "normalizes and de-duplicates test attributes without changing their priority",
+          "exact"
+        ]
+      ]
+    },
+    "70d1c2d4dcb9e90555bb91c73f837ffa2854926c3cce45b89f9386457d4f9da2": {
+      "normalized": "9879392553d61b1a45915e5eaa45c5aed1dc965a79f3a3cb1330ed3dcbd756c5",
+      "imports": [
+        "vitest",
+        "../src/core/project",
+        "../src/core/pytest",
+        "../src/core/test-draft",
+        "./test-drafts/legacy-library.json",
+        "./test-drafts/unfinished.json"
+      ],
+      "cases": [
+        [
+          "owns either a proposed test or an existing test within exactly one project",
+          "equivalent"
+        ],
+        [
+          "applies deterministic append, insert, replace, remove and move operations",
+          "equivalent"
+        ],
+        [
+          "commits test and staged library changes together without creating a reusable workflow",
+          "superseded"
+        ],
+        [
+          "keeps legacy variants, indexed assertions, identities and portable suite semantics",
+          "superseded"
+        ],
+        [
+          "reports stale, deleted and conflicting artifacts without editing the original draft",
+          "superseded"
+        ],
+        [
+          "repairs a locator in place and checks all dependent artifacts",
+          "equivalent"
+        ],
+        [
+          "round trips unfinished and stale drafts and strips captured values and transient fields",
+          "equivalent"
+        ],
+        [
+          "isolates edits, rejects invalid lifecycle transitions and discards without catalog changes",
+          "equivalent"
+        ],
+        [
+          "rejects unconfirmed targets, incomplete assertions and missing dataset parameter bindings",
+          "superseded"
+        ],
+        [
+          "uses an explicitly selected compatible dataset without changing a shared dataset or sibling test",
+          "superseded"
+        ]
+      ]
+    },
+    "1e107843a24323b51df48a16c9546bb702b0d76c31ae998dfa3879ee84b03426": {
+      "normalized": "75fe7ca4d33beef7db0b4110f008b8fefb7efb07c8ae4939a0b029ca431800f1",
+      "imports": [
+        "vitest",
+        "../src/core/generation-profile",
+        "../src/core/python",
+        "../src/core/workflow",
+        "../src/core/locator"
+      ],
+      "cases": [
+        [
+          "keeps only supported structural input in imported workflow data",
+          "exact"
+        ],
+        [
+          "requires review and emits parameterized sync and async code",
+          "exact"
+        ],
+        [
+          "adds a workflow only to compatible scanned references and reuses their locators",
+          "exact"
+        ],
+        [
+          "measures validation and lowering for bounded workflow inputs",
+          "exact"
+        ]
+      ]
+    },
+    "3214cee1a4052526578b0bc5ab3b30bc66e7d2c965b484a3b494e23285201833": {
+      "normalized": "af882973c660bc2f21a69eb9292cd2ef0689dda63fde90cb2803d0f3ff3bed63",
+      "imports": [
+        "vitest",
+        "../src/core/xlsx-profile"
+      ],
+      "cases": [
+        [
+          "normalizes portable workbook profiles without reading expected values",
+          "exact"
+        ],
+        [
+          "rejects unbounded addressing, duplicate keys, and incomplete record assertions",
+          "exact"
+        ]
+      ]
+    }
+  }
+}
