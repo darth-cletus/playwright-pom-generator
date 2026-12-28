@@ -1,5 +1,7 @@
 # Project-scoped recording
 
+> Superseded for the redesign by [decision 0016](0016-redesign-project-library.md): recordings autosave into draft versions of the new library instead of a review and commit sequence. This record still describes the schema 3 recorder until switch-over.
+
 The side panel owns a project recording, with one lease per browser window. The existing recorder and application lifecycle normalize events. Each document has a distinct validated port session and a bounded, monotonic step sequence. An observed completed document in the owned tab is reinjected and attached only within the same origin. During reattachment the UI exposes an interruption or transition. Ports remain document-scoped.
 
 The session storage checkpoint retains approved or unapproved structural actions and sanitized origin/path hints. It strips URL query strings, fragments, and credentials, and retains no recorded input values. The checkpoint is local to the browser session and can be restored after panel reload. The project catalog remains authoritative for saved workflows. No recovery is promised from browser restart or from writes the browser did not accept.

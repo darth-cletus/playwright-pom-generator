@@ -1,3 +1,4 @@
+import {required} from '../../src/core/required';
 import {spawnSync} from 'node:child_process';
 import {readFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
@@ -118,8 +119,8 @@ it('compares real PDF and XLSX downloads in all generated pytest modes', () => {
   const sync = generatePytest(suite, generationProfiles[0]);
   const async = generatePytest(suite, generationProfiles[2]);
   const existing = generatePytest({...suite, mode: 'existing'}, generationProfiles[0]);
-  existing['pom_pages/__init__.py'] = sync['pom_pages/__init__.py'];
-  existing['pom_pages/compare_plans.py'] = sync['pom_pages/compare_plans.py'];
+  existing['pom_pages/__init__.py'] = required(sync['pom_pages/__init__.py']);
+  existing['pom_pages/compare_plans.py'] = required(sync['pom_pages/compare_plans.py']);
   existing['tests/conftest.py'] = sync['tests/conftest.py'] +
     '\nfrom pom_pages.compare_plans import RecordedWorkflow\n\n@pytest.fixture\ndef paths(pom_workflow_page):\n    return RecordedWorkflow(pom_workflow_page)\n';
   const python = process.env.POM_PYTHON || (process.platform === 'win32' ? 'py' : 'python3');
@@ -148,8 +149,8 @@ it('checks real XLSX downloads in generated sync, async and existing-fixture tes
   const sync = generatePytest(suite, generationProfiles[0]);
   const async = generatePytest(suite, generationProfiles[2]);
   const existing = generatePytest({...suite, mode: 'existing'}, generationProfiles[0]);
-  existing['pom_pages/__init__.py'] = sync['pom_pages/__init__.py'];
-  existing['pom_pages/review_workbook.py'] = sync['pom_pages/review_workbook.py'];
+  existing['pom_pages/__init__.py'] = required(sync['pom_pages/__init__.py']);
+  existing['pom_pages/review_workbook.py'] = required(sync['pom_pages/review_workbook.py']);
   existing['tests/conftest.py'] = sync['tests/conftest.py'] +
     '\nfrom pom_pages.review_workbook import RecordedWorkflow\n\n@pytest.fixture\ndef workflow_page(pom_workflow_page):\n    return RecordedWorkflow(pom_workflow_page)\n';
   expect(sync['requirements.txt']).toContain('openpyxl==3.1.5');
@@ -184,8 +185,8 @@ it('validates real downloaded PDF records in generated sync, async and existing-
   const sync = generatePytest(suite, generationProfiles[0]);
   const async = generatePytest(suite, generationProfiles[2]);
   const existing = generatePytest({...suite, mode: 'existing', fixture: 'json'}, generationProfiles[0]);
-  existing['pom_pages/__init__.py'] = sync['pom_pages/__init__.py'];
-  existing['pom_pages/review_plans.py'] = sync['pom_pages/review_plans.py'];
+  existing['pom_pages/__init__.py'] = required(sync['pom_pages/__init__.py']);
+  existing['pom_pages/review_plans.py'] = required(sync['pom_pages/review_plans.py']);
   existing['tests/conftest.py'] = sync['tests/conftest.py'] +
     '\nfrom pom_pages.review_plans import RecordedWorkflow\n\n@pytest.fixture\ndef json(pom_workflow_page):\n    return RecordedWorkflow(pom_workflow_page)\n';
   const python = process.env.POM_PYTHON || (process.platform === 'win32' ? 'py' : 'python3');
@@ -268,7 +269,7 @@ beforeAll(async () => {
   async function bundle(path: string, globalName?: string) {
     const file = fileURLToPath(new URL(path, import.meta.url));
     const result = await build({entryPoints: [file], bundle: true, format: 'iife', write: false, globalName, loader: {'.py': 'text'}});
-    return result.outputFiles[0].text;
+    return required(result.outputFiles[0]).text;
   }
   [engine, content, panel] = await Promise.all([
     bundle('./helpers.ts', 'engine'), bundle('../../src/content/index.ts'), bundle('../../src/sidepanel/index.tsx'),
@@ -332,7 +333,9 @@ it('executes generated sync framework and async property profiles with Python Pl
     const {ElementCollection, describeComponent} = window.engine;
     const component = describeComponent([document.querySelector('#fields')!], new ElementCollection(), settings, 1);
     component.className = 'FieldsWidget';
-    component.instances[0].name = 'form';
+    const [instance] = component.instances;
+    if (!instance) throw Error('Expected a component instance.');
+    instance.name = 'form';
     component.collection = {locator: {strategy: 'css', selector: '#fields'}, count: 1};
     return component;
   }, defaultSettings);
@@ -439,7 +442,9 @@ it('generates and executes a reusable component with a relative iframe member', 
     const collection = new ElementCollection();
     const component = describeComponent([document.querySelector('#checkout')!], collection, settings, 1);
     component.className = 'CheckoutWidget';
-    component.instances[0].name = 'checkout';
+    const [instance] = component.instances;
+    if (!instance) throw Error('Expected a component instance.');
+    instance.name = 'checkout';
     return {...collection.page([]), components: [component]};
   }, defaultSettings);
   const code = generate(model);
@@ -464,7 +469,7 @@ it('generates and executes a reusable component with a relative iframe member', 
 
 it('measures bounded discovery across frames and open shadow roots', async () => {
   const records: object[] = [];
-  for (const [frames, hosts] of [[0, 0], [10, 0], [50, 0], [0, 100], [10, 25]]) {
+  for (const [frames, hosts] of [[0, 0], [10, 0], [50, 0], [0, 100], [10, 25]] as const) {
     await page.evaluate(async ({frames, hosts}) => {
       document.body.innerHTML = '<button>Top action</button>';
       const ready = [];
@@ -544,15 +549,15 @@ it('separates ambiguous, wrong-target, missing and invalid locators', async () =
   });
   expect(results.map(result => result.status)).toEqual(['ambiguous', 'wrong-target', 'no-match', 'error', 'ambiguous']);
   expect(results.map(result => result.count)).toEqual([2, 1, 0, undefined, 2]);
-  expect(results[0].matchesTarget).toBe(true);
-  expect(results[1].matchesTarget).toBe(false);
-  expect(results[4].method).toBe('semantic-approximation');
+  expect(required(results[0]).matchesTarget).toBe(true);
+  expect(required(results[1]).matchesTarget).toBe(false);
+  expect(required(results[4]).method).toBe('semantic-approximation');
   expect(await page.getByText('Edit', {exact: true}).count()).toBe(2);
 });
 
 it('ranks custom test attributes and only emits native test ID for the configured attribute', async () => {
   const custom = await candidates('email-2', {testAttributes: ['data-cy', 'data-testid', 'data-testid'], playwrightTestAttribute: 'data-qa'});
-  expect(custom[0].locator).toEqual({strategy: 'test-id', attribute: 'data-qa', value: 'email'});
+  expect(required(custom[0]).locator).toEqual({strategy: 'test-id', attribute: 'data-qa', value: 'email'});
   expect(custom.filter(candidate => candidate.locator.strategy === 'test-id')).toHaveLength(1);
   const alternative = custom.filter(candidate => candidate.basis === 'data-cy' || candidate.basis === 'data-testid');
   expect(alternative.map(candidate => candidate.basis)).toEqual(['data-cy', 'data-testid']);
@@ -560,7 +565,7 @@ it('ranks custom test attributes and only emits native test ID for the configure
   expect(new Set(custom.map(candidate => candidate.id)).size).toBe(custom.length);
   selectors.setTestIdAttribute('data-qa');
   try {
-    expect(await runtimeLocator(custom[0].locator).getAttribute('id')).toBe('email-2');
+    expect(await runtimeLocator(required(custom[0]).locator).getAttribute('id')).toBe('email-2');
   } finally {
     selectors.setTestIdAttribute('data-testid');
   }
@@ -600,11 +605,11 @@ it('scans and highlights controls without exporting live form values', async () 
   const repeated = model.elements.filter(element => element.label === 'Edit');
   expect(repeated).toHaveLength(2);
   for (const [index, element] of repeated.entries()) {
-    expect(element.candidates[0].basis).toBe('Structural fallback');
-    expect(await runtimeLocator(element.candidates[0].locator).evaluate(node =>
+    expect(required(element.candidates[0]).basis).toBe('Structural fallback');
+    expect(await runtimeLocator(required(element.candidates[0]).locator).evaluate(node =>
       [...document.querySelectorAll('[data-testid=repeat]')].indexOf(node))).toBe(index);
   }
-  expect(await page.evaluate(id => window.highlightFixture(id), repeated[0].referenceId!)).toEqual({ok: true});
+  expect(await page.evaluate(id => window.highlightFixture(id), required(repeated[0]).referenceId!)).toEqual({ok: true});
 });
 
 it('scans the original login fixture and keeps its native interaction types', async () => {
@@ -631,7 +636,7 @@ it('executes generated test ID, label and structural locators in Python Playwrig
   const model = await scan();
   const wanted = ['Email address', 'Passphrase', 'Edit', 'Save settings'];
   model.elements = wanted.map(label => model.elements.find(element => element.label === label)!);
-  const save = model.elements[3];
+  const save = required(model.elements[3]);
   save.choice = save.candidates.find(candidate => candidate.locator.strategy === 'role')!.id;
   const result = spawnSync(python, [
     fileURLToPath(new URL('./run_page_object.py', import.meta.url)),
@@ -647,13 +652,13 @@ it('keeps a panel override after renaming or toggling selection and restores aut
   const label = email.candidates.find(candidate => candidate.locator.strategy === 'label')!;
   await page.evaluate(model => {
     Object.assign(chrome, {
-      storage: {local: {get: async () => ({}), set: async () => {}},
+      storage: {local: {get: () => Promise.resolve({}), set: () => Promise.resolve()},
         onChanged: {addListener: () => {}, removeListener: () => {}}},
       tabs: {
-        query: async () => [{id: 1, url: 'https://example.test/fixture'}],
-        sendMessage: async () => model,
+        query: () => Promise.resolve([{id: 1, url: 'https://example.test/fixture'}]),
+        sendMessage: () => Promise.resolve(model),
       },
-      scripting: {executeScript: async () => []},
+      scripting: {executeScript: () => Promise.resolve([])},
     });
     const root = document.createElement('div');
     root.id = 'root';
@@ -671,6 +676,50 @@ it('keeps a panel override after renaming or toggling selection and restores aut
   expect(await root.getByRole('textbox', {name: 'Python source preview', exact: true}).inputValue()).toContain('self.contact_email = page.get_by_label');
   await root.getByLabel('Locator', {exact: true}).selectOption('');
   expect(await root.getByRole('textbox', {name: 'Python source preview', exact: true}).inputValue()).toContain('self.contact_email = page.get_by_test_id');
+});
+
+it('requests site access directly on click, handles decline and retries the same scan', async () => {
+  const model = await scan();
+  await page.evaluate(model => {
+    let granted = false;
+    let inClick = false;
+    const root = document.createElement('div');
+    root.id = 'root';
+    document.body.append(root);
+    document.addEventListener('click', () => {inClick = true;}, true);
+    document.addEventListener('click', () => {inClick = false;});
+    Object.assign(chrome, {
+      storage: {local: {get: () => Promise.resolve({})},
+        onChanged: {addListener: () => {}, removeListener: () => {}}},
+      tabs: {
+        query: () => Promise.resolve([{id: 4, url: 'http://localhost:8000/fixtures/login.html'}]),
+        sendMessage: () => Promise.resolve(model),
+      },
+      scripting: {executeScript: () => granted ? Promise.resolve([{documentId: 'login'}])
+        : Promise.reject(Error('Cannot access this page'))},
+      permissions: {
+        contains: () => Promise.resolve(false),
+        request: ({origins}: {origins: string[]}) => {
+          if (!inClick || origins.join() !== 'http://localhost/*') throw Error('Wrong gesture or site');
+          granted = root.dataset.requested === 'true';
+          root.dataset.requested = 'true';
+          return Promise.resolve(granted);
+        },
+      },
+    });
+  }, model);
+  await page.addScriptTag({content: panel});
+  const root = page.locator('#root');
+  await root.getByRole('navigation', {name: 'Workspaces'}).getByRole('button', {name: 'Pages', exact: true}).click();
+  await root.getByRole('button', {name: 'Scan active page'}).click();
+  const allow = root.getByRole('button', {name: 'Allow access to this site'});
+  await allow.click();
+  await root.getByText('Site access was declined. Allow access to scan this page.').waitFor();
+  expect(await root.getByLabel('Python source preview', {exact: true}).count()).toBe(0);
+  await allow.click();
+  await root.getByLabel('Python source preview', {exact: true}).waitFor();
+  expect(await allow.count()).toBe(0);
+  expect(await page.pageErrors()).toEqual([]);
 });
 
 it('shows installation guidance if the side panel opens without extension storage', async () => {

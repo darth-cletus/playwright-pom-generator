@@ -26,8 +26,8 @@ it('validates context messages and exports a portable scoped model', () => {
   const model = JSON.parse(serializePage({
     className: 'Checkout', url: 'https://example.test/', documentKey: 'temporary',
     elements: [], contexts: [{path, state: 'accessible'}],
-  }));
+  })) as import('../src/core/model').PageModel;
   expect(model.schemaVersion).toBe(3);
-  expect(model.contexts[0].path).toEqual(path);
+  expect(model.contexts?.[0]?.path).toEqual(path);
   expect(model.documentKey).toBeUndefined();
 });

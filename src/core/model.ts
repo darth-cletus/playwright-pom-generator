@@ -84,13 +84,13 @@ export function serializePage(model: PageModel): string {
   // Live exports are portable model data. Observation references belong to the source document.
   const sessionFields = new Set(['referenceId', 'documentKey', 'scopeKey', 'requestId', 'browserId',
     'applicationRevision', 'parentReference', 'childReferences']);
-  return JSON.stringify(exportModel, (key, value) => {
+  return JSON.stringify(exportModel, (key, value: unknown): unknown => {
     if (sessionFields.has(key)) return undefined;
     if (key === 'observations' && Array.isArray(value)) {
-      return value.filter(observation => !Object.hasOwn(observation, 'parentReference'));
+      return value.filter((observation: object) => !Object.hasOwn(observation, 'parentReference'));
     }
-    if (key === 'runtime' && value && !Array.isArray(value)) return {...value, freshness: 'historical'};
-    if (key === 'evidence' && value) return {...value, freshness: 'historical'};
+    if (key === 'runtime' && value && typeof value === 'object' && !Array.isArray(value)) return {...value, freshness: 'historical'};
+    if (key === 'evidence' && value && typeof value === 'object') return {...value, freshness: 'historical'};
     return value;
   }, 2);
 }

@@ -1,3 +1,4 @@
+import {required} from '../src/core/required';
 import {expect, it} from 'vitest';
 import {generationProfiles} from '../src/core/generation-profile';
 import {generate} from '../src/core/python';
@@ -11,7 +12,7 @@ const workflow: Workflow = {schemaVersion: 1, name: 'checkout', steps: [
 ]};
 
 it('keeps only supported structural input in imported workflow data', () => {
-  const copy = {...workflow, steps: [{...workflow.steps[0], value: 'sensitive', key: 'secret'}, {action: 'navigation', url: 'private'}]};
+  const copy = {...workflow, steps: [{...required(workflow.steps[0]), value: 'sensitive', key: 'secret'}, {action: 'navigation', url: 'private'}]};
   expect(readWorkflow(copy)).toEqual(workflow);
   expect(() => readWorkflow({...workflow, steps: [{action: 'click', tag: 'button',
     locator: {strategy: 'text', value: 'secret'}}]})).toThrow(/target/);
@@ -19,7 +20,7 @@ it('keeps only supported structural input in imported workflow data', () => {
 });
 
 it('requires review and emits parameterized sync and async code', () => {
-  expect(() => workflowModel({...workflow, steps: [{...workflow.steps[0], approved: false}]})).toThrow(/reviewed/);
+  expect(() => workflowModel({...workflow, steps: [{...required(workflow.steps[0]), approved: false}]})).toThrow(/reviewed/);
   const model = workflowModel(workflow);
   expect(generate(model)).toContain('def checkout(self, *, email: str)');
   expect(generate(model, 'browser', generationProfiles[2])).toContain('await self.step_1.fill(email)');
@@ -29,15 +30,15 @@ it('requires review and emits parameterized sync and async code', () => {
 it('adds a workflow only to compatible scanned references and reuses their locators', () => {
   const page = workflowModel(workflow);
   page.generation = undefined;
-  page.elements[0].referenceId = 'document:1';
-  page.elements[0].name = 'email_input';
+  required(page.elements[0]).referenceId = 'document:1';
+  required(page.elements[0]).name = 'email_input';
   expect(() => associateWorkflow(workflow, page, [null, null], [])).toThrow(/compatible scanned/);
   const linked = associateWorkflow(workflow, page, ['document:1', null], []);
   expect(generate(linked)).toContain('self.email_input.fill(email)');
 });
 
 it('measures validation and lowering for bounded workflow inputs', () => {
-  const draft = {...workflow, steps: Array.from({length: workflowLimit}, () => ({...workflow.steps[0]}))};
+  const draft = {...workflow, steps: Array.from({length: workflowLimit}, () => ({...required(workflow.steps[0])}))};
   const started = performance.now();
   expect(readWorkflow(draft).steps).toHaveLength(workflowLimit);
   const validated = performance.now() - started;

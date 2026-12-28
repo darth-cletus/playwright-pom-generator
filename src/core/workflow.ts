@@ -1,3 +1,4 @@
+import {required} from './required';
 import {identifier} from './python-names';
 import {locatorIsValid, locatorKey, selectedCandidate, type Locator} from './locator';
 import {navigationPath, type GenerationMethod} from './generation-profile';
@@ -159,7 +160,7 @@ export function workflowModel(workflow: Workflow): PageModel {
 }
 
 export function associateWorkflow(workflow: Workflow, page: PageModel, matches: (string | null)[], inherited: GenerationMethod[]): PageModel {
-  const method = workflowModel(workflow).generation!.methods![0];
+  const method = required(workflowModel(workflow).generation?.methods?.[0]);
   if (method.steps.some(step => step.popup || step.path)) throw Error('Export this workflow as a reusable recording.');
   const referenced = new Set<string>();
   const linked = {...method, steps: method.steps.map(step => {

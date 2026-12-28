@@ -43,7 +43,7 @@ export function readResults(data: Record<string, unknown>, expected: {requestId:
     data.results.length !== expected.strategies.length) throw Error('The response does not match the validation request.');
   return data.results.map((value: unknown, index) => {
     const strategy = expected.strategies[index];
-    if (!record(value) || value.method !== 'playwright' || value.strategy !== strategy ||
+    if (!strategy || !record(value) || value.method !== 'playwright' || value.strategy !== strategy ||
       !resultStatuses.includes(value.status as RuntimeResult['status']) ||
       !['confirmed', 'wrong', 'unverified', 'stale'].includes(value.identity as string) ||
       typeof value.timestamp !== 'string' || !Number.isFinite(Date.parse(value.timestamp)) ||

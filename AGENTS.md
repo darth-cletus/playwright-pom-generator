@@ -4,6 +4,18 @@ For documentation changes, follow [engineering ownership](docs/engineering/READM
 
 Playwright Page Object Generator is a local Chromium Manifest V3 extension. It scans the active page and generates synchronous or asynchronous Python Playwright page objects.
 
+## Redesign
+
+The product is being rebuilt as a single-user tool that records browser tests, manages them with shared pages and flows, and exports pytest and Playwright Python. The target design is in [docs/redesign](docs/redesign/README.md), progress is in the [redesign plan](docs/redesign/PLAN.md), and the rules are in [decision 0016](docs/decisions/0016-redesign-project-library.md). The new product is built next to the schema 3 product and replaces it at switch-over (stage 6). Until then, the rules below that name the schema 3 product still apply to it.
+
+- New library code lives in its own modules, uses its own storage key, never reads `pom.projects.v1` and never imports `src/core/project.ts`, `src/core/test-draft.ts` or `src/application/projects.ts`. Old projects are not migrated or supported.
+- Tests and flows refer to shared elements and flows by ID. Never store copies of selectors in steps.
+- One exporter produces all Python, including previews, in one synchronous format. `docs/redesign/contract/expected-export` is the golden output. Change the schema, exporter and contract tests together when the contract must change.
+- Every variable value, `base_url` included, is an environment-variable reference. The product never stores or exports real values. Data-table cells are plain values, and secrets belong in variables.
+- The new recorder may store typed values from ordinary fields as literals. Password fields prompt for a variable or generated value. Never store a typed password.
+- Each redesign stage queries Graphify first, runs the test suites and `python scripts/check_docs.py`, and ends with a comparable after graph ([plan section 9](docs/redesign/PLAN.md#9-graphify)). It needs no milestone report or release packaging.
+- Do not build test execution, product sign-in, approvals or team features.
+
 ## Development
 
 - Use Node.js 22.12 or newer on the Node 22 line, or a supported newer LTS line. Install locked dependencies with `npm ci`.
@@ -23,7 +35,7 @@ Playwright Page Object Generator is a local Chromium Manifest V3 extension. It s
 ## Changes to scanning and generation
 
 - Keep scanning user-initiated. Use temporary `activeTab` access when available and request optional access for the selected site from an explicit click.
-- Keep page data local. Avoid collecting input values, cookies, or tokens.
+- Keep page data local. Collect no cookies or tokens. The schema 3 recorder and scanner collect no input values. The redesign recorder may store typed values from ordinary fields, never passwords.
 - For changes to scanning or permissions, check the unpacked extension against the login fixture. Exercise the toolbar path and test both approving and declining the optional site prompt when relevant.
 - For changes to generated Python, check identifier collisions and locator uniqueness with the existing generator tests.
 - Exercise repeated cards, event suppression and restoration, document changes, and detached nodes in `tests/browser/inspector.browser.ts` when changing inspector behavior.
@@ -32,12 +44,12 @@ Playwright Page Object Generator is a local Chromium Manifest V3 extension. It s
 - Route live discovery and Playwright invalidation through the document lifecycle in `src/content/lifecycle.ts`. Keep panel edits independent of observation messages and test dynamic changes against `fixtures/dynamic.html`.
 - Extend [browsing context paths](docs/decisions/0004-scoped-browsing-contexts.md) through the structured locator contract. Keep authorized frame injection document-scoped and keep live document references out of scoped exports.
 - Keep Python import static. Bind source transformations to exact revisions and preserve bytes outside approved expression spans. [Source review decision](docs/decisions/0005-static-source-review.md)
-- Use the same typed generation pipeline for preview, single files and packages. Keep profile and template data declarative. [Generation profiles decision](docs/decisions/0006-generation-profiles.md)
-- Keep recorder capture value-blind. Validate targets before the recording port sends them and lower reviewed workflows through the shared Python renderer. [Recording design](docs/decisions/0007-workflow-recording.md)
-- Keep pytest model values as environment references. Exercise generated sync and async projects with synthetic fixtures. Treat pytest collection as Python execution when evaluating future integrations. [Pytest generation design](docs/decisions/0008-pytest-generation.md)
+- In the schema 3 product, use the same typed generation pipeline for preview, single files and packages. Keep profile and template data declarative. The redesign removes profiles and async output at switch-over. [Generation profiles decision](docs/decisions/0006-generation-profiles.md)
+- Keep the schema 3 recorder's capture value-blind. Validate targets before the recording port sends them and lower reviewed workflows through the shared Python renderer. [Recording design](docs/decisions/0007-workflow-recording.md)
+- Keep pytest model values as environment references. Exercise generated schema 3 sync and async projects with synthetic fixtures. Treat pytest collection as Python execution when evaluating future integrations. [Pytest generation design](docs/decisions/0008-pytest-generation.md)
 - Keep execution results, run history and artifact retention external to the extension. Verify generated pytest reporting through standard external JUnit XML. [Authoring and execution boundary](docs/milestones/pom-014/authoring-execution-boundary.md)
 - Keep document processing in the exported worker and keep raw values and filenames out of diagnostics. Run `python -m pytest companion tests/pdf tests/xlsx` for Python verification. [PDF decision](docs/decisions/0011-structured-pdf-validation.md) [XLSX decision](docs/decisions/0012-structured-xlsx-validation.md)
-- Build candidates with `python scripts/release.py prepare` from a clean commit after installing the pinned release build tools. Exercise the extracted ZIP with `POM_EXTENSION_DIR` and retain the exact artifacts under test. [Release readiness](docs/release/readiness.md)
+- Outside redesign stages, build candidates with `python scripts/release.py prepare` from a clean commit after installing the pinned release build tools. Exercise the extracted ZIP with `POM_EXTENSION_DIR` and retain the exact artifacts under test. [Release readiness](docs/release/readiness.md)
 
 See [architecture](docs/architecture.md) for model and validation details and [current state](docs/current-state.md) for the verification snapshot.
 

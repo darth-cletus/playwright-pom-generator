@@ -1,3 +1,5 @@
+import {projectManifest} from './fixtures-types';
+import {required} from '../src/core/required';
 import {expect, it, vi} from 'vitest';
 import {downloadArtifacts, generateProject, lowerOrderedSuite, newArtifactId, readLibrary, readProject} from '../src/core/project';
 import {generationProfiles} from '../src/core/generation-profile';
@@ -19,28 +21,30 @@ vi.mock('../src/core/workflow', async importOriginal => ({
 }));
 
 it.each([generationProfiles[0], generationProfiles[2]])('exports ordered cases independently of standalone adapters ($id)', profile => {
-  const project = readLibrary(library).projects[0];
+  const project = required(readLibrary(library).projects[0]);
   project.profile = profile;
   const [test] = project.tests;
+  if (test === undefined) throw Error('Missing test.');
   const [page] = project.pages;
-  const suite = project.suites[0];
+  if (page === undefined) throw Error('Missing page.');
+  const suite = required(project.suites[0]);
   const key = newArtifactId();
   test.sequence.splice(1, 0, {id: key, kind: 'action', action: {
-    action: 'download', page: page.id, element: page.model.elements[0].id,
+    action: 'download', page: page.id, element: required(page.model.elements[0]).id,
   }});
   test.runtime = downloadArtifacts(key + '/0', {maxBytes: 128, sha256Variable: 'POM_DIGEST'});
   const original = structuredClone(project);
-  const plan = lowerOrderedSuite(readProject(project), suite).cases[0];
+  const plan = required(lowerOrderedSuite(readProject(project), suite).cases[0]);
   expect(plan.operations.map(op => op.kind)).toEqual(['action', 'check', 'assertion', 'download', 'validate']);
   const files = generateProject(project, suite);
-  const manifest = JSON.parse(files['test-manifest.json']);
+  const manifest = projectManifest(required(files['test-manifest.json']));
   expect(manifest.project.pages).toHaveLength(1);
   expect(manifest.environmentVariables).toContain('POM_DIGEST');
   expect(files['pom_support/artifact_consumers.py']).toBeTruthy();
   expect(files['pom_support/pdf_validation.py']).toBeUndefined();
   expect(project).toEqual(original);
   test.sequence.push({id: newArtifactId(), kind: 'action', action: {action: 'navigation', navigation: 'wait', path: '/done'}});
-  const next = lowerOrderedSuite(project, suite).cases[0];
+  const next = required(lowerOrderedSuite(project, suite).cases[0]);
   expect(next.operations.map(op => op.kind)).toEqual(['action', 'download', 'validate', 'assertion', 'action', 'check']);
   expect(generateProject(project, suite)['tests/test_login.py']).toBeTruthy();
   delete test.runtime;

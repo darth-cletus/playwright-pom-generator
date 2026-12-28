@@ -1,3 +1,4 @@
+import {required} from './required';
 import {locatorKey, selectedCandidate} from './locator';
 import {pageMatchesUrl, type Project, type SavedPage, type SavedTarget} from './project';
 import {captureEntryId, type CaptureChoice, type DraftCapture} from './test-capture';
@@ -66,13 +67,14 @@ export function suggestCaptureTargets(project: Project, capture: DraftCapture): 
     const structural = locatorKey(locator);
     const stable = identity?.testId && locatorKey({strategy: 'test-id', attribute: 'data-testid', value: identity.testId});
     const saved = page ? matchingElementCandidates(page, new Set(stable ? [stable, structural] : [structural])) : [];
-    if (saved.length) {
+    if (page && saved.length) {
       const candidates = saved.map(element => ({page: page.id, element: element.id}));
-      const selected = saved.length === 1 && selectedCandidate(saved[0]);
-      if (!selected || saved[0].tag !== tag || !stable || locatorKey(selected.locator) !== stable) {
+      const [match] = saved;
+      const selected = match && saved.length === 1 && selectedCandidate(match);
+      if (!selected || match.tag !== tag || !stable || locatorKey(selected.locator) !== stable) {
         return {status: 'ambiguous', candidates};
       }
-      return {status: 'reuse', choice: {index, kind: 'target', target: candidates[0], automatic: true}};
+      return {status: 'reuse', choice: {index, kind: 'target', target: required(candidates[0]), automatic: true}};
     }
     const priorPage = page?.id ?? stagedPages.get(context);
     const pageId = priorPage ?? captureEntryId(capture.id, 0x1000 + index);

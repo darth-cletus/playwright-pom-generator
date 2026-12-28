@@ -281,3 +281,18 @@ def test_duplicate_unit_report_cannot_inflate_pass_count(tmp_path, monkeypatch):
     result = record(tmp_path, monkeypatch, payload)
     assert "duplicate_test_path" in result["anomalies"]
     assert result["status"] != "passed"
+
+
+@pytest.mark.parametrize("workflow", ["tests.yml", "release-candidate.yml"])
+def test_ci_uses_shared_python_suites(workflow):
+    path = verify.ROOT / ".github" / "workflows" / workflow
+    commands = [line.strip() for line in path.read_text(encoding="utf-8").splitlines()]
+    for suite in ("lint", "format", "python"):
+        assert any(
+            line.split()[:6]
+            == ["-", "run:", "python", "scripts/verify.py", "run", suite]
+            for line in commands
+        )
+    assert "tests/invocation" in verify.SUITES["python"]
+    for suite in ("lint", "format"):
+        assert verify.SUITES[suite][-len(verify.RUFF_PATHS) :] == verify.RUFF_PATHS

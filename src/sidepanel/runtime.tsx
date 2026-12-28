@@ -1,4 +1,8 @@
-import {useEffect, useRef, useState, type Dispatch, type SetStateAction} from 'react';
+import {isRuntimeChanged} from '../core/messages';
+import {sendToTab} from './send-to-tab';
+import {handleAsync} from './handle-async';
+import {required} from '../core/required';
+import {useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction} from 'react';
 import {locatorKey, usesFrame, type Candidate, type Locator} from '../core/locator';
 import {archiveValidation, type ElementModel, type PageModel} from '../core/model';
 import {evidenceLifetime, type CompanionStatus, type Correlation, type RuntimeEvidence, type RuntimePolicy, type Trial} from '../core/runtime';
@@ -31,31 +35,31 @@ export function useRuntime(model: PageModel | null, setModel: Dispatch<SetStateA
     element.candidates.some(candidate => candidate.runtime?.freshness === 'current')) ||
     !!model?.components?.some(definition => definition.runtime?.some(report => report.evidence.freshness === 'current'));
 
-  function cancel() {
+  const cancel = useCallback(() => {
     const active = batch.current;
     if (!active) return;
     active.controller.abort();
     if (pairing.current && active.requestId) {
       void request(pairing.current, 'cancel', {requestId: active.requestId}).catch(() => {});
     }
-  }
+  }, []);
 
-  function invalidate() {
+  const invalidate = useCallback(() => {
     cancel();
     setObservationEpoch(previous => previous + 1);
     setModel(archiveValidation);
-  }
+  }, [cancel, setModel]);
 
   useEffect(() => {
     invalidate();
-  }, [tab, model?.documentKey, testIdAttribute]);
+  }, [tab, model?.documentKey, testIdAttribute, invalidate]);
 
-  useEffect(() => () => cancel(), []);
+  useEffect(() => () => cancel(), [cancel]);
 
   useEffect(() => {
     if (!hasEvidence || !status?.browserId) return;
     let disposed = false;
-    const timer = window.setInterval(async () => {
+    const timer = window.setInterval(handleAsync(async () => {
       const config = pairing.current;
       if (!config || batch.current) return;
       try {
@@ -70,14 +74,13 @@ export function useRuntime(model: PageModel | null, setModel: Dispatch<SetStateA
         setStatus(undefined);
         setMessage('The companion connection was lost. Pair again to continue.');
       }
-    }, 8000);
+    }), 8000);
     return () => {disposed = true; clearInterval(timer);};
-  }, [hasEvidence, status?.browserId]);
+  }, [hasEvidence, status?.browserId, invalidate]);
 
   useEffect(() => {
-    function changed(value: unknown, sender: chrome.runtime.MessageSender) {
-      const message = value as {type?: string; documentKey?: string} | null;
-      if (message?.type === 'POM_RUNTIME_CHANGED' && sender.id === chrome.runtime.id && sender.tab?.id === tab &&
+    function changed(message: unknown, sender: chrome.runtime.MessageSender) {
+      if (isRuntimeChanged(message) && sender.id === chrome.runtime.id && sender.tab?.id === tab &&
         (message.documentKey === model?.documentKey || embedded.some(frame =>
           frame.collectionKey === message.documentKey && frame.documentId === sender.documentId))) {
         invalidate();
@@ -97,7 +100,7 @@ export function useRuntime(model: PageModel | null, setModel: Dispatch<SetStateA
       chrome.tabs.onUpdated?.removeListener(updated);
       chrome.tabs.onActivated?.removeListener(activated);
     };
-  }, [tab, model?.documentKey, embedded]);
+  }, [tab, model?.documentKey, embedded, invalidate]);
 
   useEffect(() => {
     const next = model?.elements.flatMap(element => element.candidates.flatMap(candidate =>
@@ -118,7 +121,7 @@ export function useRuntime(model: PageModel | null, setModel: Dispatch<SetStateA
       }));
     }, Math.max(0, Math.min(...next) - Date.now()));
     return () => clearTimeout(timer);
-  }, [model]);
+  }, [model, setModel]);
 
   async function connection(operation: 'status' | 'connect' | 'disconnect', explicit = false) {
     setBusy(true);
@@ -169,7 +172,7 @@ export function useRuntime(model: PageModel | null, setModel: Dispatch<SetStateA
         let marker: Correlation | undefined;
         let frameMarker: Correlation | undefined;
         const external = embedded.find(frame => frame.rows.some(row => row.referenceId === job.element.referenceId));
-        const release = (attribute: string, documentId?: string) => chrome.tabs.sendMessage(tab, {
+        const release = (attribute: string, documentId?: string) => sendToTab(tab, {
           type: 'POM_RUNTIME_RELEASE', attribute,
         }, documentId ? {documentId} : {frameId: 0});
         try {
@@ -180,13 +183,13 @@ export function useRuntime(model: PageModel | null, setModel: Dispatch<SetStateA
           }
           const [current] = await chrome.tabs.query({active: true, currentWindow: true});
           if (current?.id !== tab) throw Error('Switch to the inspected tab before validating.');
-          marker = await chrome.tabs.sendMessage(tab, {
+          marker = await sendToTab(tab, {
             type: 'POM_RUNTIME_MARK', documentKey, referenceId: !external && confirmTarget ? job.element.referenceId : undefined,
             scopeId: external ? undefined : job.scopeId,
           }, {frameId: 0}) ?? undefined;
           if (!marker) throw Error('The document or element is no longer available. Scan or inspect it again.');
           if (external) {
-            frameMarker = await chrome.tabs.sendMessage(tab, {type: 'POM_RUNTIME_MARK', documentKey: external.collectionKey,
+            frameMarker = await sendToTab(tab, {type: 'POM_RUNTIME_MARK', documentKey: external.collectionKey,
               referenceId: confirmTarget ? job.element.referenceId : undefined, scopeId: job.scopeId,
               shared: {attribute: marker.attribute, nonce: marker.nonce}}, {documentId: external.documentId}) ?? undefined;
             if (!frameMarker || frameMarker.attribute !== marker.attribute || frameMarker.nonce !== marker.nonce) {
@@ -211,7 +214,7 @@ export function useRuntime(model: PageModel | null, setModel: Dispatch<SetStateA
           setModel(latest => {
             if (signal.aborted || latest?.documentKey !== documentKey) return latest;
             const evidence = candidates.map((candidate, index): RuntimeEvidence => ({
-              ...results[index], requestId, browserId, documentKey, applicationRevision,
+              ...required(results[index]), requestId, browserId, documentKey, applicationRevision,
               candidateId: candidate.id, elementId: job.element.id,
               testIdAttribute: candidate.locator.strategy === 'test-id' ? candidate.locator.attribute : testIdAttribute,
               expiresAt: Date.now() + evidenceLifetime, freshness: 'current',
@@ -262,11 +265,11 @@ export function useRuntime(model: PageModel | null, setModel: Dispatch<SetStateA
     const signal = active.controller.signal;
     setBusy(true);
     let marker: Correlation | undefined;
-    const release = (attribute: string) => chrome.tabs.sendMessage(tab, {type: 'POM_RUNTIME_RELEASE', attribute}, {frameId: 0});
+    const release = (attribute: string) => sendToTab(tab, {type: 'POM_RUNTIME_RELEASE', attribute}, {frameId: 0});
     try {
       const [current] = await chrome.tabs.query({active: true, currentWindow: true});
       if (current?.id !== tab) throw Error('Switch to the inspected tab before validating.');
-      marker = await chrome.tabs.sendMessage(tab, {type: 'POM_RUNTIME_MARK', documentKey}, {frameId: 0}) ?? undefined;
+      marker = await sendToTab(tab, {type: 'POM_RUNTIME_MARK', documentKey}, {frameId: 0}) ?? undefined;
       if (!marker) throw Error('The scanned document changed. Scan again.');
       const {attribute, nonce} = marker;
       const data = await request(config, 'validate', {requestId, browserId, documentKey,

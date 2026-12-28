@@ -1,3 +1,9 @@
+import type {StoredCatalog} from '../fixtures-types';
+interface DeveloperPrivate {
+  updateProfileConfiguration(options: {inDeveloperMode: boolean}): Promise<void>;
+  getExtensionInfo(id: string): Promise<{state: string}>;
+}
+import {required} from '../../src/core/required';
 import {spawnSync} from 'node:child_process';
 import {mkdir, mkdtemp, readFile, rm, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
@@ -12,7 +18,7 @@ import {pytestPackageZip} from '../../src/core/python-package';
 import {generationProfiles} from '../../src/core/generation-profile';
 import {orderedFixture} from './ordered-fixture';
 
-const raw = (page: Page) => page.evaluate(async key => (await chrome.storage.local.get(key))[key], projectStorageKey);
+const raw = (page: Page) => page.evaluate(async key => (await chrome.storage.local.get(key))[key] as StoredCatalog, projectStorageKey);
 const execute = (page: Page, expectedRevision: number, cmd: ProjectCommand) =>
   page.evaluate(command => window.authoringFixture.projectsApplication.execute(command), {...cmd, expectedRevision});
 const tab = (page: Page, name: string) => page.getByRole('navigation', {name: 'Workspaces'})
@@ -52,9 +58,9 @@ async function restartWorker(page: Page) {
 }
 
 async function exportsFrom(project: Project, dir: string) {
-  const page = project.pages[0];
+  const page = required(project.pages[0]);
   const all = project.tests.map(t => t.id);
-  const affected = affectedTests(project, page.id, page.model.elements[2].id).map(t => t.id);
+  const affected = affectedTests(project, page.id, required(page.model.elements[2]).id).map(t => t.id);
   expect(affected).toEqual(all.slice(0, 2));
   for (const [name, tests] of Object.entries({selected: all.slice(0, 1), affected, full: all})) {
     const suite = {name, tests};
@@ -75,14 +81,14 @@ it('qualifies persistent authoring recovery across extension, worker and browser
   console.info('Recovery evidence', dir);
   const save = (name: string, data: unknown) => writeFile(join(dir, name + '.json'), JSON.stringify(data));
   const {project, target} = await orderedFixture();
-  project.tests.push(copyProjectTest(project.tests[0], 'second'));
+  project.tests.push(copyProjectTest(required(project.tests[0]), 'second'));
   const dataset = id();
   project.datasets.push({id: dataset, name: 'Smoke', columns: [], variants: [{id: id(), name: 'single', variables: {}}]});
   project.tests.push({id: id(), definition: {name: 'smoke', markers: []}, dataset,
     sequence: [{id: id(), kind: 'action', action: {action: 'click', ...target(0)}}]});
-  const element = project.pages[0].model.elements[2];
+  const element = required(required(project.pages[0]).model.elements[2]);
   const replacement = structuredClone(element);
-  element.candidates[0].locator = {strategy: 'css', selector: '#obsolete'};
+  required(element.candidates[0]).locator = {strategy: 'css', selector: '#obsolete'};
   const backup = {schemaVersion: 3, project: readProject(project)};
   const profile = await mkdtemp(join(tmpdir(), 'pom-recovery-'));
   const extension = resolve(process.env.POM_EXTENSION_DIR ?? 'dist');
@@ -100,7 +106,7 @@ it('qualifies persistent authoring recovery across extension, worker and browser
       await expect.poll(() => page.goto(url).then(() => true, () => false), {timeout: 8000}).toBe(true);
       await page.getByLabel('Active project').waitFor();
       // Instrument only this page's JS realm. Never edit the packaged files.
-      await page.evaluate(bundle.outputFiles[0].text + '\nglobalThis.authoringFixture = authoringFixture; void 0;');
+      await page.evaluate(required(bundle.outputFiles[0]).text + '\nglobalThis.authoringFixture = authoringFixture; void 0;');
       return page;
     };
     let a = await open();
@@ -122,7 +128,7 @@ it('qualifies persistent authoring recovery across extension, worker and browser
     const other = {...rename, changes: {baseUrlVariable: 'POM_REPORTS_URL'}};
     const second = execute(a, initial.revision, other);
     await a.waitForFunction(async key => (await navigator.locks.query()).pending?.some(l => l.name === key), projectStorageKey);
-    await b.evaluate(() => Reflect.get(window, 'releaseWrite')());
+    await b.evaluate(() => (Reflect.get(window, 'releaseWrite') as () => void)());
     expect((await first).ok).toBe(true);
     expect(await second).toMatchObject({ok: false, error: {code: 'revision-conflict'}});
     await b.close();
@@ -135,18 +141,18 @@ it('qualifies persistent authoring recovery across extension, worker and browser
     await preview.waitFor();
     const old = await raw(a);
     const plan = (p: Project) => resolveSuite(p, {name: 'full', tests: p.tests.map(t => t.id)}, 'ordered');
-    const prior = plan(readLibrary(old).projects[0]);
+    const prior = plan(required(readLibrary(old).projects[0]));
     await save('before-repair', prior);
     expect((await execute(b, old.revision, {kind: 'repair-locator', project: original,
-      page: project.pages[0].id, element: element.id, replacement})).ok).toBe(true);
+      page: required(project.pages[0]).id, element: element.id, replacement})).ok).toBe(true);
     await preview.waitFor({state: 'detached'});
-    const repairedPlan = plan(readLibrary(await raw(a)).projects[0]);
+    const repairedPlan = plan(required(readLibrary(await raw(a)).projects[0]));
     expect(JSON.stringify(prior)).toContain('#obsolete');
     expect(repairedPlan).toEqual(JSON.parse(JSON.stringify(prior).replaceAll('#obsolete', '#progress')));
     await save('after-repair', repairedPlan);
     expect((await execute(b, old.revision + 1, {...rename, changes: {baseUrlVariable: 'POM_BASE_URL'}})).ok).toBe(true);
     const repaired = await raw(a);
-    const updated = readLibrary(repaired).projects[0];
+    const updated = required(readLibrary(repaired).projects[0]);
     expect(plan(updated)).not.toEqual(prior);
     await save('repaired', repaired);
     await tab(a, 'Project');
@@ -154,26 +160,28 @@ it('qualifies persistent authoring recovery across extension, worker and browser
     await a.getByRole('button', {name: 'Export automation project'}).click();
     const file = join(dir, 'backup.json');
     await (await download).saveAs(file);
-    const portable = JSON.parse(await readFile(file, 'utf8'));
-    expect(portable).toEqual({schemaVersion: 3, project: JSON.parse(JSON.stringify(updated))});
+    const portable = JSON.parse(await readFile(file, 'utf8')) as {schemaVersion: number; project: Project};
+    expect(portable).toEqual({schemaVersion: 3, project: JSON.parse(JSON.stringify(updated)) as unknown});
     const copy = await restore(portable, 2);
     expect(copy).not.toBe(original);
     const base = await raw(a);
     const owners = await b.evaluate(async ({original, copy, expectedRevision, tests}) => {
       const app = window.authoringFixture.projectsApplication;
       const owners = [];
-      for (const [project, test] of [[original, tests[0]], [original, tests[1]], [copy, tests[0]]]) {
+      if (!tests[0] || !tests[1] || !tests[2]) throw Error('Missing recovery tests.');
+      for (const [project, test] of [[original, tests[0]], [original, tests[1]], [copy, tests[0]]] as const) {
         const draft = await app.createDraft({project, expectedRevision, target: {kind: 'existing', test}, editor: true});
         if (!draft.ok) throw Error(draft.error.message);
         owners.push({project, test, draft: draft.value.draft.id, version: draft.value.version, expectedRevision});
       }
+      if (!owners[1]) throw Error('Missing draft owner.');
       const capture = await app.beginCapture({...owners[1], insertion: {kind: 'before', anchor: tests[2]}});
       if (!capture.ok) throw Error(capture.error.message);
       const saved = await app.checkpointCapture(capture.value, [{route: 'https://example.test/?private=hidden',
         tag: 'button', action: 'click', locator: {strategy: 'css', selector: 'button:nth-child(1)'}}], false);
       if (!saved.ok) throw Error('capture save ' + saved.error.message);
       return owners;
-    }, {original, copy, expectedRevision: base.revision, tests: [project.tests[0].id, project.tests[1].id, project.tests[1].sequence[0].id]});
+    }, {original, copy, expectedRevision: base.revision, tests: [required(project.tests[0]).id, required(project.tests[1]).id, required(required(project.tests[1]).sequence[0]).id]});
     await b.close();
     const saved = await raw(a);
     expect(saved.authoring.checkpoints).toHaveLength(3);
@@ -185,11 +193,11 @@ it('qualifies persistent authoring recovery across extension, worker and browser
     const oldId = await a.evaluate(() => chrome.runtime.id);
     const manager = await context.newPage();
     await manager.goto('chrome://extensions/');
-    await manager.evaluate(() => Reflect.get(chrome, 'developerPrivate').updateProfileConfiguration({inDeveloperMode: true}));
+    await manager.evaluate(() => (chrome as typeof chrome & {developerPrivate: DeveloperPrivate}).developerPrivate.updateProfileConfiguration({inDeveloperMode: true}));
     await a.evaluate(() => chrome.runtime.reload()).catch(() => {});
     await expect.poll(() => a.evaluate(() => chrome.runtime?.id).catch(() => undefined)).not.toBe(oldId);
     await expect.poll(() => manager.evaluate(async id =>
-      (await Reflect.get(chrome, 'developerPrivate').getExtensionInfo(id)).state, oldId)).toBe('ENABLED');
+      (await (chrome as typeof chrome & {developerPrivate: DeveloperPrivate}).developerPrivate.getExtensionInfo(id)).state, oldId)).toBe('ENABLED');
     a = await open();
     expect(await raw(a)).toEqual(saved);
     await context.close();
@@ -206,9 +214,9 @@ it('qualifies persistent authoring recovery across extension, worker and browser
     }
     await save('restarted', await raw(a));
     b = await open();
-    const stale = owners[0];
+    const stale = required(owners[0]);
     expect((await execute(b, base.revision, {kind: 'update-test', project: original, test: stale.test,
-      changes: {definition: {...project.tests[0].definition, markers: ['updated']}}})).ok).toBe(true);
+      changes: {definition: {...required(project.tests[0]).definition, markers: ['updated']}}})).ok).toBe(true);
     const commit = (page: Page, request: {project: string; draft: string; version: number; expectedRevision: number}) =>
       page.evaluate(o => window.authoringFixture.projectsApplication.commitDraft(o), request);
     expect(await commit(a, stale)).toMatchObject({ok: false, error: {code: 'revision-conflict'}});
@@ -252,7 +260,7 @@ it('qualifies persistent authoring recovery across extension, worker and browser
     expect(committed.authoring.receipts).toHaveLength(1);
     expect((await commit(b, request)).ok).toBe(true);
     expect(await raw(b)).toEqual(committed);
-    for (const cmd of [{kind: 'delete-page', project: copy, page: updated.pages[0].id},
+    for (const cmd of [{kind: 'delete-page', project: copy, page: required(updated.pages[0]).id},
       {kind: 'import-project', backup: {...portable, schemaVersion: 99}},
       {kind: 'import-project', backup: {...portable, project: {...updated, pages: []}}}] as const) {
       expect((await execute(a, committed.revision, cmd)).ok).toBe(false);
@@ -261,7 +269,7 @@ it('qualifies persistent authoring recovery across extension, worker and browser
     for (const message of ['QUOTA_BYTES', 'rejected']) {
       await b.evaluate(message => {
         Object.defineProperty(chrome.storage.local, 'set', {
-          configurable: true, value: async () => {throw Error(message);}
+          configurable: true, value: () => Promise.reject(Error(message))
         });
       }, message);
       expect(await execute(b, committed.revision, {...rename, changes: {name: 'Rejected'}})).toMatchObject({ok: false, error: {code: 'persistence-failed'}});
@@ -277,7 +285,7 @@ it('qualifies persistent authoring recovery across extension, worker and browser
     await save('after-runtime', await raw(a));
     const storage = await a.evaluate(async () => [await chrome.storage.local.get(null), await chrome.storage.session.get(null)]);
     expect(JSON.stringify([storage, portable])).not.toMatch(/synthetic-private-operand|PLAN-001|plan-001|pom-invocation-|private=hidden/);
-    expect(storage[0][projectStorageKey]).toEqual(committed);
+    expect(required(storage[0])[projectStorageKey]).toEqual(committed);
     for (const invalid of [{...committed, schemaVersion: 99}, {...committed, projects: [null]}]) {
       await a.evaluate(({key, invalid}) => chrome.storage.local.set({[key]: invalid}), {key: projectStorageKey, invalid});
       expect((await execute(a, committed.revision, rename)).ok).toBe(false);

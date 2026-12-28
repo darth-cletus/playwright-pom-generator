@@ -1,4 +1,7 @@
-import {expect, it} from 'vitest';
+import {required} from '../src/core/required';
+import {expect, it, vi} from 'vitest';
+import {createPreview} from '../src/sidepanel/preview-panel';
+import * as python from '../src/core/python';
 import {generationProfiles, readGenerationProfile, resolveGeneration} from '../src/core/generation-profile';
 import {artifactHashes, generate, generateIntegrationSnippet, generatePackage, generationManifest} from '../src/core/python';
 import {pythonPackageZip} from '../src/core/python-package';
@@ -52,7 +55,7 @@ it('rejects unsafe options and renders header templates as comments', () => {
   const code = generate(model, 'browser', {...profile, options: {...profile.options, header: '{{class}}\nraise RuntimeError()'}});
   expect(code).toContain('# Checkout\n# raise RuntimeError()');
   const css = structuredClone(model);
-  css.elements[0].candidates[0].locator = {strategy: 'css', selector: '#email'};
+  required(required(css.elements[0]).candidates[0]).locator = {strategy: 'css', selector: '#email'};
   expect(generate({...css, generation: {selectorConstants: true}})).toContain('page.locator(self.CSS_EMAIL)');
 });
 
@@ -79,7 +82,7 @@ it('renders explicit steps and validates page-level overrides', () => {
 
 it('measures generation with 1,000 selected fields', () => {
   const copy: PageModel = {...model, elements: Array.from({length: 1000}, (_, index) =>
-    ({...model.elements[0], id: 'field-' + index, name: 'field_' + index}))};
+    ({...required(model.elements[0]), id: 'field-' + index, name: 'field_' + index}))};
   const start = performance.now();
   const files = generatePackage(copy, 'browser', generationProfiles[3]);
   const bytes = new TextEncoder().encode(Object.values(files).join('')).length;
@@ -95,7 +98,34 @@ it('distinguishes static constructor compatibility from unresolved dependencies'
   const files = [{name: 'base.py', analysis}];
   const options = generationProfiles[5].options;
   const missingLogger = frameworkCompatibility(options, files);
-  expect(missingLogger[0].message).toContain('Incompatible');
+  expect(required(missingLogger[0]).message).toContain('Incompatible');
   expect(missingLogger.at(-1)?.message).toContain('Unresolved dependency');
-  expect(frameworkCompatibility({...options, forwardBaseDependencies: true}, files)[0].message).toContain('signature accepts');
+  expect(required(frameworkCompatibility({...options, forwardBaseDependencies: true}, files)[0]).message).toContain('signature accepts');
+});
+
+it('handles a constructor with no positional arguments', () => {
+  const analysis = readAnalysis({revision: 'a'.repeat(64), entries: [], diagnostics: [], classes: [
+    {name: 'BasePage', line: 1, bases: [], constructor: {positionals: [], positionalOnly: 0, requiredPositionals: 0,
+      keywords: [], requiredKeywords: [], acceptsArgs: false, acceptsKeywords: false}},
+  ]});
+  const findings = frameworkCompatibility(generationProfiles[5].options, [{name: 'base.py', analysis}]);
+  expect(required(findings[0]).message).toContain('Incompatible');
+});
+
+it('shares one lazy package between preview and exports until the generation inputs change', () => {
+  const packages = vi.spyOn(python, 'generatePackage');
+  try {
+    const profile = generationProfiles[0];
+    const preview = createPreview(model, 'browser', profile);
+    expect(preview.code).toBe(generate(model, 'browser', profile));
+    expect(packages).not.toHaveBeenCalled();
+    const files = preview.packageFiles();
+    expect(preview.packageFiles()).toBe(files);
+    expect(packages).toHaveBeenCalledTimes(1);
+    const renamed = createPreview({...model, className: 'Renamed'}, 'browser', profile);
+    expect(renamed.packageFiles()).not.toEqual(files);
+    expect(packages).toHaveBeenCalledTimes(2);
+  } finally {
+    packages.mockRestore();
+  }
 });

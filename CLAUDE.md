@@ -18,7 +18,7 @@
 
 ## Redesign decisions and AGENTS.md
 
-`docs/redesign/PLAN.md` section 0 records the user's decisions. For redesign work they win over older rules in AGENTS.md, which will be updated: the recorder may collect typed values and store them in ordinary fields (password fields still prompt for a variable or generated value), Python output has one sync format, and old projects have no support. Use Graphify at every stage: query before changing code, then extract a comparable after graph, as `PLAN.md` section 9 describes. Each redesign stage also runs the test suites and `python scripts/check_docs.py`; it needs no milestone report or release packaging. Data-table cells are plain values; secrets belong in environment-reference variables.
+`docs/redesign/PLAN.md` section 0 records the user's decisions. For redesign work they win over older rules in AGENTS.md. Stage 0 updated AGENTS.md and the decision records to match ([decision 0016](docs/decisions/0016-redesign-project-library.md)): the recorder may collect typed values and store them in ordinary fields (password fields still prompt for a variable or generated value), Python output has one sync format, and old projects have no support. Use Graphify at every stage: query before changing code, then extract a comparable after graph, as `PLAN.md` section 9 describes. Each redesign stage also runs the test suites and `python scripts/check_docs.py`; it needs no milestone report or release packaging. Data-table cells are plain values; secrets belong in environment-reference variables.
 
 ## Confirmed commands (Windows, 27 December 2026)
 

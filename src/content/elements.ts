@@ -1,3 +1,4 @@
+import {required} from '../core/required';
 import type {Mode, TargetDetails} from '../core/inspector';
 import {locatorKey, type LocatorSettings} from '../core/locator';
 import type {ElementModel, PageModel} from '../core/model';
@@ -7,7 +8,7 @@ import {accessibleRole} from './accessibility';
 import {generateCandidates} from './candidates';
 import {extractMetadata} from './metadata';
 import {createDomMatcher, createDomValidator} from './validation';
-import {boundaryLocators, frameDocument, openTrees, parentInContext, type Tree} from './contexts';
+import {boundaryLocators, frameDocument, parentInContext, type Tree} from './contexts';
 
 const roles = 'button checkbox combobox link textbox searchbox radio listbox slider spinbutton switch tab menuitem menuitemcheckbox menuitemradio';
 const native = 'button,a[href],input:not([type=hidden]),select,textarea,[contenteditable=true]';
@@ -209,8 +210,8 @@ export class ElementCollection {
         if (!step.owner) return this.page([]);
         let owners: Element[];
         try {owners = match(step.owner, tree);} catch {return this.page([]);}
-        if (owners.length !== 1 || owners[0].localName !== step.tag) return this.page([]);
-        const child = step.kind === 'frame' ? frameDocument(owners[0]) : owners[0].shadowRoot;
+        if (owners.length !== 1 || required(owners[0]).localName !== step.tag) return this.page([]);
+        const child = step.kind === 'frame' ? frameDocument(required(owners[0])) : required(owners[0]).shadowRoot;
         if (!child) return this.page([]);
         tree = child;
       }

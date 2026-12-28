@@ -1,6 +1,8 @@
+import {sendToTab} from './send-to-tab';
+import {required} from '../core/required';
 import {useEffect, useState, type Dispatch, type SetStateAction} from 'react';
 import {componentRootCandidate, memberCandidate, parameterLocator, preserveMemberEdits, validateComponentGraph,
-  type ComponentDefinition, type ComponentLink, type ComponentMember, type ComponentRuntimeReport} from '../core/components';
+  type ComponentDefinition, type ComponentMember, type ComponentRuntimeReport} from '../core/components';
 import {locatorKey, selectedCandidate, type Locator, type LocatorSettings} from '../core/locator';
 import type {ElementModel, PageModel} from '../core/model';
 import {pythonLocator} from '../core/python';
@@ -10,7 +12,7 @@ import type {RuntimeJob} from './runtime';
 interface Props {
   model: PageModel;
   settings: LocatorSettings;
-  request: (type: string, value?: object) => Promise<unknown>;
+  tab: number;
   setModel: Dispatch<SetStateAction<PageModel | null>>;
   highlight: (element: ElementModel) => void;
   validate?: (jobs: RuntimeJob[]) => void;
@@ -42,7 +44,7 @@ function runtimeJobs(definition: ComponentDefinition): RuntimeJob[] {
           return {...current, runtime: [...(current.runtime ?? []).filter(report =>
             report.instanceId !== instance.id || report.memberId !== memberId || report.evidence.candidateId !== candidateId),
           {instanceId: instance.id, memberId, relationship: special?.relationship,
-            expectedCount: special?.expectedCount, evidence: results[0]}]};
+            expectedCount: special?.expectedCount, evidence: required(results[0])}]};
         }),
       }),
     });
@@ -88,7 +90,12 @@ function runtimeJobs(definition: ComponentDefinition): RuntimeJob[] {
   return jobs;
 }
 
-export function ComponentsPanel({model, settings, request, setModel, highlight, validate, versionWarning, liveSuggestions}: Props) {
+export function ComponentsPanel({model, settings, tab, setModel, highlight, validate, versionWarning, liveSuggestions}: Props) {
+  function documentKey() {
+    if (!model.documentKey) throw Error('Scan the target page first.');
+    return model.documentKey;
+  }
+
   const [suggestions, setSuggestions] = useState<ComponentDefinition[]>([]);
   const [dismissed, setDismissed] = useState<string[]>([]);
   const [message, setMessage] = useState('');
@@ -125,7 +132,7 @@ export function ComponentsPanel({model, settings, request, setModel, highlight, 
   }
 
   async function define(references: string[], current?: ComponentDefinition) {
-    const found = await request('POM_COMPONENT_DEFINE', {references, settings}) as ComponentDefinition | null;
+    const found = await sendToTab(tab, {type: 'POM_COMPONENT_DEFINE', documentKey: documentKey(), references, settings}, {frameId: 0});
     if (!found) throw Error('One or more component roots are unavailable. Inspect the current document again.');
     const previous = current ?? definitions.find(definition => definition.id === found.id);
     save(previous ? preserveMemberEdits(previous, found) : found);
@@ -154,7 +161,7 @@ export function ComponentsPanel({model, settings, request, setModel, highlight, 
   async function restore(member: ComponentMember) {
     const referenceId = member.observations.find(item => item.referenceId)?.referenceId;
     if (!referenceId) throw Error('This component member is unavailable.');
-    const row = await request('POM_COMPONENT_PAGE_ELEMENT', {referenceId, settings}) as ElementModel | null;
+    const row = await sendToTab(tab, {type: 'POM_COMPONENT_PAGE_ELEMENT', documentKey: documentKey(), referenceId, settings}, {frameId: 0});
     if (!row) throw Error('The component member is detached.');
     edit(current => {
       const previous = current.elements.find(element => element.referenceId === referenceId);
@@ -173,13 +180,13 @@ export function ComponentsPanel({model, settings, request, setModel, highlight, 
   async function addNested(parent: ComponentDefinition, collection = false) {
     const child = definitions.find(definition => definition.id === nested);
     if (!child || child.id === parent.id || !child.instances.length) throw Error('Choose a different child definition.');
-    const result = await request('POM_COMPONENT_LINK', {settings, multiple: collection,
+    const result = await sendToTab(tab, {type: 'POM_COMPONENT_LINK', documentKey: documentKey(), settings, multiple: collection,
       parents: parent.instances.flatMap(instance => instance.root.referenceId ? [instance.root.referenceId] : []),
       children: child.instances.flatMap(instance => instance.root.referenceId ? [instance.root.referenceId] : []),
-    }) as Pick<ComponentLink, 'locator' | 'observations'> | null;
+    }, {frameId: 0});
     if (!result) throw Error('The child root does not resolve within each representative parent.');
     const next: ComponentDefinition = {...parent, children: [...parent.children, {
-      name: child.instances[0].name + (collection ? '_items' : ''), definitionId: child.id, ...result, collection,
+      name: required(child.instances[0]).name + (collection ? '_items' : ''), definitionId: child.id, ...result, collection,
     }]};
     validateComponentGraph(definitions.map(definition => definition.id === parent.id ? next : definition), model.className);
     save(next);
@@ -204,9 +211,9 @@ export function ComponentsPanel({model, settings, request, setModel, highlight, 
     {versionWarning && <small>Use companion v0.5.0 or later for scoped Playwright validation.</small>}
     <div className="actions">
       <button disabled={busy} onClick={() => void run(async () => {
-        const found = await request('POM_COMPONENT_DISCOVER', {settings});
-        setSuggestions(Array.isArray(found) ? found : []);
-        setMessage(Array.isArray(found) && found.length ? `Found ${found.length} repeated component candidate(s).` :
+        const found = await sendToTab(tab, {type: 'POM_COMPONENT_DISCOVER', documentKey: documentKey(), settings}, {frameId: 0});
+        setSuggestions(found);
+        setMessage(found.length ? `Found ${found.length} repeated component candidate(s).` :
           'No repeated component candidate was verified in this document.');
       })}>Discover components</button>
       <select aria-label="Component root" value={rootId} onChange={event => setRootId(event.target.value)}>
@@ -244,8 +251,8 @@ export function ComponentsPanel({model, settings, request, setModel, highlight, 
         onChange={event => save({...definition, exposeInstances: event.target.checked})}/> Expose instances on page</label>
       <div className="actions">
         <button onClick={() => void run(async () => {
-          const highlighted = await request('POM_COMPONENT_HIGHLIGHT', {references: definition.instances.slice(0, 12).flatMap(instance =>
-            instance.root.referenceId ? [instance.root.referenceId] : [])});
+          const highlighted = await sendToTab(tab, {type: 'POM_COMPONENT_HIGHLIGHT', documentKey: documentKey(), references: definition.instances.slice(0, 12).flatMap(instance =>
+            instance.root.referenceId ? [instance.root.referenceId] : [])}, {frameId: 0});
           if (!highlighted) throw Error('Component roots are unavailable.');
         })}>Highlight component roots</button>
         <button disabled={busy} onClick={() => void run(() => define(definition.instances.flatMap(instance =>

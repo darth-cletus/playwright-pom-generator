@@ -1,3 +1,4 @@
+import {required} from '../core/required';
 import {newArtifactId, type DatasetColumn, type SavedParameter} from '../core/project';
 import {parameterTypes, type ParameterType} from '../core/pytest';
 
@@ -30,7 +31,7 @@ export function TestParameters({parameters, columns, referenced, change}: {
     </fieldset>)}
     <button disabled={parameters.length >= 40 || !columns.length} onClick={() => {
       const name = 'Parameter ' + (parameters.length + 1);
-      change([...parameters, {id: newArtifactId(), name, type: 'string', column: columns[0].id}]);
+      change([...parameters, {id: newArtifactId(), name, type: 'string', column: required(columns[0]).id}]);
     }}>Add parameter</button>
   </details>;
 }

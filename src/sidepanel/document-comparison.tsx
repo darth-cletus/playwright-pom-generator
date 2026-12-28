@@ -1,3 +1,4 @@
+import {required} from '../core/required';
 import {useState} from 'react';
 import {comparisonArtifacts, type RuntimeArtifacts} from '../core/project';
 import {readCrossDocumentConfiguration} from '../core/cross-document';
@@ -34,7 +35,7 @@ export function DocumentComparison({sources, apply}: {
           ...(type === 'string' && caseInsensitive ? {caseInsensitive: true} : {}),
           ...(['integer', 'decimal', 'currency', 'percentage'].includes(type) && operator === 'equals' && tolerance ? {tolerance} : {}),
         }]}]}, 'step', step => ({step: step as number}));
-      apply(comparisonArtifacts(plan, step => sources[step - 1].id));
+      apply(comparisonArtifacts(plan, step => required(sources[step - 1]).id));
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Review the comparison.');
     }

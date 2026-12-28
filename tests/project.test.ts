@@ -1,3 +1,5 @@
+import {projectManifest} from './fixtures-types';
+import {required} from '../src/core/required';
 import {expect, it} from 'vitest';
 import {generationProfiles} from '../src/core/generation-profile';
 import type {ElementModel, PageModel} from '../src/core/model';
@@ -27,14 +29,14 @@ function setup() {
   const results = savePageSnapshot('ResultsPage', page('https://example.test/results', [element('count', '#count')]));
   project.pages.push(search, results);
   const workflow: SavedWorkflow = {id: newArtifactId(), name: 'SearchForProduct', steps: [
-    {id: newArtifactId(), action: 'fill', page: search.id, element: search.model.elements[0].id, parameter: 'search_term'},
-    {id: newArtifactId(), action: 'click', page: search.id, element: search.model.elements[1].id},
-    {id: newArtifactId(), action: 'assert', page: results.id, element: results.model.elements[0].id},
+    {id: newArtifactId(), action: 'fill', page: search.id, element: required(search.model.elements[0]).id, parameter: 'search_term'},
+    {id: newArtifactId(), action: 'click', page: search.id, element: required(search.model.elements[1]).id},
+    {id: newArtifactId(), action: 'assert', page: results.id, element: required(results.model.elements[0]).id},
   ]};
   project.workflows.push(workflow);
   const {test, dataset} = newProjectTest(project, workflow.id, 'VerifyProductSearch');
   project.tests.push({...test, sequence: [...test.sequence, {id: newArtifactId(), kind: 'assertion',
-    assertion: {kind: 'text', page: results.id, element: results.model.elements[0].id, variable: 'POM_COUNT'}}]});
+    assertion: {kind: 'text', page: results.id, element: required(results.model.elements[0]).id, variable: 'POM_COUNT'}}]});
   project.datasets.push(dataset);
   const suite = {id: newArtifactId(), name: 'SearchRegression', tests: [test.id]};
   project.suites.push(suite);
@@ -46,12 +48,12 @@ it('round trips one authoritative project and isolates copied projects by catalo
   const copy = {...project, id: newArtifactId()};
   const first = readLibrary({...emptyLibrary, active: project.id, projects: [project, copy]});
   expect(readLibrary(JSON.parse(JSON.stringify(first)))).toEqual(first);
-  expect(first.projects[0].id).not.toBe(first.projects[1].id);
-  first.projects[1].pages[0].name = 'Separate';
-  expect(first.projects[0].pages[0].name).toBe('SearchPage');
+  expect(required(first.projects[0]).id).not.toBe(required(first.projects[1]).id);
+  required(required(first.projects[1]).pages[0]).name = 'Separate';
+  expect(required(required(first.projects[0]).pages[0]).name).toBe('SearchPage');
   expect(search.model.url).toBe('https://example.test/search');
   expect(search.model.documentKey).toBeUndefined();
-  expect(search.model.elements[0].referenceId).toBeUndefined();
+  expect(required(search.model.elements[0]).referenceId).toBeUndefined();
   expect(pageMatchesUrl(search, 'https://example.test/search?page=2')).toBe(true);
   expect(pageMatchesUrl(search, 'https://other.test/search')).toBe(false);
   expect(() => readLibrary({...first, projects: [project, project]})).toThrow(/distinct/);
@@ -69,17 +71,17 @@ it('rejects both historical catalog versions without silently migrating the proj
 
 it('lowers workflow-free interleaving, preserves typed bindings and isolates copies', () => {
   const {project, search, suite} = setup();
-  const test = project.tests[0];
-  const dataset = project.datasets[0];
-  const column = dataset.columns[0];
+  const test = required(project.tests[0]);
+  const dataset = required(project.datasets[0]);
+  const column = required(dataset.columns[0]);
   const parameter = newArtifactId();
   const action = (kind: 'fill' | 'click' | 'download') => ({id: newArtifactId(), kind: 'action' as const, action: {
-    action: kind, page: search.id, element: search.model.elements[kind === 'fill' ? 0 : 1].id,
+    action: kind, page: search.id, element: required(search.model.elements[kind === 'fill' ? 0 : 1]).id,
     ...(kind === 'fill' && {parameter}),
   }});
   const first = action('download'), second = action('download'), middle = action('click'), tail = action('click');
   const assertion = {id: newArtifactId(), kind: 'assertion' as const, assertion: {
-    kind: 'count' as const, page: search.id, element: search.model.elements[0].id, count: 0,
+    kind: 'count' as const, page: search.id, element: required(search.model.elements[0]).id, count: 0,
   }};
   test.sequence = [action('fill'), first, middle, second, tail, assertion];
   test.parameters = [{id: parameter, name: 'Term', type: 'string', column: column.id}];
@@ -87,12 +89,13 @@ it('lowers workflow-free interleaving, preserves typed bindings and isolates cop
   dataset.variants.push({id: newArtifactId(), name: 'alternate', variables: {[column.id]: 'POM_ALTERNATE'}});
   const plan = readCrossDocumentConfiguration(comparison, 'step', step => ({step: Number(step)}));
   test.runtime = comparisonArtifacts(plan, step => (step === 2 ? first : second).id + '/0');
-  const validator = downloadArtifacts(first.id + '/0', {maxBytes: 2000, sha256Variable: 'POM_DIGEST'}).consumers[0];
+  const validator = required(downloadArtifacts(first.id + '/0', {maxBytes: 2000, sha256Variable: 'POM_DIGEST'}).consumers[0]);
   if (validator.kind !== 'validate') throw Error();
-  test.runtime.consumers.unshift({...validator, artifact: test.runtime.artifacts[0].id});
+  test.runtime.consumers.unshift({...validator, artifact: required(test.runtime.artifacts[0]).id});
   const original = JSON.stringify(project);
   const lowered = resolveSuite(project, suite, 'ordered');
   const [execution] = lowered.cases;
+  if (execution === undefined) throw Error('Missing execution.');
   expect(execution.operations.map(item => item.kind)).toEqual([
     'action', 'download', 'validate', 'action', 'download', 'compare', 'compare', 'action', 'assertion',
   ]);
@@ -117,67 +120,68 @@ it('lowers workflow-free interleaving, preserves typed bindings and isolates cop
       expect(files[`pom_support/${worker}.py`]).toBeTruthy();
     }
   }
-  const malformed = JSON.parse(serialized);
+  const malformed = JSON.parse(serialized) as {cases: [{operations: Record<string, unknown>[]}]};
   [malformed.cases[0].operations[1], malformed.cases[0].operations[2]] =
-    [malformed.cases[0].operations[2], malformed.cases[0].operations[1]];
+    [required(malformed.cases[0].operations[2]), required(malformed.cases[0].operations[1])];
   expect(() => readOrderedSuite(malformed)).toThrow(/invalid-plan/);
   for (const value of [null, false, 0, '']) {
-    const literal = JSON.parse(serialized);
-    literal.cases[0].operations[0].value = {kind: 'literal', value};
-    expect(readOrderedSuite(literal).cases[0].operations[0]).toMatchObject({value: {kind: 'literal', value}});
+    const literal = JSON.parse(serialized) as {cases: [{operations: Record<string, unknown>[]}]};
+    required(literal.cases[0].operations[0]).value = {kind: 'literal', value};
+    expect(required(readOrderedSuite(literal).cases[0]).operations[0]).toMatchObject({value: {kind: 'literal', value}});
   }
-  const unknown = JSON.parse(serialized);
-  unknown.cases[0].operations[0].kind = 'future-operation';
+  const unknown = JSON.parse(serialized) as {cases: [{operations: Record<string, unknown>[]}]};
+  required(unknown.cases[0].operations[0]).kind = 'future-operation';
   expect(() => readOrderedSuite(unknown)).toThrow(/invalid-plan/);
-  const future = JSON.parse(serialized);
+  const future = JSON.parse(serialized) as {cases: [{operations: Record<string, unknown>[]}]};
   const operations = future.cases[0].operations;
-  operations[0].outputs = [{name: 'matched', type: 'boolean'}];
-  operations.at(-1).value = {kind: 'runtime-value', operation: operations[0].id, output: 'matched', type: 'boolean'};
-  expect(readOrderedSuite(future).cases[0].operations.at(-1)).toMatchObject({value: {kind: 'runtime-value', output: 'matched'}});
-  operations.at(-1).value.type = 'integer';
+  required(operations[0]).outputs = [{name: 'matched', type: 'boolean'}];
+  const runtimeValue = {kind: 'runtime-value', operation: required(operations[0]).id, output: 'matched', type: 'boolean'};
+  required(operations.at(-1)).value = runtimeValue;
+  expect(required(readOrderedSuite(future).cases[0]).operations.at(-1)).toMatchObject({value: {kind: 'runtime-value', output: 'matched'}});
+  runtimeValue.type = 'integer';
   expect(() => readOrderedSuite(future)).toThrow(/invalid-plan/);
   const copy = copyProjectTest(test, 'Copy');
   project.tests.push(copy);
-  const copied = resolveSuite(project, {name: 'Copy', tests: [copy.id]}, 'ordered').cases[0];
+  const copied = required(resolveSuite(project, {name: 'Copy', tests: [copy.id]}, 'ordered').cases[0]);
   expect(copied.dataset).toBe(execution.dataset);
   expect(copied.operations.every(operation => !execution.operations.some(item => item.id === operation.id))).toBe(true);
   test.runtime.consumers.reverse();
-  expect(resolveSuite(project, suite, 'ordered').cases[0].operations.filter(item => item.kind === 'compare').map(item => item.consumer.id))
+  expect(required(resolveSuite(project, suite, 'ordered').cases[0]).operations.filter(item => item.kind === 'compare').map(item => item.consumer.id))
     .toEqual(test.runtime.consumers.filter(item => item.kind === 'compare').map(item => item.id));
 });
 
 it('lowers the same workflow action independently in repeated invocations after workflow reordering', () => {
   const {project, workflow, suite} = setup();
-  const test = project.tests[0];
-  const first = test.sequence[0];
+  const test = required(project.tests[0]);
+  const first = required(test.sequence[0]);
   const second = {id: newArtifactId(), kind: 'workflow' as const, workflow: workflow.id};
   test.sequence = [first, second, ...test.sequence.slice(1)];
-  const target = workflow.steps[1].id;
+  const target = required(workflow.steps[1]).id;
   const sources = [first.id, second.id].map(invocation => invocation + '/' + target);
   test.definition.checks = sources.map(source => ({id: newArtifactId(), kind: 'visible', source}));
-  const checks = () => resolveSuite(readProject(project), suite).cases[0].checks?.slice(0, 2);
+  const checks = () => required(resolveSuite(readProject(project), suite).cases[0]).checks?.slice(0, 2);
   expect(checks()).toEqual([{kind: 'visible', step: 2}, {kind: 'visible', step: 5}]);
-  [workflow.steps[0], workflow.steps[1]] = [workflow.steps[1], workflow.steps[0]];
+  [workflow.steps[0], workflow.steps[1]] = [required(workflow.steps[1]), required(workflow.steps[0])];
   expect(checks()).toEqual([{kind: 'visible', step: 1}, {kind: 'visible', step: 4}]);
-  expect(readProject(project).tests[0].definition.checks).toEqual(test.definition.checks);
+  expect(required(readProject(project).tests[0]).definition.checks).toEqual(test.definition.checks);
 });
 
 it('resolves effective locators after repair and enumerates affected tests without changing identity', () => {
   const {project, search, suite, workflow, test} = setup();
   const normalized = readProject(project);
-  expect(normalized.tests[0].definition.checks).toEqual([]);
+  expect(required(normalized.tests[0]).definition.checks).toEqual([]);
   expect(pageDependents(project, search.id)).toEqual([workflow]);
   expect(affectedTests(project, search.id).map(item => item.id)).toEqual([test.id]);
-  const old = search.model.elements[1];
+  const old = required(search.model.elements[1]);
   project.pages[0] = {...updateSavedElement(search, old.id, element('changed', '#updated')), name: 'Renamed'};
-  expect(project.pages[0].model.elements[1].id).toBe(old.id);
-  expect(project.pages[0].model.elements[1].name).toBe(old.name);
+  expect(required(project.pages[0].model.elements[1]).id).toBe(old.id);
+  expect(required(project.pages[0].model.elements[1]).name).toBe(old.name);
   const files = generateProject(project, suite);
   const shared = Object.entries(files).filter(([path, source]) => path.startsWith('pom_pages/') && source.includes('#updated'));
   expect(shared).toHaveLength(1);
-  expect(files['pom_workflows/verifyproductsearch.py']).toContain(shared[0][0].slice('pom_pages/'.length, -3));
+  expect(files['pom_workflows/verifyproductsearch.py']).toContain(required(shared[0])[0].slice('pom_pages/'.length, -3));
   expect(files['tests/test_verifyproductsearch.py']).toContain('to_have_text');
-  expect(JSON.parse(files['test-manifest.json']).project.tests[0].id).toBe(test.id);
+  expect(projectManifest(required(files['test-manifest.json'])).project.tests.at(0)?.id).toBe(test.id);
   project.pages.splice(0, 1);
   expect(() => resolveSuite(project, suite)).toThrow(/Missing page object/);
 });
@@ -188,7 +192,7 @@ it('rejects recorded ambiguities and preserves the original value-blind recorder
     {action: 'click', tag: 'button', locator: {strategy: 'css', selector: 'button:nth-child(2)'}, approved: true},
   ]};
   const saved = bindRecording(project, recording, 'Search');
-  expect(saved.steps).toEqual([{id: expect.any(String), action: 'click', page: search.id, element: search.model.elements[1].id}]);
+  expect(saved.steps).toEqual([{id: expect.any(String) as unknown, action: 'click', page: search.id, element: required(search.model.elements[1]).id}]);
   project.pages.push({...search, id: newArtifactId()});
   expect(() => bindRecording(project, recording, 'Search')).toThrow(/2 saved matches/);
 });
@@ -196,16 +200,18 @@ it('rejects recorded ambiguities and preserves the original value-blind recorder
 it('exports one shared Python page class for two tests using the same saved page', () => {
   const {project, search} = setup();
   const [test] = project.tests;
+  if (test === undefined) throw Error('Missing test.');
   const second = copyProjectTest(test, 'Second search');
   project.tests.push(second);
   const files = generateProject(project, {name: 'Shared search', tests: [test.id, second.id]});
-  const manifest = JSON.parse(files['test-manifest.json']);
+  const manifest = projectManifest(required(files['test-manifest.json']));
   const [first, copy] = manifest.project.tests;
+  if (!first || !copy) throw Error('Missing manifest test.');
   const shared = first.files.filter((path: string) => path.startsWith('pom_pages/') && copy.files.includes(path));
   const expectedClass = search.model.className + '__' + search.id.replaceAll('-', '');
-  const searchModule = shared.find((path: string) => files[path].includes('class ' + expectedClass));
+  const searchModule = shared.find((path: string) => required(files[path]).includes('class ' + expectedClass));
   expect(searchModule).toBeDefined();
-  const moduleName = searchModule.slice('pom_pages/'.length, -3);
+  const moduleName = required(searchModule).slice('pom_pages/'.length, -3);
   expect(shared).toContain('pom_pages/searchpage.py');
   const resultsModule = 'resultspage';
   expect(shared).toContain(`pom_pages/${resultsModule}.py`);
@@ -225,8 +231,8 @@ it('generates all applicable fixture modes and rejects non-environment datasets 
     expect(files['pom_workflows/verifyproductsearch.py']).toBeTruthy();
     expect(pytestPackageZip(files).size).toBeGreaterThan(100);
   }
-  const wrong: Project = {...project, datasets: [{...project.datasets[0], variants: [{...project.datasets[0].variants[0], variables: {
-    [project.datasets[0].columns[0].id]: 'literal password',
+  const wrong: Project = {...project, datasets: [{...required(project.datasets[0]), variants: [{...required(required(project.datasets[0]).variants[0]), variables: {
+    [required(required(project.datasets[0]).columns[0]).id]: 'literal password',
   }}]}]};
   expect(() => readProject(wrong)).toThrow(/environment references/);
   expect(() => resolveSuite({...project, datasets: []}, suite)).toThrow(/Missing dataset/);
@@ -235,7 +241,9 @@ it('generates all applicable fixture modes and rejects non-environment datasets 
 it('rejects duplicate dataset identities and wrong-owner column references', () => {
   const {project} = setup();
   const [dataset] = project.datasets;
+  if (dataset === undefined) throw Error('Missing dataset.');
   const [column] = dataset.columns;
+  if (column === undefined) throw Error('Missing column.');
   const foreign = {id: newArtifactId(), name: 'Foreign column'};
   const unrelated: Project['datasets'][number] = {id: newArtifactId(), name: 'Other', columns: [foreign],
     variants: [{id: newArtifactId(), name: 'default', variables: {[foreign.id]: 'POM_OTHER'}}]};
@@ -244,12 +252,12 @@ it('rejects duplicate dataset identities and wrong-owner column references', () 
   unrelated.columns.push(column);
   expect(() => readProject(project)).toThrow(/distinct artifact identifiers/);
   unrelated.columns.pop();
-  unrelated.variants.push({...dataset.variants[0], name: 'Other variant'});
+  unrelated.variants.push({...required(dataset.variants[0]), name: 'Other variant'});
   expect(() => readProject(project)).toThrow(/outside dataset/);
-  unrelated.variants[1] = {...unrelated.variants[1], variables: {}};
+  unrelated.variants[1] = {...required(unrelated.variants[1]), variables: {}};
   expect(() => readProject(project)).toThrow(/distinct artifact identifiers/);
   unrelated.variants.pop();
-  project.tests[0].inputColumns = {search_term: foreign.id};
+  required(project.tests[0]).inputColumns = {search_term: foreign.id};
   expect(() => readProject(project)).toThrow(/outside dataset/);
 });
 
@@ -274,15 +282,15 @@ it('packages the existing cross-document runtime through project generation', ()
   const invocation = newArtifactId();
   const test = {id: newArtifactId(), sequence: [{id: invocation, kind: 'workflow' as const, workflow: workflow.id}],
     dataset: dataset.id, inputColumns, definition, runtime: comparisonArtifacts(crossDocument!,
-      step => invocation + '/' + workflow.steps[step - 1].id)};
+      step => invocation + '/' + required(workflow.steps[step - 1]).id)};
   project.tests.push(test);
   const files = generateProject(readProject(project), {name: 'Documents', tests: [test.id]});
   expect(files['pom_support/cross_document.py']).toBeTruthy();
-  const worker = JSON.parse(files[`document-plans/${test.definition.name}.json`]);
+  const worker = JSON.parse(required(files[`document-plans/${test.definition.name}.json`])) as {artifacts: {step: number}[]; assertions: {id: string}[]};
   expect(worker.artifacts.map((item: {step: number}) => item.step)).toEqual([2, 3]);
   expect(worker.assertions.map((item: {id: string}) => item.id))
     .toEqual(test.runtime.consumers.map(item => 'id_' + item.id.replaceAll('-', '')));
-  expect(worker).toEqual(resolveSuite(project, {name: 'Documents', tests: [test.id]}).cases[0].crossDocument);
+  expect(worker).toEqual(required(resolveSuite(project, {name: 'Documents', tests: [test.id]}).cases[0]).crossDocument);
   expect(pytestPackageZip(files).size).toBeGreaterThan(100);
   expect(() => pytestPackageZip({'document-plans/../outside.json': '{}'})).toThrow(/Invalid package path/);
 });
@@ -303,7 +311,7 @@ it('measures catalog import, page save, project switching and selected generatio
     return result;
   }
   const restored = measure('import and open', () => readLibrary(JSON.parse(JSON.stringify(catalog))));
-  expect(restored.projects[0].pages).toHaveLength(20);
+  expect(required(restored.projects[0]).pages).toHaveLength(20);
   measure('page save', () => readLibrary({...restored, projects: [
     {...project, pages: [...project.pages, savePageSnapshot('New page', page('https://example.test/new', [element('new', '#new')]))]}, other,
   ]}));
@@ -331,29 +339,29 @@ it('proposes scoped recording candidates, reuses dynamic route targets, and neve
   expect(project.workflows).toHaveLength(0);
   expect(proposal.project.pages).toHaveLength(2);
   expect(proposal.changes).toEqual([{page: 'Recorded /orders', route: '/orders', added: true, elements: ['button_1']}]);
-  expect(proposal.workflow.steps[0]).toMatchObject({page: saved.id, element: saved.model.elements[0].id});
-  expect(proposal.workflow.steps[1]).toMatchObject({...proposal.workflow.steps[2], id: expect.any(String)});
-  expect(proposal.workflow.steps[1].id).not.toBe(proposal.workflow.steps[2].id);
+  expect(proposal.workflow.steps[0]).toMatchObject({page: saved.id, element: required(saved.model.elements[0]).id});
+  expect(proposal.workflow.steps[1]).toMatchObject({...required(proposal.workflow.steps[2]), id: expect.any(String) as unknown});
+  expect(required(proposal.workflow.steps[1]).id).not.toBe(required(proposal.workflow.steps[2]).id);
   expect(JSON.stringify(proposal.project)).not.toContain('private=token');
   const other = {...saved, id: newArtifactId(), routePattern: '/products/:sku'};
   expect(() => recordingProposal({...project, pages: [...project.pages, other]}, workflow, 'Ambiguous')).toThrow(/ambiguous/);
   expect(recordingProposal({...project, pages: [...project.pages, other]}, workflow, 'Resolved',
-    {0: {page: saved.id, element: saved.model.elements[0].id}}).project.workflows).toHaveLength(1);
+    {0: {page: saved.id, element: required(saved.model.elements[0]).id}}).project.workflows).toHaveLength(1);
   expect(() => recordingProposal(project, {...workflow, steps: [{...open, route: 'https://example.test/new', approved: false}]},
     'Unapproved')).toThrow(/Approve/);
   const newTarget: Workflow = {...workflow, steps: [{...open, route: 'https://example.test/products/3',
     locator: {strategy: 'css', selector: 'button:nth-child(2)'}}]};
   const added = recordingProposal(project, newTarget, 'Add a target');
   expect(added.changes).toEqual([{page: 'Products', route: '/products/3', added: false, elements: ['button_2']}]);
-  expect(added.project.pages[0].model.elements[0].id).toBe(saved.model.elements[0].id);
-  const duplicate = {...saved.model.elements[0], id: newArtifactId()};
-  const ambiguous = {...project, pages: [{...project.pages[0], model: {
+  expect(required(required(added.project.pages[0]).model.elements[0]).id).toBe(required(saved.model.elements[0]).id);
+  const duplicate = {...required(saved.model.elements[0]), id: newArtifactId()};
+  const ambiguous = {...project, pages: [{...required(project.pages[0]), model: {
     ...saved.model, elements: [...saved.model.elements, duplicate],
   }}]};
   expect(() => recordingProposal(ambiguous, {...workflow, steps: workflow.steps.slice(0, 1)}, 'Ambiguous element')).toThrow(/ambiguous/);
 
   const start = performance.now();
-  const long = recordingProposal(project, {...workflow, steps: Array.from({length: 200}, () => workflow.steps[0])}, 'Long recording');
+  const long = recordingProposal(project, {...workflow, steps: Array.from({length: 200}, () => required(workflow.steps[0]))}, 'Long recording');
   expect(long.project.pages).toHaveLength(1);
   expect(long.workflow.steps).toHaveLength(200);
   console.info('Review of 200 recorded steps in ms', (performance.now() - start).toFixed(2));
@@ -389,27 +397,29 @@ it('keeps canonical page identities distinct across colliding project names and 
     .flatMap(([, source]) => [...source.matchAll(/^class (\w+)/gm)].map(match => match[1]));
   expect(classes).toHaveLength(2);
   expect(new Set(classes).size).toBe(2);
-  const mappings = JSON.parse(first['test-manifest.json']).project.pages;
+  const mappings = projectManifest(required(first['test-manifest.json'])).project.pages;
   expect(mappings.map((page: {id: string}) => page.id).sort()).toEqual([search.id, results.id].sort());
   project.pages.reverse();
-  expect(JSON.parse(generateProject(project, suite)['test-manifest.json']).project.pages).toEqual(mappings);
+  expect(projectManifest(required(generateProject(project, suite)['test-manifest.json'])).project.pages).toEqual(mappings);
   const [test] = project.tests;
+  if (test === undefined) throw Error('Missing test.');
   test.sequence = [{kind: 'action', id: newArtifactId(), action: {
-    action: 'click', page: search.id, element: search.model.elements[1].id,
+    action: 'click', page: search.id, element: required(search.model.elements[1]).id,
   }}];
   test.inputColumns = {};
-  const selected = JSON.parse(generateProject(project, suite)['test-manifest.json']).project.pages;
+  const selected = projectManifest(required(generateProject(project, suite)['test-manifest.json'])).project.pages;
   expect(selected).toEqual(mappings.filter((page: {id: string}) => page.id === search.id));
 });
 
 it('regenerates only live page members and rejects deleted stable references', () => {
   const {project, search, suite} = setup();
-  const second = copyProjectTest(project.tests[0], 'Another search');
+  const second = copyProjectTest(required(project.tests[0]), 'Another search');
   project.tests.push(second);
   suite.tests.push(second.id);
   const original = generateProject(project, suite);
-  const mappings = (files: Record<string, string>) => JSON.parse(files['test-manifest.json']).project.pages;
+  const mappings = (files: Record<string, string>) => projectManifest(required(files['test-manifest.json'])).project.pages;
   const [field] = search.model.elements;
+  if (field === undefined) throw Error('Missing field.');
   search.model.url = 'https://example.test/products/123';
   search.routePattern = '/products/:id';
   expect(pageMatchesUrl(search, 'https://example.test/products/456')).toBe(true);
@@ -417,7 +427,7 @@ it('regenerates only live page members and rejects deleted stable references', (
   const extra = {...element('unrelated', '#unrelated'), id: newArtifactId()};
   search.model.elements.push(extra);
   suite.tests.reverse();
-  project.datasets[0].variants.reverse();
+  required(project.datasets[0]).variants.reverse();
   const revised = generateProject(project, suite);
   expect(mappings(revised)).toEqual(mappings(original));
   expect(revised['pom_pages/searchpage.py']).toContain('renamed_control');

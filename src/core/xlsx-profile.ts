@@ -1,3 +1,4 @@
+import {required} from './required';
 import type {PdfValueType} from './pdf-profile';
 
 export const xlsxDependencies = ['openpyxl==3.1.5', 'defusedxml==0.7.1', 'et-xmlfile==2.0.0'];
@@ -32,7 +33,7 @@ function address(value: unknown) {
   const match = /^([A-Z]{1,2})([1-9][0-9]{0,3})$/.exec(value);
   if (!match) return false;
   const row = Number(match[2]);
-  const column = [...match[1]].reduce((index, letter) => index * 26 + letter.charCodeAt(0) - 64, 0);
+  const column = [...required(match[1])].reduce((index, letter) => index * 26 + letter.charCodeAt(0) - 64, 0);
   return row <= 1000 && column <= 64 ? {row, column} : false;
 }
 

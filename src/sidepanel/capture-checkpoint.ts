@@ -71,6 +71,7 @@ export function useCaptureCheckpoint(recorder: ReturnType<typeof useWorkflow>, o
     queue.steps = recorder.workflow.steps;
     queue.terminal = recorder.phase === 'stopped';
     if (changed || queue.terminal || recorder.phase === 'paused') schedule(queue, queue.terminal || recorder.phase === 'paused');
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- Only new steps or phase changes should schedule writes to the current queue.
   }, [owner, recorder.workflow.steps, recorder.phase]);
 
   useEffect(() => () => {

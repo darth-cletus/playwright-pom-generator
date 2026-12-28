@@ -1,3 +1,5 @@
+import {handleAsync} from './handle-async';
+import {required} from '../core/required';
 import {messageOf} from './messages';
 import {useState} from 'react';
 import {expandTestSequence, generateProject, newArtifactId, pageUsage, savePageSnapshot, testSequence, type Project, type SavedPage} from '../core/project';
@@ -56,7 +58,7 @@ export function PageWorkspace({project, scan, download, execute, setStatus, visi
 
   function beginDiscovery(prefer?: string) {
     if (!scan) return;
-    const destination = prefer ?? (association?.length === 1 ? association[0].id : association?.length === 0 ? 'new' : '');
+    const destination = prefer ?? (association?.length === 1 ? required(association[0]).id : association?.length === 0 ? 'new' : '');
     setDiscovery({project, scan, destination, excluded: []});
   }
 
@@ -108,8 +110,8 @@ export function PageWorkspace({project, scan, download, execute, setStatus, visi
     <form onSubmit={event => {
       event.preventDefault();
       const fields = new FormData(event.currentTarget);
-      void addPage({id: newArtifactId(), name: pageName, model: {url: String(fields.get('url')).trim(),
-        className: String(fields.get('class')).trim(), elements: []}}, true);
+      void addPage({id: newArtifactId(), name: pageName, model: {url: fieldText(fields.get('url')).trim(),
+        className: fieldText(fields.get('class')).trim(), elements: []}}, true);
     }}>
       <label>New page class <input name="class" maxLength={100} required/></label>
       <label>New page URL <input name="url" type="url" maxLength={512}/></label>
@@ -145,16 +147,16 @@ export function PageWorkspace({project, scan, download, execute, setStatus, visi
       {project.pages.filter(item => item.id === pageId || [item.name, item.model.url, item.routePattern].join(' ').toLowerCase().includes(filter.toLowerCase()))
         .map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
     </select></label>
-    <label>Import page object JSON <input type="file" accept=".json" onChange={async event => {
+    <label>Import page object JSON <input type="file" accept=".json" onChange={handleAsync(async event => {
       const file = event.target.files?.[0];
       event.target.value = '';
       if (!file) return;
       try {
         if (file.size > 1_000_000) throw Error('Choose a page object JSON file under 1 MB.');
         const model = readPageModel(await file.text());
-        addPage(savePageSnapshot(pageName.trim() || model.className, model));
+        await addPage(savePageSnapshot(pageName.trim() || model.className, model));
       } catch (error) {setStatus(messageOf(error));}
-    }}/></label>
+    })}/></label>
     {scan && (association?.length ? <p>Saved pages for this URL {association.map(item => item.name).join(', ')}</p> :
       !association && <p>Page association needs explicit review.</p>)}
     {page && <>
@@ -163,8 +165,8 @@ export function PageWorkspace({project, scan, download, execute, setStatus, visi
       {overlaps.length > 0 && <p role="status">URL associations overlap with {overlaps.map(item => item.name).join(', ')}.</p>}
       <form key={page.id + '/' + (page.routePattern ?? '')} onSubmit={event => {
         event.preventDefault();
-        const routePattern = String(new FormData(event.currentTarget).get('pattern')).trim();
-        updatePage({...page, routePattern: routePattern || undefined}, 'Page route association saved.');
+        const routePattern = fieldText(new FormData(event.currentTarget).get('pattern')).trim();
+        void updatePage({...page, routePattern: routePattern || undefined}, 'Page route association saved.');
       }}>
         <label>Page route pattern <input name="pattern" defaultValue={page.routePattern ?? ''} maxLength={250} placeholder="/products/:id"/></label>
         <button type="submit">Save page route association</button>
@@ -173,9 +175,9 @@ export function PageWorkspace({project, scan, download, execute, setStatus, visi
         onSubmit={event => {
           event.preventDefault();
           const fields = new FormData(event.currentTarget);
-          void updatePage({...page, name: String(fields.get('name')).trim(), description: String(fields.get('description')),
-            recordingState: String(fields.get('state')).trim() || undefined, model: {...page.model,
-              url: String(fields.get('url')).trim(), className: String(fields.get('class')).trim()}}, 'Page definition saved.', true);
+          void updatePage({...page, name: fieldText(fields.get('name')).trim(), description: fieldText(fields.get('description')),
+            recordingState: fieldText(fields.get('state')).trim() || undefined, model: {...page.model,
+              url: fieldText(fields.get('url')).trim(), className: fieldText(fields.get('class')).trim()}}, 'Page definition saved.', true);
         }}>
         <label>Saved page name <input name="name" defaultValue={page.name} maxLength={100} required/></label>
         <label>Generated page class <input name="class" defaultValue={page.model.className} maxLength={100} required/></label>
@@ -185,7 +187,7 @@ export function PageWorkspace({project, scan, download, execute, setStatus, visi
         <button type="submit">Save page definition</button>
       </form>
       <button disabled={!pageName.trim()} onClick={() => void updatePage({...page, name: pageName}, 'Page object renamed.')}>Rename saved page</button>
-      <button onClick={() => run(() => addPage(savePageSnapshot(pageName.trim() || page.name, page.model)))}>Duplicate saved page</button>
+      <button onClick={() => run(() => void addPage(savePageSnapshot(pageName.trim() || page.name, page.model)))}>Duplicate saved page</button>
       <button onClick={() => run(() => download('page-object.json', new Blob([serializePage(page.model)], {type: 'application/json'})))}>Export saved page JSON</button>
       <button onClick={() => run(() => download('page_object.py', new Blob([generate(page.model, 'browser', project.profile)], {type: 'text/plain'})))}>Export saved page Python</button>
       <button disabled={affected.length > 0 || dependentTests.length > 0} onClick={() => setConfirm(page.id)}>Delete saved page</button>
@@ -228,11 +230,11 @@ export function PageWorkspace({project, scan, download, execute, setStatus, visi
         <option value="">Select scanned element</option>
         {scan?.elements.filter(item => !item.stale).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
       </select></label>
-      <button disabled={!element || !scanned} onClick={() => execute({kind: 'repair-locator', project: project.id, page: page.id, element: element!.id, replacement: scanned!},
-        'Saved element locator updated.')}>Update saved element locator</button>
+      <button disabled={!element || !scanned} onClick={handleAsync(() => execute({kind: 'repair-locator', project: project.id, page: page.id, element: element!.id, replacement: scanned!},
+        'Saved element locator updated.'))}>Update saved element locator</button>
       <label>Saved element name <input value={elementName} onChange={event => setElementName(event.target.value)} maxLength={100}/></label>
-      <button disabled={!element || !elementName.trim()} onClick={() => updatePage({...page, model: {...page.model,
-        elements: page.model.elements.map(item => item.id === elementId ? {...item, name: elementName} : item)}}, 'Saved element renamed.', true)}>Rename saved element</button>
+      <button disabled={!element || !elementName.trim()} onClick={handleAsync(() => updatePage({...page, model: {...page.model,
+        elements: page.model.elements.map(item => item.id === elementId ? {...item, name: elementName} : item)}}, 'Saved element renamed.', true))}>Rename saved element</button>
       <button disabled={!element || elementWorkflows.length > 0 || elementTests.length > 0} onClick={() => setConfirm(elementId)}>Remove saved element</button>
       {element && confirm === elementId && <div className="shell-actions">
         <button disabled={!!elementTests.length || !!elementWorkflows.length} onClick={() => void execute({
@@ -243,4 +245,8 @@ export function PageWorkspace({project, scan, download, execute, setStatus, visi
       <button disabled={!scan?.elements.some(item => item.selected && !item.stale)} onClick={() => beginDiscovery(page.id)}>Add selected scanned elements</button>
     </>}
     </section></fieldset>
+}
+
+function fieldText(value: FormDataEntryValue | null): string {
+  return typeof value === 'string' ? value : '';
 }

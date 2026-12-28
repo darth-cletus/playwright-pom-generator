@@ -1,3 +1,4 @@
+import {handleAsync} from './handle-async';
 import {useState} from 'react';
 import {readPdfProfile} from '../core/pdf-profile';
 import {readXlsxProfile} from '../core/xlsx-profile';
@@ -59,7 +60,7 @@ export function DocumentProfileControls({format, draft, update, download}: {
       <label>{name} extraction profile JSON
         <textarea value={source} maxLength={50000} onChange={event => setSource(event.target.value)}/>
       </label>
-      <label>Import {name} profile <input type="file" accept=".json,application/json" onChange={async event => {
+      <label>Import {name} profile <input type="file" accept=".json,application/json" onChange={handleAsync(async event => {
         const file = event.currentTarget.files?.[0];
         event.currentTarget.value = '';
         if (!file) return;
@@ -71,7 +72,7 @@ export function DocumentProfileControls({format, draft, update, download}: {
           setMessage(error instanceof SyntaxError ? 'Choose a valid profile JSON file.' :
             error instanceof Error ? error.message : `Could not import the ${name} profile.`);
         }
-      }}/></label>
+      })}/></label>
       <button onClick={() => run(() => {
         download(`${format}-profile.json`, new Blob([JSON.stringify(profile(), null, 2)], {type: 'application/json'}));
         setMessage(`${name} profile exported.`);

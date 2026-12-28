@@ -1,3 +1,4 @@
+import {required} from '../src/core/required';
 import {expect, it} from 'vitest';
 import {assess, readPageModel} from '../src/core/review';
 import {locatorKey, type Locator} from '../src/core/locator';
@@ -12,9 +13,9 @@ const model: PageModel = {className: 'Checkout', documentKey: 'temporary', url: 
 
 it('opens portable models without current document identity', () => {
   const result = readPageModel(JSON.stringify(model));
-  expect(result.elements[0].name).toBe('payment');
+  expect(required(result.elements[0]).name).toBe('payment');
   expect(result.documentKey).toBeUndefined();
-  expect(result.elements[0].referenceId).toBeUndefined();
+  expect(required(result.elements[0]).referenceId).toBeUndefined();
   expect(() => readPageModel(JSON.stringify({...model, schemaVersion: 99}))).toThrow();
 });
 

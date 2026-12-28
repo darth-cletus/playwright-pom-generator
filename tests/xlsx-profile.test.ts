@@ -1,3 +1,4 @@
+import {required} from '../src/core/required';
 import {expect, it} from 'vitest';
 import {readXlsxProfile, xlsxVariables} from '../src/core/xlsx-profile';
 
@@ -23,5 +24,5 @@ it('rejects unbounded addressing, duplicate keys, and incomplete record assertio
   expect(() => readXlsxProfile({...profile, fields: [{...profile.fields[0], cell: 'ZZ2000'}]})).toThrow(/cell rule/);
   expect(() => readXlsxProfile({...profile, tables: [{...profile.tables[0], key: ['plan', 'plan']}]})).toThrow(/record keys/);
   expect(() => readXlsxProfile({...profile, checks: [{...profile.checks[0],
-    target: {...profile.checks[0].target, keyVariables: ['POM_PLAN']}}]})).toThrow(/each XLSX record key/);
+    target: {...required(profile.checks[0]).target, keyVariables: ['POM_PLAN']}}]})).toThrow(/each XLSX record key/);
 });

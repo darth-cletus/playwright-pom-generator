@@ -35,10 +35,10 @@ it('preserves unavailable rows and requires review in a different navigation', (
     expect.objectContaining({id: replacement.id, availability: 'available', selected: false}),
   ]);
   expect(generate(result)).toContain('page.get_by_test_id("quote")');
-  const exported = JSON.parse(serializePage(result));
+  const exported = JSON.parse(serializePage(result)) as typeof result;
   expect(exported.application).toEqual(page.application);
   expect(exported.documentKey).toBeUndefined();
-  expect(exported.elements[0].referenceId).toBeUndefined();
+  expect(exported.elements[0]?.referenceId).toBeUndefined();
 });
 
 it('ignores duplicate and foreign updates and recovers gaps with a full update', () => {

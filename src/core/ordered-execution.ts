@@ -1,3 +1,4 @@
+import {required} from './required';
 import {readCrossDocumentConfiguration, readDocumentAssertions, type CrossDocumentPlan} from './cross-document';
 import {readGenerationProfile, type GenerationProfile} from './generation-profile';
 import {readCheckExpectation, readDownload, type ElementCheck, type PageCheck, type ParameterType, type TestCase, type TestCheck} from './pytest';
@@ -72,11 +73,11 @@ export function trailingCheckIndex(operations: readonly ExecutionOperation[]): n
   const downloads = operations.filter(op => op.kind === 'download');
   const consumers = operations.filter(op => op.kind === 'validate' || op.kind === 'compare');
   if (!downloads.length || !consumers.length) return operations.length;
-  const first = operations.indexOf(downloads[0]);
+  const first = operations.indexOf(required(downloads[0]));
   if (operations.slice(first).some(op => op.kind === 'action')) return operations.length;
   const last = downloads.at(-1)!.occurrence;
   if (consumers.some(op => op.consumer.after !== last)) return operations.length;
-  if (downloads.length === 1) return consumers.length === 1 && consumers[0].kind === 'validate' ? first : operations.length;
+  if (downloads.length === 1) return consumers.length === 1 && required(consumers[0]).kind === 'validate' ? first : operations.length;
   if (downloads.length > 8 || consumers.some(op => op.kind !== 'compare')) return operations.length;
   return downloads.every(({artifact}) => {
     const profile = artifact.pdf ?? artifact.xlsx;
@@ -230,7 +231,7 @@ export function validateOperationOrder(plan: OrderedCase): void {
       }
       case 'assertion':
       case 'check':
-        if (!operation.id.startsWith(operation.kind + ':') || !uuid.test(operation.id.split(':')[1]) ||
+        if (!operation.id.startsWith(operation.kind + ':') || !uuid.test(required(operation.id.split(':')[1])) ||
           operation.kind === 'assertion' && !operation.terminal && operation.after !== boundary) reject();
         if (operation.value) readValue(operation.value);
         break;

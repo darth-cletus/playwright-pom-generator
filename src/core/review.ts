@@ -1,3 +1,4 @@
+import {required} from './required';
 import {locatorIsValid, locatorKey, selectedCandidate, type Locator} from './locator';
 import {supportsSchema, type PageModel} from './model';
 import {validateComponentGraph} from './components';
@@ -79,7 +80,7 @@ export function frameworkCompatibility(options: GenerationOptions, files: {name:
     const positionalMissing = contract.positionals.slice(1, contract.requiredPositionals)
       .some((argument, index) => index + 1 < contract.positionalOnly || !provided.has(argument));
     const keywordMissing = contract.requiredKeywords.some(argument => !provided.has(argument));
-    const duplicated = contract.positionalOnly === 0 && provided.has(contract.positionals[0]);
+    const duplicated = contract.positionalOnly === 0 && contract.positionals[0] !== undefined && provided.has(contract.positionals[0]);
     const unexpected = !contract.acceptsKeywords && forwarded.some(argument => !keywordTargets.includes(argument));
     const incompatible = (!contract.positionals.length && !contract.acceptsArgs) || positionalMissing ||
       keywordMissing || duplicated || unexpected;
@@ -97,12 +98,12 @@ export function readPageModel(text: string): PageModel {
   if (text.length > 1_000_000) throw Error('Choose a JSON model under 1 MB.');
   const transient = new Set(['referenceId', 'documentKey', 'requestId', 'browserId', 'runtime', 'applicationRevision',
     'scopeKey', 'parentReference', 'childReferences', '__proto__', 'prototype', 'constructor']);
-  const value: unknown = JSON.parse(text, (key, item) => transient.has(key) ? undefined : item);
+  const value: unknown = JSON.parse(text, (key, item: unknown) => transient.has(key) ? undefined : item);
   const isContext = (context: unknown) => record(context) && Array.isArray(context.path) &&
     ['accessible', 'ambiguous', 'unavailable'].includes(String(context.state)) &&
-    readContextPath(context.path.map(step => record(step) && step.owner === undefined && context.state !== 'accessible'
+    readContextPath(context.path.map((step: unknown) => record(step) && step.owner === undefined && context.state !== 'accessible'
       ? {...step, owner: {strategy: 'css', selector: '*'}} : step)) !== undefined;
-  const isElement = (row: unknown) => record(row) && ['id', 'name', 'label', 'tag'].every(key => typeof row[key] === 'string') &&
+  const isElement = (row: unknown): row is Record<string, unknown> => record(row) && ['id', 'name', 'label', 'tag'].every(key => typeof row[key] === 'string') &&
     ['click', 'dblclick', 'fill', 'clear', 'press', 'check', 'uncheck', 'select', 'upload', 'read', 'assert'].includes(String(row.action)) &&
     typeof row.selected === 'boolean' && (row.choice === null || typeof row.choice === 'string') &&
     (row.context === undefined || isContext(row.context)) &&
@@ -135,7 +136,7 @@ export function assess(entry: SourceEntry, model: PageModel | null) {
   const observed = (model?.elements ?? []).filter(row => !row.stale && row.referenceId);
   const evidence = observed.flatMap(row => row.candidates.filter(candidate => locatorKey(candidate.locator) === key));
   const matching = observed.filter(row => row.name === entry.name || row.name === entry.name.replace(/^_/, ''));
-  const replacement = matching.length === 1 ? selectedCandidate(matching[0]) : undefined;
+  const replacement = matching.length === 1 ? selectedCandidate(required(matching[0])) : undefined;
   const supported = !evidence.some(candidate => candidate.validation.status === 'unique-target') &&
     !matching[0]?.context && entry.locator.strategy !== 'chain' && entry.locator.strategy !== 'frame' &&
     replacement && replacement.validation.status === 'unique-target' &&

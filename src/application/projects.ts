@@ -1,3 +1,4 @@
+import {required} from '../core/required';
 import {
   artifactReferences, copyProjectTest, emptyLibrary, id, newArtifactId, newProject, newProjectTest, pageUsage, projectLimit, projectSchemaVersion, readLibrary, readProject,
   lowerOrderedSuite, testReferences, testSequence, testWorkflowIds, updateSavedElement, workflowUsage,
@@ -240,8 +241,9 @@ function applyCatalog(library: ProjectLibrary, command: ProjectCommand): Project
       const affected = project.tests.filter(test => uses.some(use => use.test === test.id)).flatMap(test =>
         testBindingImpact(project, test, testSequence(test), next).map(impact => ({test: test.id, workflow: command.workflow.id,
           occurrence: impact.occurrence, artifact: impact.artifact ?? impact.check, consumer: impact.consumer, path: impact.kind})));
-      if (affected.length) {
-        throw new CommandFailure('invalid', {artifact: affected[0].artifact ?? affected[0].consumer ?? affected[0].test,
+      const first = affected[0];
+      if (first) {
+        throw new CommandFailure('invalid', {artifact: first.artifact ?? first.consumer ?? first.test,
           references: affected, message: 'Resolve the dependent test bindings before saving this workflow.'});
       }
       return replaceProject(library, next);
@@ -411,7 +413,7 @@ export function projectApplication(store: ProjectStore) {
       const dataset = getArtifact(project.datasets, test.dataset);
       const suite = lowerOrderedSuite(project, {name: 'current_test', tests: [testId]});
       return {revision: library.revision, test, dataset, sequence: testSequence(test), artifacts: artifactReferences(test), workflows: testWorkflowIds(test),
-        steps: suite.cases[0].operations.flatMap(op => 'action' in op ? [op.action] : []), suites: project.suites.filter(item => item.tests.includes(test.id)).map(item => item.id)};
+        steps: required(suite.cases[0]).operations.flatMap(op => 'action' in op ? [op.action] : []), suites: project.suites.filter(item => item.tests.includes(test.id)).map(item => item.id)};
     }, 'read-failed'),
     page: (projectId: string, pageId: string, elementId?: string) => result(async () => {
       const library = parseCatalog(await load());
@@ -550,7 +552,7 @@ export function projectApplication(store: ProjectStore) {
       }
       const acknowledged = draft.capture.steps;
       if (capture.steps.length < acknowledged.length || acknowledged.some((step, index) => {
-        const next = capture.steps[index];
+        const next = required(capture.steps[index]);
         return JSON.stringify(step) !== JSON.stringify(next) &&
           (step.popup !== undefined || next.popup === undefined || JSON.stringify({...next, popup: undefined}) !== JSON.stringify(step));
       })) {

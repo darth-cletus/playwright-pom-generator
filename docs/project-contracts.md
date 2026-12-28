@@ -1,6 +1,6 @@
 # Project contracts
 
-This is the maintained overview for changes that cross the editor, application, storage and generated runtime. The [extension architecture](architecture.md) covers scanning, permissions, locator generation and standalone tools. The [decision log](milestones/pom-014/architecture-decisions.md) preserves the rationale.
+This is the maintained overview for changes that cross the editor, application, storage and generated runtime. The [extension architecture](architecture.md) covers scanning, permissions, locator generation and standalone tools. The [decision log](milestones/pom-014/architecture-decisions.md) preserves the rationale. This page describes the schema 3 product. The redesign replaces it at switch-over under [decision 0016](decisions/0016-redesign-project-library.md).
 
 ## Definitions and references
 

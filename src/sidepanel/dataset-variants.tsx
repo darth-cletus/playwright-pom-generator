@@ -1,3 +1,4 @@
+import {required} from '../core/required';
 import {newArtifactId, type DatasetColumn, type SavedDataset} from '../core/project';
 
 type Variant = SavedDataset['variants'][number];
@@ -18,7 +19,7 @@ export function validDatasetVariants(variants: Variant[]) {
 
 function move<T>(items: T[], index: number) {
   const next = [...items];
-  [next[index - 1], next[index]] = [next[index], next[index - 1]];
+  [next[index - 1], next[index]] = [required(next[index]), required(next[index - 1])];
   return next;
 }
 
@@ -60,8 +61,8 @@ export function DatasetVariants({variants, columns, change, changeColumns}: {
       <label>Variant name <input value={variant.name} maxLength={48}
         onChange={event => replace(index, {...variant, name: event.target.value})}/></label>
       {referenceGroups.flatMap(({key, label}) => (key === 'variables'
-        ? columns.map(column => [column.id, variant.variables[column.id] ?? '', column.name])
-        : Object.entries(variant[key] ?? {}).map(([name, value]) => [name, value, name])).map(([parameter, reference, name]) =>
+        ? columns.map(column => [column.id, variant.variables[column.id] ?? '', column.name] as const)
+        : Object.entries(variant[key] ?? {}).map(([name, value]) => [name, value, name] as const)).map(([parameter, reference, name]) =>
         <label key={key + '/' + parameter}>{label} {name}
           <input value={reference} maxLength={64} placeholder="POM_VALUE" autoComplete="off" spellCheck={false}
             aria-invalid={reference !== '' && !environment.test(reference)}

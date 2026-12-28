@@ -1,3 +1,4 @@
+import {required} from '../core/required';
 import {useEffect, useRef, useState} from 'react';
 import type {ApplicationError, ApplicationResult, DraftCheckpoint} from '../application/projects';
 import {artifactUsage, datasetDefaults, downloadArtifacts, duplicateRuntimeArtifact, expandTestSequence, isArtifactId, newArtifactId,
@@ -43,7 +44,7 @@ function draftBuffer(project: Project, checkpoint: DraftCheckpoint): EditorBuffe
 
 function editOperation(test: SavedTest | undefined): SequenceOperation {
   const base = test ? testSequence(test) : [];
-  return base.length ? {kind: 'replace', first: base[0].id, last: base[base.length - 1].id} : {kind: 'append'};
+  return base.length ? {kind: 'replace', first: required(base[0]).id, last: required(base[base.length - 1]).id} : {kind: 'append'};
 }
 
 export function IntegratedTestEditor({project, selectedTest, revision, checkpoints, active, activate, buffers, saveBuffer,
@@ -347,14 +348,14 @@ export function IntegratedTestEditor({project, selectedTest, revision, checkpoin
       {(artifact || (terminalDownload && !runtime?.artifacts.length)) && <fieldset disabled={busy || targetMissing}>
         <legend>Download configuration</legend>
         <DownloadAssertions key={artifact?.id ?? terminalDownload?.id} download={artifact && {...artifact, sha256Variable: validation?.sha256Variable}}
-          save={async value => {
+          save={value => {
             if (artifact && validation && runtime) {
               const {sha256Variable, ...profile} = value;
               change({runtime: {artifacts: runtime.artifacts.map(item => item.id === artifact.id ?
                 {...artifact, pdf: undefined, xlsx: undefined, ...profile} : item),
               consumers: runtime.consumers.map(item => item.id === validation.id ? {...validation, sha256Variable} : item)}});
             } else if (terminalDownload) change({runtime: downloadArtifacts(terminalDownload.id, value)});
-            return true;
+            return Promise.resolve(true);
           }}/>
         {artifact && validation && runtime && <button onClick={() => change({runtime: {
           artifacts: runtime.artifacts.filter(item => item.id !== artifact.id ||
@@ -449,9 +450,9 @@ export function IntegratedTestEditor({project, selectedTest, revision, checkpoin
           <button disabled={!selectedEntry} onClick={() => editEntry({insertion: 'after', anchor: selected})}>Insert after</button>
           <button disabled={!selectedEntry} onClick={() => editEntry({insertion: 'append', step: selectedEntry})}>Edit entry</button>
           <button disabled={selectedIndex < 1} onClick={() => sequenceEdit({kind: 'move', step: selected,
-            anchor: entries[selectedIndex - 1].id, position: 'before'}, [])}>Move entry up</button>
+            anchor: required(entries[selectedIndex - 1]).id, position: 'before'}, [])}>Move entry up</button>
           <button disabled={selectedIndex < 0 || selectedIndex === entries.length - 1} onClick={() => sequenceEdit({kind: 'move', step: selected,
-            anchor: entries[selectedIndex + 1].id, position: 'after'}, [])}>Move entry down</button>
+            anchor: required(entries[selectedIndex + 1]).id, position: 'after'}, [])}>Move entry down</button>
           <button disabled={!selectedEntry} onClick={() => confirmRemove(selected)}>Remove entry</button>
           <button disabled={!previousSequence || !!entry || outdated} onClick={() => {
             if (!previousSequence) return;

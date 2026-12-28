@@ -66,9 +66,9 @@ export function readPdfProfile(value: unknown): PdfProfile {
     if (field.strategy === 'region') {
       const box = field.box;
       if (!page(field.page) || (pages && !pages.includes(field.page)) || !Array.isArray(box) || box.length !== 4 ||
-          !box.every(value => typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 20000) ||
+          !box.every((value: unknown) => typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 20000) ||
           box[0] >= box[2] || box[1] >= box[3]) throw Error('A PDF region needs a selected page and a valid bounding box.');
-      return {...base, strategy: 'region', page: field.page, box: [box[0], box[1], box[2], box[3]]};
+      return {...base, strategy: 'region', page: field.page, box: box as [number, number, number, number]};
     }
     if (!text(field.match) || (field.nextLine !== undefined && (field.strategy !== 'label' || typeof field.nextLine !== 'boolean')) ||
         (field.strategy !== 'label' && field.strategy !== 'regex' && field.strategy !== 'form') ||
@@ -124,7 +124,7 @@ export function readPdfProfile(value: unknown): PdfProfile {
   if (!requiredText.length && !prohibitedText.length && value.pageCount === undefined && !fields.length && !tables.length) {
     throw Error('Configure at least one PDF text, page, field, or table requirement.');
   }
-  return {schemaVersion: 1, ...(pages ? {pages: pages as number[]} : {}),
+  return {schemaVersion: 1, ...(pages ? {pages: pages} : {}),
     ...(typeof value.pageCount === 'number' ? {pageCount: value.pageCount} : {}), requiredText,
     ...(prohibitedText.length ? {prohibitedText} : {}), fields, tables, checks};
 }

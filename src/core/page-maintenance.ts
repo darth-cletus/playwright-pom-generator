@@ -17,9 +17,10 @@ export function scanElementStatus(page: SavedPage | undefined, observed: Element
   const keys = new Set(observed.candidates.filter(candidate => candidate.validation.status === 'unique-target')
     .map(candidate => locatorKey(candidate.locator)));
   const matches = matchingElementCandidates(page, keys);
-  if (!matches.length) return 'new';
-  const saved = matches.length === 1 && selectedCandidate(matches[0]);
-  return saved && keys.has(locatorKey(saved.locator)) && (matches[0].tag === observed.tag || matches[0].tag === 'element')
+  const [match] = matches;
+  if (!match) return 'new';
+  const saved = matches.length === 1 && selectedCandidate(match);
+  return saved && keys.has(locatorKey(saved.locator)) && (match.tag === observed.tag || match.tag === 'element')
     ? 'reuse' : 'conflict';
 }
 

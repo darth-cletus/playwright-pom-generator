@@ -1,5 +1,7 @@
 # Workflow snapshots and pytest project export
 
+> Superseded for the redesign by [decision 0016](0016-redesign-project-library.md): tests refer to shared flows by ID instead of embedding workflow snapshots, output is synchronous only, and every variable value, base_url included, is an environment-variable reference. This record still describes the schema 3 export until switch-over.
+
 The optional suite v1 cross-document plan binds multiple reviewed downloads and uses the shared document comparator. [POM-011C decision](0013-cross-document-validation.md)
 
 POM-010 already models reviewed actions, locator targets, workflow parameters and Playwright assertions. POM-009 provides the shared sync and async Python renderer. The companion can analyze Python statically and run structured locator queries against an attached browser.

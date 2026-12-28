@@ -1,5 +1,7 @@
 # Record passive events and lower reviewed workflows
 
+> Superseded for the redesign by [decision 0016](0016-redesign-project-library.md): the new recorder may store typed values from ordinary fields as literals, and password fields prompt for a variable or generated value. This record still describes the schema 3 recorder until switch-over.
+
 Interaction recording has a different contract from inspection. The inspector may suppress gestures while picking a target. The recorder uses passive capture listeners and leaves the application in control. Instrumenting application JavaScript could change its behavior, and starting the CDP companion for all captures would make local recording dependent on optional infrastructure. The content recorder instead recognizes trusted events and uses the existing browser matcher, accessible document traversal and navigation lifecycle. [DOM event contract](https://dom.spec.whatwg.org/#interface-event)
 
 A recording port owns one document attachment and carries bounded, ordered messages. Same-origin frames and open shadow roots contribute structural frame and host boundaries. The panel controls consent, pause, stop and interruption. A new tab or inaccessible document never joins a session silently. Explicit continuation requires the original tab and origin. [Chrome extension ports](https://developer.chrome.com/docs/extensions/develop/concepts/messaging)

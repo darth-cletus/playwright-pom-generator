@@ -1,3 +1,4 @@
+import {required} from '../src/core/required';
 import {expect, it} from 'vitest';
 import {componentRootCandidate, memberCandidate, modelSchemaVersion, preserveMemberEdits, signatureSimilarity, validateComponentGraph,
   type ComponentDefinition, type ComponentRuntimeReport} from '../src/core/components';
@@ -39,7 +40,7 @@ it('renders one reusable class, lazy parameter and index lookups, and separate m
   expect(source).toContain('name=name, exact=True');
   expect(source).toContain('return SpecialtyPlanCard(self.specialty_plan_card_roots.nth(index))');
   expect(generatePackage(model)['generated/pages/plans_page.py']).toContain('from ..components.specialty_plan_card import SpecialtyPlanCard');
-  expect(JSON.parse(serializePage(model)).schemaVersion).toBe(modelSchemaVersion);
+  expect((JSON.parse(serializePage(model)) as {schemaVersion: number}).schemaVersion).toBe(modelSchemaVersion);
 });
 
 it('rejects cycles, missing relationships, duplicate roots, and unsupported schema versions', () => {
@@ -47,7 +48,7 @@ it('rejects cycles, missing relationships, duplicate roots, and unsupported sche
   const locator: Locator = {strategy: 'css', selector: 'div.child'};
   expect(() => validateComponentGraph([{...root, children: [{name: 'self', definitionId: root.id, locator, collection: false}]}])).toThrow(/Circular/);
   expect(() => validateComponentGraph([{...root, children: [{name: 'child', definitionId: 'missing', locator, collection: false}]}])).toThrow(/missing/);
-  expect(() => validateComponentGraph([{...root, instances: [...root.instances, root.instances[0]]}])).toThrow(/unique/);
+  expect(() => validateComponentGraph([{...root, instances: [...root.instances, required(root.instances[0])]}])).toThrow(/unique/);
   expect(() => generate({url: '', className: 'PlansPage', elements: [], schemaVersion: 100})).toThrow(/schema version/);
   expect(generate({url: '', className: 'PlansPage', elements: []})).toContain('class PlansPage');
 });
@@ -55,12 +56,12 @@ it('rejects cycles, missing relationships, duplicate roots, and unsupported sche
 it('keeps edits across repeated observation and distinguishes optional absence', () => {
   const fresh = definition();
   const prior = definition();
-  prior.members[0] = {...prior.members[0], name: 'custom_button', choice: 'candidate', optional: true};
-  fresh.members[0].observations[1].checks.candidate = {status: 'no-match', method: 'dom-css'};
+  prior.members[0] = {...required(prior.members[0]), name: 'custom_button', choice: 'candidate', optional: true};
+  required(required(fresh.members[0]).observations[1]).checks.candidate = {status: 'no-match', method: 'dom-css'};
   const merged = preserveMemberEdits(prior, fresh);
   expect(merged.members[0]).toMatchObject({name: 'custom_button', choice: 'candidate', optional: true});
   expect(generate({url: '', className: 'PlansPage', elements: [], components: [merged]})).toContain('def has_custom_button');
-  merged.members[0].optional = false;
+  required(merged.members[0]).optional = false;
   expect(() => generate({url: '', className: 'PlansPage', elements: [], components: [merged]})).toThrow(/relative locator/);
 });
 
@@ -85,10 +86,10 @@ it('writes deterministic ZIPs and rejects unsafe archive paths', async () => {
 });
 
 it('excludes fresh wrong-root evidence from automatic component ranking while retaining a manual choice', () => {
-  const member = definition().members[0];
-  const alternative = {...member.candidates[0], id: 'fallback', score: 50};
+  const member = required(definition().members[0]);
+  const alternative = {...required(member.candidates[0]), id: 'fallback', score: 50};
   member.candidates.push(alternative);
-  for (const observation of member.observations) observation.checks.fallback = observation.checks.candidate;
+  for (const observation of member.observations) observation.checks.fallback = required(observation.checks.candidate);
   const wrongRoot: ComponentRuntimeReport = {instanceId: 'dental', memberId: member.id, evidence: {
     method: 'playwright', strategy: 'chain', status: 'validation-error', identity: 'unverified',
     rootCount: 1, rootIdentity: 'wrong', timestamp: new Date().toISOString(), durationMs: 5, requestId: 'r',
@@ -101,8 +102,8 @@ it('excludes fresh wrong-root evidence from automatic component ranking while re
 });
 
 it('requires an explicit choice before using a positional component root', () => {
-  const root = definition().instances[0].root;
-  root.candidates[0].basis = 'Structural fallback';
+  const root = required(definition().instances[0]).root;
+  required(root.candidates[0]).basis = 'Structural fallback';
   expect(componentRootCandidate(root)).toBeUndefined();
   expect(componentRootCandidate({...root, choice: 'candidate'})).toBe(root.candidates[0]);
 });

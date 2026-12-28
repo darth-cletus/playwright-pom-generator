@@ -1,4 +1,5 @@
-﻿import {useMemo, useState} from 'react';
+import {required} from '../core/required';
+import {useMemo, useState} from 'react';
 import type {DraftCheckpoint} from '../application/projects';
 import {boundRecordingPage, suggestCaptureTargets} from '../core/capture-discovery';
 import {newArtifactId, recordingTargets, type Project} from '../core/project';
@@ -26,7 +27,7 @@ export function CaptureReview({project: savedProject, checkpoint, live, refresh,
   const unresolved = capture.steps.filter((step, index) => step.action !== 'navigation' && !byIndex.has(index)).length;
   const count = (status: string) => suggestions.filter(item => item?.status === status).length;
   const proposedPages = new Map(choices.flatMap(choice => choice.kind === 'stage' && choice.newPage
-    ? [[choice.target.page, capture.steps[choice.index].route ?? ''] as const] : []));
+    ? [[choice.target.page, required(capture.steps[choice.index]).route ?? ''] as const] : []));
   const proposedElements = choices.filter(choice => choice.kind === 'stage');
 
   function change(choice: CaptureChoice) {
@@ -121,6 +122,7 @@ export function CaptureReview({project: savedProject, checkpoint, live, refresh,
                   onChange={event => {
                     if (!event.target.value) return;
                     const [page, element] = event.target.value.split('/');
+                    if (!page || !element) return;
                     change({kind: 'target', index, target: {page, element}, parameter});
                   }}>
                   <option value="">Select target</option>

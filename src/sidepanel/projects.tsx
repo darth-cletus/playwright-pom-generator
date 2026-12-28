@@ -1,9 +1,11 @@
+import {handleAsync} from './handle-async';
+import {required} from '../core/required';
 import {messageOf} from './messages';
-import {useEffect, useState, type ReactNode} from 'react';
+import {useEffect, useState, type ReactElement, type ReactNode} from 'react';
 import {generationProfiles} from '../core/generation-profile';
 import type {PageModel} from '../core/model';
 import {affectedTests, bindRecording, generateProject, newArtifactId,
-  projectLimit, projectSchemaVersion, recordingProposal, recordingTargets, resolveWorkflow, testSequence, testWorkflowIds,
+  projectLimit, projectSchemaVersion, readProject, recordingProposal, recordingTargets, resolveWorkflow, testSequence, testWorkflowIds,
   type Project, type SavedTarget, type SavedWorkflow} from '../core/project';
 import {generate} from '../core/python';
 import {pytestPackageZip} from '../core/python-package';
@@ -34,15 +36,22 @@ type ProjectEdits = {
 function downloadJson(download: Transfer, file: string, value: unknown) {
   download(file, new Blob([JSON.stringify(value, null, 2)], {type: 'application/json'}));
 }
+type SlotProps = {name: 'feedback' | 'tests' | 'pages'; children: ReactNode};
+
+export function ProjectSlot({children}: SlotProps) {
+  return <>{children}</>;
+}
+
 export function Projects({scan, observeLocators, workflow, download, recorder, recordingReady, startRecording, openReview,
-  startTestRecording, captureCheckpoint, continueCapture, scanRecordingPage, testsTools, pagesTools, browserFeedback}: {
+  startTestRecording, captureCheckpoint, continueCapture, scanRecordingPage, children}: {
   scan: PageModel | null; observeLocators: ObserveLocators; workflow: Workflow; download: Transfer; recorder: Recording; recordingReady: boolean;
   startRecording: (project: string) => void; openReview: () => void;
   startTestRecording: (request: CaptureStart) => void; captureCheckpoint: ReturnType<typeof useCaptureCheckpoint>;
   scanRecordingPage: RecordingPageScan;
   continueCapture: () => void;
-  testsTools: ReactNode; pagesTools: ReactNode; browserFeedback: ReactNode;
+  children: ReactElement<SlotProps>[];
 }) {
+  const slot = (name: SlotProps['name']) => children.find(child => child.props.name === name);
   const [workspace, showWorkspace] = useState<Workspace>('Tests');
   const [title, setTitle] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -56,9 +65,10 @@ export function Projects({scan, observeLocators, workflow, download, recorder, r
   const captureOwner = recorder.testCapture;
   const recordingProject = library?.projects.find(item => item.id === captureOwner?.project);
   const orphanedCapture = !!(captureOwner && library && !library.projects.some(item => item.id === captureOwner.project));
+  const clearRecording = recorder.clear;
   useEffect(() => {
-    if (orphanedCapture) recorder.clear();
-  }, [orphanedCapture, recorder.clear]);
+    if (orphanedCapture) clearRecording();
+  }, [orphanedCapture, clearRecording]);
   const captureDraft = snapshot?.drafts.recoverable.find(item => item.draft.id === captureOwner?.draft)?.draft;
   const captureTest = library?.projects.find(item => item.id === captureOwner?.project)?.tests.find(item => item.id === captureOwner?.test);
   const canStartRecording = recordingReady && !pending && !recorder.owner &&
@@ -89,10 +99,10 @@ export function Projects({scan, observeLocators, workflow, download, recorder, r
     !!await change({kind: 'replace-project', project: candidate.id, candidate}, message);
   const projectFields = <fieldset className="shell-form" disabled={!!pending || !library}>
     <label>Project name <input value={title} maxLength={100} onChange={event => setTitle(event.target.value)}/></label>
-    <button disabled={!title.trim()} onClick={async () => {
+    <button disabled={!title.trim()} onClick={handleAsync(async () => {
       if (await change({kind: 'create-project', name: title}, 'Project created.')) navigate('Tests');
-    }}>Create project</button>
-    <label>Import automation project <input type="file" accept=".json" onChange={async event => {
+    })}>Create project</button>
+    <label>Import automation project <input type="file" accept=".json" onChange={handleAsync(async event => {
       const file = event.target.files?.[0];
       event.target.value = '';
       if (!file) return;
@@ -100,7 +110,7 @@ export function Projects({scan, observeLocators, workflow, download, recorder, r
         if (file.size > projectLimit) throw Error('Choose a project JSON file under 4 MB.');
         await change({kind: 'import-project', backup: JSON.parse(await file.text())}, 'Project imported as an independent copy.');
       } catch (error) {setStatus(messageOf(error));}
-    }}/></label>
+    })}/></label>
     {project && <div className="shell-actions">
       <button disabled={!title.trim()} onClick={() => void change({kind: 'configure-project', project: project.id, changes: {name: title}}, 'Project renamed.')}>Rename project</button>
       <button onClick={() => void change({kind: 'duplicate-project', project: project.id, name: title}, 'Project duplicated.')}>Duplicate project</button>
@@ -118,10 +128,10 @@ export function Projects({scan, observeLocators, workflow, download, recorder, r
     <header className="project-header">
       <h1>Page Object Generator</h1>
       <label>Active project
-        <select disabled={!!pending || !library} value={project?.id ?? ''} onChange={async event => {
+        <select disabled={!!pending || !library} value={project?.id ?? ''} onChange={handleAsync(async event => {
           const active = event.target.value || undefined;
           if (await change({kind: 'select-project', project: active}, 'Project switched.')) navigate('Tests');
-        }}>
+        })}>
           <option value="">Select a project</option>
           {library?.projects.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
         </select>
@@ -139,7 +149,7 @@ export function Projects({scan, observeLocators, workflow, download, recorder, r
     <RecordingContext library={library} project={project} recorder={recorder} capture={captureCheckpoint} continueCapture={continueCapture}
       testName={captureDraft?.metadata?.name ?? captureTest?.definition.name ??
         (captureDraft?.target.kind === 'new' ? captureDraft.target.name : undefined)}
-      review={async () => {
+      review={handleAsync(async () => {
         if (captureOwner) {
           if (entryOpen) {
             setStatus('Apply or cancel the open sequence entry before opening the recording test.');
@@ -150,12 +160,12 @@ export function Projects({scan, observeLocators, workflow, download, recorder, r
           setEditorDrafts(current => ({...current, [captureOwner.project]: captureOwner.draft}));
         } else window.requestAnimationFrame(openReview);
         navigate('Tests');
-      }}/>
+      })}/>
     {captureOwner && recorder.recordingDocument && (recorder.phase === 'recording' || recorder.phase === 'paused') &&
       recordingProject &&
       <RecordingPage key={captureOwner.id} recorder={recorder} capture={captureCheckpoint}
         project={recordingProject} draft={captureDraft} scan={scanRecordingPage}/>}
-    <div className="browser-feedback">{browserFeedback}</div>
+    <div className="browser-feedback">{slot('feedback')}</div>
     {feedback && <div role={feedback.error ? 'alert' : 'status'} className={'shell-feedback' + (feedback.error ? ' is-error' : '')}>
       <span>{feedback.message}</span>
       {feedback.error?.diagnostics?.map((item, index) => <small key={index}>{item.message}</small>)}
@@ -182,17 +192,17 @@ export function Projects({scan, observeLocators, workflow, download, recorder, r
           delete next[draft];
           return next;
         })}
-        projectFields={projectFields} inventory={snapshot!.drafts} orphaned={orphaned} refresh={refresh} navigate={navigate} busy={!!pending}
+        projectFields={projectFields} inventory={snapshot!.drafts} orphaned={orphaned} refresh={() => void refresh()} navigate={navigate} busy={!!pending}
         edits={localEdits[project.id] ?? {}} updateEdits={patch => setLocalEdits(current =>
           ({...current, [project.id]: {...current[project.id], ...patch}}))}
         commit={commit} execute={change} setStatus={setStatus} recorder={recorder}
         canStartRecording={canStartRecording} startRecording={startRecording} startTestRecording={startTestRecording}
         captureProgress={captureCheckpoint.progress}/>}
     {!project && workspaces.map(item => <h2 key={item} id={'workspace-' + item.toLowerCase()} hidden={workspace !== item}>{item}</h2>)}
-    <div data-workspace="Tests" hidden={workspace !== 'Tests'}>{testsTools}</div>
-    <div data-workspace="Pages" hidden={workspace !== 'Pages'}>{pagesTools}</div>
+    <div data-workspace="Tests" hidden={workspace !== 'Tests'}>{slot('tests')}</div>
+    <div data-workspace="Pages" hidden={workspace !== 'Pages'}>{slot('pages')}</div>
     <div data-workspace="Project" hidden={workspace !== 'Project'}>
-      {!project && snapshot && <DraftRecovery inventory={snapshot.drafts} orphaned={orphaned} refresh={refresh}/>}
+      {!project && snapshot && <DraftRecovery inventory={snapshot.drafts} orphaned={orphaned} refresh={() => void refresh()}/>}
     </div>
   </main>;
 }
@@ -269,7 +279,7 @@ function ProjectEditor({project, scan, observeLocators, workflow, download, comm
         .map(item => <option key={item.id} value={item.id}>{item.definition.name}</option>)}
     </select></label>
     <IntegratedTestEditor project={project} selectedTest={test} revision={revision} checkpoints={inventory.recoverable}
-      active={editorDraft} activate={selectDraft} buffers={editorBuffers} saveBuffer={saveEditorBuffer} refresh={refresh} trackEntry={trackEntry}
+      active={editorDraft} activate={selectDraft} buffers={editorBuffers} saveBuffer={saveEditorBuffer} refresh={() => void refresh()} trackEntry={trackEntry}
       canRecord={canStartRecording} startRecording={startTestRecording}
       liveCapture={recorder.testCapture?.id === captureProgress?.id && captureProgress?.terminal ? undefined : recorder.testCapture?.id}
       captureFinished={id => {if (recorder.testCapture?.id === id) recorder.clear();}}
@@ -278,11 +288,11 @@ function ProjectEditor({project, scan, observeLocators, workflow, download, comm
     <div hidden={Boolean(editorDraft)} className="legacy-test-authoring">
     <h3>Workflow-based authoring</h3>
     <label>Test case name <input value={testName} maxLength={48} onChange={event => setTestName(event.target.value)}/></label>
-    <button disabled={!savedWorkflow?.steps.length || !testName.trim()} onClick={async () => {
+    <button disabled={!savedWorkflow?.steps.length || !testName.trim()} onClick={handleAsync(async () => {
       const result = await execute({kind: 'create-test', project: project.id, workflow: workflowId, name: testName}, 'Test case saved.');
       const selected = result?.projects.find(item => item.id === project.id)?.tests.at(-1);
       if (selected) selectTest(selected.id);
-    }}>Create test from selected workflow</button>
+    })}>Create test from selected workflow</button>
     {project.tests.length > 6 && <label>Filter saved tests <input value={testFilter}
       onChange={event => setTestFilter(event.target.value)}/></label>}
     {test && <>
@@ -296,11 +306,11 @@ function ProjectEditor({project, scan, observeLocators, workflow, download, comm
           <button onClick={() => navigate('Project')}>Inspect draft checkpoint</button>}
       </div>
       <button disabled={project.suites.some(item => item.tests.includes(test.id))} onClick={() => void execute({kind: 'delete-test', project: project.id, test: test.id}, 'Test case deleted.')}>Delete saved test</button>
-      <button disabled={!testName.trim()} onClick={async () => {
+      <button disabled={!testName.trim()} onClick={handleAsync(async () => {
         const result = await execute({kind: 'duplicate-test', project: project.id, test: test.id, name: testName}, 'Test case duplicated.');
         const selected = result?.projects.find(item => item.id === project.id)?.tests.at(-1);
         if (selected) selectTest(selected.id);
-      }}>Duplicate saved test</button>
+      })}>Duplicate saved test</button>
     </>}
     </div>
     <label>Test suite name <input value={suiteName} maxLength={48} onChange={event => setSuiteName(event.target.value)}/></label>
@@ -374,13 +384,13 @@ function ProjectEditor({project, scan, observeLocators, workflow, download, comm
         <ul>{proposal.review.changes.map(change => <li key={change.page + change.route}>
           {change.added ? 'New page ' : 'Add to '}{change.page} · {change.route} · {change.elements.join(', ')}
         </li>)}</ul>
-        <button disabled={!canBindRecording} onClick={async () => {
+        <button disabled={!canBindRecording} onClick={handleAsync(async () => {
           const review = proposal.review;
           if (await commit(review.project, 'Recording and reviewed library changes saved.')) {
             selectWorkflow(review.workflow.id);
             recorder.clear();
           }
-        }}>Accept changes and save reusable workflow</button>
+        })}>Accept changes and save reusable workflow</button>
       </section>}
     {workflow.steps.length > 0 && <details>
       <summary>Review recording targets</summary>
@@ -426,7 +436,7 @@ function ProjectEditor({project, scan, observeLocators, workflow, download, comm
         {' '}<button onClick={() => navigate('Pages')}>Choose target on Pages</button>
       </p>
       <button disabled={!page || !element} onClick={() => {
-        const next = {id: editStep === undefined ? newArtifactId() : savedWorkflow.steps[editStep].id,
+        const next = {id: editStep === undefined ? newArtifactId() : required(savedWorkflow.steps[editStep]).id,
           action: stepAction, page: page!.id, element: element!.id,
           ...(['fill', 'select', 'upload'].includes(stepAction) && parameter ? {parameter} : {}),
           ...(stepAction === 'key' ? {key: 'Enter' as const} : {})};
@@ -449,7 +459,7 @@ function ProjectEditor({project, scan, observeLocators, workflow, download, comm
         }}>Edit</button>}
         <button disabled={index === 0 || editStep !== undefined} aria-label={`Move workflow step ${index + 1} up`} onClick={() => {
           const steps = [...savedWorkflow.steps];
-          [steps[index - 1], steps[index]] = [steps[index], steps[index - 1]];
+          [steps[index - 1], steps[index]] = [required(steps[index]), required(steps[index - 1])];
           updateWorkflow({...savedWorkflow, steps}, 'Workflow step moved.');
         }}>↑</button>
         <button disabled={editStep !== undefined} aria-label={`Remove workflow step ${index + 1}`} onClick={() => updateWorkflow({...savedWorkflow,
@@ -475,7 +485,7 @@ function ProjectEditor({project, scan, observeLocators, workflow, download, comm
       <button onClick={() => navigate('Tests')}>Open test suites and output</button>
       <button onClick={() => navigate('Pages')}>Open inspection and page generation tools</button>
     </div>
-    <DraftRecovery project={project} inventory={inventory} orphaned={orphaned} refresh={refresh}
+    <DraftRecovery project={project} inventory={inventory} orphaned={orphaned} refresh={() => void refresh()}
       resume={id => {selectDraft(id); navigate('Tests');}}/>
     <details>
       <summary>Edit project definitions as JSON</summary>
@@ -484,7 +494,7 @@ function ProjectEditor({project, scan, observeLocators, workflow, download, comm
         updateEdits({definition: {text: event.target.value, source: draftSource ?? project, dirty: true}})}/></label>
       <button disabled={!draft || draftSource !== project} onClick={() => run(() => {
         if (!draft) return;
-        const edited: Project = JSON.parse(draft);
+        const edited = readProject(JSON.parse(draft));
         if (edited.id !== project.id) throw Error('The project identifier cannot be changed in the editor.');
         void commit(edited, 'Project definitions saved.').then(saved => {if (saved) updateEdits({definition: undefined});});
       })}>Apply project definitions</button>

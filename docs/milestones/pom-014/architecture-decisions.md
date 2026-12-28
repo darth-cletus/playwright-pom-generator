@@ -27,6 +27,8 @@ The D-series rows preserve the assessment rationale. The maintainer approved the
 | ADR-014-012 | Investigate the recording-limit failure before changing the recorder. |
 | ADR-014-013 | Prioritize consolidation within milestone scope. |
 
+[Decision 0016](../../decisions/0016-redesign-project-library.md) supersedes ADR-014-002, ADR-014-004, ADR-014-006, ADR-014-007 and ADR-014-011 for the redesign: recordings autosave into draft versions, old projects are not migrated or supported, and one new exporter replaces the existing generation. These rows still describe the schema 3 product until switch-over.
+
 POM-014B keeps catalog v1 and extends the individual test shape on edit. Drafts have their own versioned envelope. Shared dataset variants use one test sequence. Legacy positional references are protected at commit preparation and revision mismatches require explicit rebase. POM-014C owns durable locking and the storage/checkpoint contract. Legacy UI retirement remains subject to functional parity.
 
 ## POM-014C decisions

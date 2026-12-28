@@ -1,3 +1,4 @@
+import {handleAsync} from './handle-async';
 import {messageOf} from './messages';
 ﻿import {useState} from 'react';
 import {defaultTestCase, generatePytest, readTestSuite, type TestSuite} from '../core/pytest';
@@ -36,7 +37,7 @@ export function PytestControls({workflow, profile, download}: {
       if (operation === 'save') await local.set({[draftKey]: readTestSuite(JSON.parse(draft))});
       else if (operation === 'delete') await local.remove(draftKey);
       else {
-        const saved = (await local.get(draftKey))[draftKey];
+        const saved: unknown = (await local.get(draftKey))[draftKey];
         if (saved === undefined) throw Error('No saved test suite draft.');
         update(readTestSuite(saved));
       }
@@ -66,7 +67,7 @@ export function PytestControls({workflow, profile, download}: {
     <button onClick={() => void storage('load')}>Load test suite draft</button>
     <button onClick={() => void storage('delete')}>Delete saved test suite draft</button>
     <label>Import test suite
-      <input type="file" accept=".json" onChange={async event => {
+      <input type="file" accept=".json" onChange={handleAsync(async event => {
         const input = event.currentTarget;
         const file = input.files?.[0];
         input.value = '';
@@ -76,7 +77,7 @@ export function PytestControls({workflow, profile, download}: {
           update(readTestSuite(JSON.parse(await file.text())));
           setMessage('Test suite imported. Review the cases before generating.');
         } catch (error) {setMessage(messageOf(error));}
-      }}/>
+      })}/>
     </label>
     <label><input type="checkbox" checked={ci} onChange={event => setCi(event.target.checked)}/> Include GitHub Actions collection workflow</label>
     <button onClick={() => perform(() => {

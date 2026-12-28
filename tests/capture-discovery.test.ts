@@ -1,3 +1,4 @@
+import {required} from '../src/core/required';
 import {expect, it} from 'vitest';
 import {liveCaptureChoices, suggestCaptureTargets} from '../src/core/capture-discovery';
 import {newArtifactId, newProject, reviewedRecordedElement, type SavedPage} from '../src/core/project';
@@ -66,10 +67,10 @@ it('binds repeated visits and same-route page switches to the explicitly selecte
   const draft = readDraftCapture({...capture(observed, observed, {action: 'navigation', route}, observed, observed),
     pages: [{from: 0, route, page: first.id}, {from: 1, route, page: second.id}, {from: 3, route, page: first.id}]});
   expect(liveCaptureChoices(project, draft)).toEqual([
-    expect.objectContaining({index: 0, target: {page: first.id, element: first.model.elements[0].id}}),
-    expect.objectContaining({index: 1, target: {page: second.id, element: second.model.elements[0].id}}),
-    expect.objectContaining({index: 3, target: {page: first.id, element: first.model.elements[0].id}}),
-    expect.objectContaining({index: 4, target: {page: first.id, element: first.model.elements[0].id}}),
+    expect.objectContaining({index: 0, target: {page: first.id, element: required(first.model.elements[0]).id}}),
+    expect.objectContaining({index: 1, target: {page: second.id, element: required(second.model.elements[0]).id}}),
+    expect.objectContaining({index: 3, target: {page: first.id, element: required(first.model.elements[0]).id}}),
+    expect.objectContaining({index: 4, target: {page: first.id, element: required(first.model.elements[0]).id}}),
   ]);
 });
 

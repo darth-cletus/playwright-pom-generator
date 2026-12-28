@@ -1,3 +1,4 @@
+import {required} from './required';
 import {defaultTestCase} from './pytest';
 import {UnsupportedExecutionError} from './ordered-execution';
 import {identifier} from './python-names';
@@ -101,7 +102,7 @@ export interface DraftDiagnostic {
   step?: string;
   path?: string;
 }
-type Failure = {ok: false; diagnostics: DraftDiagnostic[]};
+type Failure = {ok: false; diagnostics: [DraftDiagnostic, ...DraftDiagnostic[]]};
 export type DraftResult<T> = {ok: true; value: T} | Failure;
 
 function fail(code: DiagnosticCode, context: Partial<Pick<DraftDiagnostic, 'artifact' | 'consumer' | 'step' | 'path' | 'message'>> = {}): Failure {
@@ -138,7 +139,7 @@ export function applyTestSequence(sequence: TestSequenceStep[], operation: Seque
       if (from < 0 || anchor < 0) return fail('anchor-missing', {step: from < 0 ? operation.step : operation.anchor});
       const remaining = sequence.filter(step => step.id !== operation.step);
       const position = remaining.findIndex(step => step.id === operation.anchor) + Number(operation.position === 'after');
-      result = [...remaining.slice(0, position), sequence[from], ...remaining.slice(position)];
+      result = [...remaining.slice(0, position), required(sequence[from]), ...remaining.slice(position)];
       break;
     }
   }
@@ -248,7 +249,7 @@ function readDraftSteps(input: unknown): TestSequenceStep[] {
 function readMetadata(input: unknown): DraftMetadata {
   const {name, markers} = record(input);
   if (typeof name !== 'string' || !name.trim() || name.length > 100 || !Array.isArray(markers) || markers.length > 8) throw Error();
-  if (!markers.every(marker => typeof marker === 'string' && /^[a-z][a-z0-9_]{0,47}$/.test(marker))) throw Error();
+  if (!markers.every((marker: unknown): marker is string => typeof marker === 'string' && /^[a-z][a-z0-9_]{0,47}$/.test(marker))) throw Error();
   return {name: name.trim(), markers};
 }
 
@@ -320,7 +321,7 @@ export function recoverTestDraft(library: ProjectLibrary, serialized: string): D
     if (!parsed.ok) return parsed;
     const draft = parsed.value;
     const owner = ownership(library, draft);
-    const diagnostics = owner.ok ? [] : owner.diagnostics;
+    const diagnostics: DraftDiagnostic[] = owner.ok ? [] : owner.diagnostics;
     if (draft.baseRevision !== library.revision) diagnostics.push(...fail('stale-revision').diagnostics);
     return success({draft, diagnostics});
   } catch {
@@ -478,7 +479,7 @@ export function applyCaptureToDraft(library: ProjectLibrary, draft: TestAuthorin
   if (!merged.ok) return merged;
   const base = test ? testSequence(test) : [];
   const operation: SequenceOperation = base.length
-    ? {kind: 'replace', first: base[0].id, last: base[base.length - 1].id} : {kind: 'append'};
+    ? {kind: 'replace', first: required(base[0]).id, last: required(base[base.length - 1]).id} : {kind: 'append'};
   const candidate = readTestDraft({...draft, capture: undefined, lastCapture: capture.id, status: 'editing',
     operation, steps: merged.value, discoveries, targets});
   if (!candidate.ok) return candidate;

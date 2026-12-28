@@ -1,3 +1,5 @@
+import {projectManifest} from './fixtures-types';
+import {required} from '../src/core/required';
 import {expect, it} from 'vitest';
 import {generationProfiles} from '../src/core/generation-profile';
 import {defaultTestCase, generatePytest, readTestSuite, type TestSuite} from '../src/core/pytest';
@@ -21,7 +23,7 @@ it('produces deterministic archives with environment references and optional col
   expect(files['.github/workflows/pytest-collection.yml']).toContain('pytest --collect-only');
   expect(await pytestPackageZip(files).arrayBuffer()).toEqual(await pytestPackageZip(generatePytest(input, generationProfiles[0], true)).arrayBuffer());
   expect(() => pytestPackageZip({'../unsafe.py': ''})).toThrow(/path/);
-  expect(JSON.parse(files['test-manifest.json']).environmentVariables).toContain('POM_EMAIL');
+  expect(projectManifest(required(files['test-manifest.json'])).environmentVariables).toContain('POM_EMAIL');
 });
 
 it('rejects literal variant values, fixture collisions and pytest control markers', () => {

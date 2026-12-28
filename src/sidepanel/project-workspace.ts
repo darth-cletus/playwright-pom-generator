@@ -47,6 +47,7 @@ export function useProjectWorkspace() {
     void refresh();
     return () => {
       mounted.current = false;
+      // eslint-disable-next-line react-hooks/exhaustive-deps -- Invalidate the latest request on unmount, including requests started after setup.
       request.current++;
       unsubscribe();
     };

@@ -1,3 +1,4 @@
+import {required} from '../src/core/required';
 import {expect, it} from 'vitest';
 import {recommendedCandidate, type Candidate} from '../src/core/locator';
 import {archiveValidation, serializePage, type PageModel} from '../src/core/model';
@@ -28,7 +29,7 @@ it.each(['wrong-target', 'ambiguous', 'no-match'] as const)('excludes fresh %s w
   expect(recommendedCandidate([failed, fallback])).toBe(fallback);
   const page = model([failed, fallback], failed.id);
   expect(() => generate(page)).toThrow(/Choose another locator/);
-  expect(page.elements[0].choice).toBe(failed.id);
+  expect(required(page.elements[0]).choice).toBe(failed.id);
 });
 
 it('uses confirmed evidence as a tie-breaker while preserving inherent quality', () => {
@@ -44,7 +45,7 @@ it('allows offline generation with historical evidence and enforces opt-in polic
   const page = model([historical], 'css');
   expect(generate(page)).toContain('page.locator');
   expect(() => generate(page, 'confirmed')).toThrow(/Validate the locator/);
-  expect(JSON.parse(serializePage(page)).elements[0].candidates[0].runtime.freshness).toBe('historical');
+  expect((JSON.parse(serializePage(page)) as typeof page).elements[0]?.candidates[0]?.runtime?.freshness).toBe('historical');
   const current = model([candidate(evidence('unique-target'))], 'css');
   expect(generate(current, 'confirmed')).toContain('page.locator');
   expect(() => generate(archiveValidation(current)!, 'runtime')).toThrow(/Validate the locator/);
@@ -54,7 +55,7 @@ it('validates response identity and whitelists exported evidence fields', () => 
   const expected = {requestId: 'r', browserId: 'b', documentKey: 'document', strategies: ['css'] as const};
   const payload = {...expected, results: [{...evidence('unique-target'), count: 1, token: 'secret',
     states: {visible: true, unexpected: 'private'}}]};
-  expect(readResults(payload, expected)[0].states).toEqual({visible: true});
+  expect(required(readResults(payload, expected)[0]).states).toEqual({visible: true});
   expect(JSON.stringify(readResults(payload, expected))).not.toContain('secret');
   expect(() => readResults({...payload, documentKey: 'old'}, expected)).toThrow(/does not match/);
   expect(() => readResults({...payload, results: [{status: 'invalid'}]}, expected)).toThrow(/Invalid/);

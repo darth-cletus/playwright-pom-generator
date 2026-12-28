@@ -1,3 +1,5 @@
+import {handleAsync} from './handle-async';
+import {required} from '../core/required';
 import {messageOf} from './messages';
 import {useEffect, useRef, useState} from 'react';
 import {recordingPort, recordingRoute, readRecordedStep, readRecordingIdentity, readWorkflow, workflowLimit, workflowModel,
@@ -254,7 +256,7 @@ export function useWorkflow() {
       if (children.length !== 1 || last?.action !== 'click' || last.popup || active.current !== opener) {
         throw Error('Attach one newly opened same-origin popup after its opener click has appeared in the recording.');
       }
-      const child = children[0];
+      const child = required(children[0]);
       const [injected] = await chrome.scripting.executeScript({target: {tabId: child.id!}, files: ['content.js']});
       const fresh = await chrome.tabs.get(child.id!);
       if (!injected?.documentId || journey.current !== integrated || active.current !== opener || !integrated.running ||
@@ -279,14 +281,14 @@ export function useWorkflow() {
     const steps = [...current.current.steps];
     let last = steps.length - 1;
     while (steps[last]?.action === 'navigation') last--;
-    if (last <= (integrated.popupStep ?? last) || steps[last].action === 'download') {
+    if (last <= (integrated.popupStep ?? last) || required(steps[last]).action === 'download') {
       integrated.running = false;
       disconnect('interrupted');
       setPopupAttached(false);
       setMessage('The popup closed without a supported recorded interaction. Review or discard the recording.');
       return;
     }
-    steps[last] = {...steps[last], popup: 'close'};
+    steps[last] = {...required(steps[last]), popup: 'close'};
     replace({...current.current, steps});
     integrated.popupTab = undefined;
     integrated.popupStep = undefined;
@@ -356,10 +358,10 @@ export function useWorkflow() {
     if (storage && chrome.windows?.getCurrent) {
       void chrome.windows.getCurrent().then(async window => {
         const key = `${checkpointKey}.${window.id}`;
-        const saved = (await storage.get(key))[key];
+        const saved = (await storage.get(key))[key] as Record<string, unknown> | undefined;
         if (disposed || journey.current || active.current || undo.current.length || !saved ||
           typeof saved.owner !== 'string' || !/^[a-f0-9-]{36}$/.test(saved.owner) ||
-          !Number.isInteger(saved.tab) || !Number.isInteger(window.id) || typeof saved.origin !== 'string' ||
+          typeof saved.tab !== 'number' || !Number.isInteger(saved.tab) || !Number.isInteger(window.id) || typeof saved.origin !== 'string' ||
           recordingRoute(saved.origin) !== saved.origin + '/') return;
         const recovered = readWorkflow(saved.workflow);
         if (recovered.schemaVersion !== 2 || !recovered.steps.length) return;
@@ -427,6 +429,7 @@ export function useWorkflow() {
       active.current?.port.disconnect();
       active.current = undefined;
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- Restore the session once and disconnect the current recording port only on unmount.
   }, []);
 
   return {workflow, phase, owner, testCapture, recordingDocument, advancing, popupAttached, attachPopup, closePopup, message, skipped, setMessage, start, startProject, requireScope, send, replace, clear, moveHistory, canUndo: undo.current.length > 0,
@@ -510,7 +513,7 @@ export function WorkflowControls({recorder, profile, open, ready, save, associat
               {...item, parameter: event.target.value || undefined} : item))}/></label>}
         <button disabled={index === 0} onClick={() => {
           const steps = [...workflow.steps];
-          [steps[index - 1], steps[index]] = [steps[index], steps[index - 1]];
+          [steps[index - 1], steps[index]] = [required(steps[index]), required(steps[index - 1])];
           change(steps);
         }}>Move step {index + 1} up</button>
         <button disabled={workflow.steps.length >= workflowLimit} onClick={() =>
@@ -542,25 +545,25 @@ export function WorkflowControls({recorder, profile, open, ready, save, associat
       </li>)}</ol>
       <button disabled={!workflow.steps.length} onClick={() => publish(() =>
         setPreview({workflow, profile, source: generate(workflowModel(workflow), 'browser', profile)}))}>Preview workflow Python</button>
-      {associate && <button disabled={!workflow.steps.length} onClick={async () => {
+      {associate && <button disabled={!workflow.steps.length} onClick={handleAsync(async () => {
         try {await associate(workflow); setMessage('Workflow method added to the scanned page object.');}
         catch (error) {setMessage(messageOf(error));}
-      }}>Add workflow method to scanned page</button>}
-      {validate && <button disabled={!workflow.steps.length} onClick={async () => {
+      })}>Add workflow method to scanned page</button>}
+      {validate && <button disabled={!workflow.steps.length} onClick={handleAsync(async () => {
         try {
           const targets = readWorkflow(workflow).steps.flatMap((step, index) => step.locator ? [{index, locator: step.locator}] : []);
           if (!targets.length || targets.length > 40) throw Error('Check a workflow with 1 to 40 targets against the scanned page.');
           const results = await validate(targets.map(target => target.locator));
-          setChecked({workflow, epoch: observationEpoch, results: new Map(targets.map((target, index) => [target.index, results[index]]))});
+          setChecked({workflow, epoch: observationEpoch, results: new Map(targets.map((target, index) => [target.index, required(results[index])]))});
           setMessage('Playwright checked the workflow against the current page.');
         } catch (error) {setMessage(messageOf(error));}
-      }}>Validate workflow with Playwright</button>}
+      })}>Validate workflow with Playwright</button>}
       {validPreview && <>
         <textarea aria-label="Workflow Python preview" value={validPreview} readOnly/>
         <button onClick={() => save('recorded_workflow.py', validPreview)}>Export workflow Python</button>
       </>}
       <button onClick={() => publish(() => save('workflow.json', JSON.stringify(readWorkflow(workflow), null, 2)))}>Export workflow JSON</button>
-      <label>Import workflow JSON <input type="file" accept=".json" onChange={async event => {
+      <label>Import workflow JSON <input type="file" accept=".json" onChange={handleAsync(async event => {
         const input = event.currentTarget;
         const file = input.files?.[0];
         input.value = '';
@@ -571,12 +574,12 @@ export function WorkflowControls({recorder, profile, open, ready, save, associat
           replace({...imported, steps: imported.steps.map(step => ({...step, approved: false}))}, true);
           setMessage('Workflow imported. Review targets before generating.');
         } catch (error) {setMessage(messageOf(error));}
-      }}/></label>
+      })}/></label>
       <button onClick={() => publish(() => {
         void chrome.storage.local.set({[draftKey]: readWorkflow(workflow)})
           .then(() => setMessage('Workflow draft saved locally.')).catch(() => setMessage('Draft could not be saved.'));
       })}>Save workflow draft</button>
-      <button onClick={async () => {
+      <button onClick={handleAsync(async () => {
         try {
           const result = await chrome.storage.local.get(draftKey);
           if (!result[draftKey]) throw Error('There is no saved workflow draft.');
@@ -584,14 +587,14 @@ export function WorkflowControls({recorder, profile, open, ready, save, associat
           replace({...saved, steps: saved.steps.map(step => ({...step, approved: false}))}, true);
           setMessage('Saved workflow recovered.');
         } catch (error) {setMessage(messageOf(error));}
-      }}>Recover workflow draft</button>
-      <button onClick={async () => {
+      })}>Recover workflow draft</button>
+      <button onClick={handleAsync(async () => {
         try {
           await chrome.storage.local.remove(draftKey);
           recorder.clear();
           setMessage('Workflow and saved draft cleared.');
         } catch {setMessage('Saved draft could not be cleared.');}
-      }}>Clear workflow and draft</button>
+      })}>Clear workflow and draft</button>
     </fieldset>
   </details>;
 }

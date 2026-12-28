@@ -19,7 +19,7 @@ export function CrossDocumentControls({workflow, draft, update}: {
   try { suite = readTestSuite(JSON.parse(draft)); } catch { /* The suite editor accepts work in progress. */ }
   try {
     const parsed: unknown = JSON.parse(artifactJson);
-    if (Array.isArray(parsed)) artifacts = parsed.filter(item => typeof item?.id === 'string').slice(0, 8);
+    if (Array.isArray(parsed)) artifacts = parsed.filter((item: CrossDocumentPlan['artifacts'][number]): item is CrossDocumentPlan['artifacts'][number] => typeof item?.id === 'string').slice(0, 8);
   } catch { /* The artifact editor accepts work in progress. */ }
   const selected = suite?.cases.find(item => item.name === target);
   const reviewed = selected?.workflow ?? workflow;
@@ -35,16 +35,16 @@ export function CrossDocumentControls({workflow, draft, update}: {
   let plan: CrossDocumentPlan | undefined;
   let invalid = '';
   try {
-    plan = readCrossDocumentPlan({schemaVersion: 1, artifacts: JSON.parse(artifactJson),
-      assertions: JSON.parse(assertionJson)}, reviewed);
+    plan = readCrossDocumentPlan({schemaVersion: 1, artifacts: JSON.parse(artifactJson) as unknown,
+      assertions: JSON.parse(assertionJson) as unknown}, reviewed);
   } catch (error) { invalid = messageOf(error); }
 
   function addAssertion() {
     try {
-      const assertions = JSON.parse(assertionJson);
+      const assertions: unknown = JSON.parse(assertionJson);
       if (!Array.isArray(assertions) || assertions.length >= 20) throw Error('Use at most 20 assertions.');
       let number = 1;
-      while (assertions.some(item => item?.id === 'comparison_' + number)) number++;
+      while (assertions.some((item: {id?: unknown}) => item?.id === 'comparison_' + number)) number++;
       const reference = (artifact: string) => {
         const profile = artifacts.find(item => item.id === artifact)?.profile;
         const table = profile?.tables?.[0];
@@ -53,7 +53,7 @@ export function CrossDocumentControls({workflow, draft, update}: {
       };
       const a = reference(left), b = reference(right);
       const mapping = (index: number) => ({left: a.fields[index]?.id ?? '', right: b.fields[index]?.id ?? ''});
-      setAssertionJson(JSON.stringify([...assertions, {id: 'comparison_' + number, mode, left: a.reference,
+      setAssertionJson(JSON.stringify([...assertions as unknown[], {id: 'comparison_' + number, mode, left: a.reference,
         right: b.reference, keys: mode === 'scalar' ? [] : [mapping(0)],
         fields: [{...mapping(mode === 'scalar' ? 0 : 1), operator: 'equals'}]}], null, 2));
       setMessage('');
@@ -75,14 +75,14 @@ export function CrossDocumentControls({workflow, draft, update}: {
     {reviewed.steps.map((step, index) => step.action === 'download' ? <button key={index} disabled={!step.approved}
       onClick={() => {
         try {
-          const entries = JSON.parse(artifactJson);
-          if (!Array.isArray(entries) || entries.length >= 8 || entries.some(item => item?.step === index + 1)) {
+          const entries: unknown = JSON.parse(artifactJson);
+          if (!Array.isArray(entries) || entries.length >= 8 || entries.some((item: {step?: unknown}) => item?.step === index + 1)) {
             throw Error('Use one artifact per step and at most eight artifacts.');
           }
           const format = entries.length ? 'xlsx' : 'pdf';
           const profile = format === 'pdf' ? {schemaVersion: 1, fields: [], tables: []}
             : {schemaVersion: 1, worksheets: [], fields: [], tables: []};
-          setArtifactJson(JSON.stringify([...entries, {id: 'download_' + (index + 1),
+          setArtifactJson(JSON.stringify([...entries as unknown[], {id: 'download_' + (index + 1),
             name: 'Download ' + (index + 1), step: index + 1, format, maxBytes: 1048576, profile}], null, 2));
           setMessage('');
         } catch (error) { setMessage(messageOf(error)); }

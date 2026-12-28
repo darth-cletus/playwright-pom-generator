@@ -1,3 +1,4 @@
+import {required} from './required';
 import valuesRuntime from './runtime_values.py?raw';
 import consumerRuntime from './artifact_consumers.py?raw';
 import invocationRuntime from './invocation_runtime.py?raw';
@@ -284,7 +285,7 @@ function orderedChecks(test: TestCase) {
   const checks = new Map<number, TestCheck[]>();
   for (const check of test.checks ?? []) {
     if (check.after === undefined) continue;
-    const boundary = boundaries[check.after];
+    const boundary = required(boundaries[check.after]);
     const group = checks.get(boundary) ?? [];
     group.push(check);
     checks.set(boundary, group);
@@ -431,7 +432,7 @@ function testModule(test: TestCase, suite: TestSuite, async: boolean, navigation
     const expected = 'parameter' in check ? 'values[' + quote(check.parameter) + ']'
       : 'variable' in check ? '_workflow_env(' + quote(check.variable) + ')' : '';
     if (!('locator' in check) && !('step' in check)) return `${prefix}expect(${page}).to_have_${check.kind}(${expected})`;
-    const locator = `${page}.${pythonLocator('locator' in check ? check.locator : test.workflow.steps[check.step - 1].locator!, page)}`;
+    const locator = `${page}.${pythonLocator('locator' in check ? check.locator : required(test.workflow.steps[check.step - 1]).locator!, page)}`;
     const args = check.kind === 'count' ? String(check.count) : check.kind === 'absent' ? '0'
       : check.kind === 'attribute' ? quote(check.attribute) + ', ' + expected : expected;
     const assertion = `${expectation(check.kind)}(${args})`;
@@ -449,7 +450,7 @@ function testModule(test: TestCase, suite: TestSuite, async: boolean, navigation
   };
   const artifact = (page: string) => {
     const acquire = (item: typeof downloads[number]) => {
-      const locator = `${page}.${pythonLocator(test.workflow.steps[item.step - 1].locator!, page)}`;
+      const locator = `${page}.${pythonLocator(required(test.workflow.steps[item.step - 1]).locator!, page)}`;
       return `${async ? 'await ' : ''}_invocation.acquire${async ? '_async' : ''}(${quote(item.logical)}, ${quote(item.occurrence)}, ${page}, ${locator}.click)`;
     };
     const call = (worker: string, args: string) => async
@@ -463,6 +464,7 @@ function testModule(test: TestCase, suite: TestSuite, async: boolean, navigation
     }
     if (!test.download) return [];
     const [item] = downloads;
+    if (item === undefined) throw Error('Missing download for terminal validation.');
     const profile = format ? `_document_json.loads(${quote(JSON.stringify(test.download[format]))})` : 'None';
     const checksum = test.download.sha256Variable ? quote(test.download.sha256Variable) : 'None';
     return [acquire(item), call('validate',

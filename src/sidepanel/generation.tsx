@@ -1,3 +1,4 @@
+import {handleAsync} from './handle-async';
 import {messageOf} from './messages';
 import {useEffect, useState} from 'react';
 import {generationProfiles, readGenerationProfile, resolveGeneration, type GenerationOptions, type GenerationProfile} from '../core/generation-profile';
@@ -16,14 +17,14 @@ export function useGeneration() {
 
   useEffect(() => {
     chrome.storage.local.get(key).then(result => {
-      const saved = result[key];
+      const saved = result[key] as {custom?: unknown; preferred?: unknown} | undefined;
       if (!saved) return;
       if (!Array.isArray(saved.custom) || saved.custom.length > 20) throw Error('Invalid saved generation profiles.');
-      const profiles = saved.custom.map(readGenerationProfile) as GenerationProfile[];
+      const profiles = saved.custom.map(readGenerationProfile);
       const ids = [...generationProfiles, ...profiles].map(item => item.id);
       if (new Set(ids).size !== ids.length) throw Error('Saved profile IDs conflict.');
       setCustom(profiles);
-      if (ids.includes(saved.preferred)) {
+      if (typeof saved.preferred === 'string' && ids.includes(saved.preferred)) {
         setPreferred(saved.preferred);
         setActive(saved.preferred);
       }
@@ -70,7 +71,7 @@ export function GenerationControls({generation, download, model}: {
     if (!draft) return;
     try {
       const value = readGenerationProfile({...draft, revision: draft.revision + 1,
-        options: {...draft.options, methods: JSON.parse(methodText)}});
+        options: {...draft.options, methods: JSON.parse(methodText) as unknown}});
       if (custom.length >= 20 && !custom.some(item => item.id === value.id)) throw Error('Keep at most 20 custom profiles.');
       store([...custom.filter(item => item.id !== value.id), value]);
       setActive(value.id);
@@ -109,7 +110,7 @@ export function GenerationControls({generation, download, model}: {
     }}>Delete profile</button>}
     <button onClick={() => download(profile.id + '.generation.json', JSON.stringify(profile, null, 2))}>Export profile</button>
     <label>Import generation profile
-      <input type="file" accept=".json" disabled={!loaded} onChange={async event => {
+      <input type="file" accept=".json" disabled={!loaded} onChange={handleAsync(async event => {
         const input = event.currentTarget;
         const file = input.files?.[0];
         input.value = '';
@@ -125,7 +126,7 @@ export function GenerationControls({generation, download, model}: {
         } catch (error) {
           setMessage(messageOf(error));
         }
-      }}/>
+      })}/>
     </label>
     <details><summary>Effective options</summary><pre>{effective}</pre></details>
     {message && <p role="status">{message}</p>}

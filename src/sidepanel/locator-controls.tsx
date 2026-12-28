@@ -1,3 +1,4 @@
+import {handleAsync} from './handle-async';
 import {messageOf} from './messages';
 import {useId, useState} from 'react';
 import {parseSettings, recommendedCandidate, selectedCandidate, type Candidate, type LocatorSettings} from '../core/locator';
@@ -11,7 +12,7 @@ export function Settings({settings, onSave}: {settings: LocatorSettings; onSave:
   const [status, setStatus] = useState('');
   return <details>
     <summary>Locator settings</summary>
-    <form onSubmit={async event => {
+    <form onSubmit={handleAsync(async event => {
       event.preventDefault();
       try {
         await onSave(parseSettings(attributes, playwright));
@@ -19,7 +20,7 @@ export function Settings({settings, onSave}: {settings: LocatorSettings; onSave:
       } catch (error) {
         setStatus(messageOf(error));
       }
-    }}>
+    })}>
       <label>Recognized test ID attributes in priority order
         <input type="text" value={attributes} onChange={event => setAttributes(event.target.value)}/>
       </label>

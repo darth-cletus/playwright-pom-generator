@@ -1,3 +1,4 @@
+import {required} from '../core/required';
 import {messageOf} from './messages';
 import {useEffect, useRef, useState} from 'react';
 import type {PageModel} from '../core/model';
@@ -51,9 +52,10 @@ export function Review({model, setModel, operation, download, observe, runtimeCh
     setBusy(true);
     setStatus('');
     try {
-      if (picked.length === 1 && /\.json$/i.test(picked[0].name)) {
-        if (picked[0].size > 1_000_000) throw Error('Choose a JSON model under 1 MB.');
-        const imported = readPageModel(await picked[0].text());
+      const [first] = picked;
+      if (first && picked.length === 1 && /\.json$/i.test(first.name)) {
+        if (first.size > 1_000_000) throw Error('Choose a JSON model under 1 MB.');
+        const imported = readPageModel(await first.text());
         setSaved(imported);
         setFiles([]);
         setModel(imported);
@@ -194,7 +196,7 @@ export function Review({model, setModel, operation, download, observe, runtimeCh
           setStatus('The source imports sync and async Playwright. Choose an execution mode explicitly.');
           return;
         }
-        const execution = conventions.playwrightImports[0].execution;
+        const execution = required(conventions.playwrightImports[0]).execution;
         const sourceLines = conventions.playwrightImports.map(item => item.line).join(', ');
         onProfileSuggestion({name: file.name + ' profile', options: {execution, lineEnding: conventions.lineEnding},
           evidence: `${file.name} imports ${execution} Playwright on line ${sourceLines}. Review framework bases and constructor contracts manually.`});

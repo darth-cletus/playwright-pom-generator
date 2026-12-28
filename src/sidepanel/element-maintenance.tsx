@@ -20,11 +20,11 @@ export function ElementMaintenance({element, save, observe, documentKey}: {
   let locator: Locator | undefined;
   if (text.length <= 8_192) {
     try {
-      const parsed: Locator = JSON.parse(text);
+      const parsed = JSON.parse(text) as Locator;
       if (locatorIsValid(parsed)) locator = parsed;
     } catch { /* The editor displays invalid structure below. */ }
   }
-  const candidate = locator && element?.candidates.find(item => item.id === locatorKey(locator!));
+  const candidate = locator && element?.candidates.find(item => item.id === locatorKey(locator));
   async function check(highlight: boolean) {
     if (!locator) return;
     setBusy(true);

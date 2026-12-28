@@ -1,3 +1,4 @@
+import {required} from '../src/core/required';
 import {expect, it} from 'vitest';
 import {defaultTestCase, generatePytest, readTestSuite, type TestSuite} from '../src/core/pytest';
 import {readCrossDocumentPlan} from '../src/core/cross-document';
@@ -11,24 +12,25 @@ import {portableTestCase, readOrderedSuite} from '../src/core/ordered-execution'
 
 it('validates the runtime fixture while enforcing standalone representability', () => {
   const [test] = readOrderedSuite(orderedRuntimePlan).cases;
+  if (test === undefined) throw Error('Missing test.');
   expect(test.operations.map(item => item.kind)).toEqual([
     'action', 'download', 'validate', 'action', 'download', 'validate', 'compare', 'validate', 'action', 'action', 'assertion',
   ]);
   expect(() => portableTestCase(test)).toThrow(/unsupported-execution/);
   const incomplete = structuredClone(orderedRuntimePlan);
-  const check = incomplete.cases[0].operations[5];
+  const check = required(required(incomplete.cases[0]).operations[5]);
   check.values = check.values?.filter(value => value.name !== 'POM_XLSX_KEY');
   expect(() => readOrderedSuite(incomplete)).toThrow(/invalid-plan.*consumer:/);
 });
 
 it('rejects ambiguous parameter identities and forward runtime references', () => {
   const duplicate = structuredClone(orderedRuntimePlan);
-  const {slots} = duplicate.cases[0];
-  slots.push({...slots[0], slot: 'alias'});
+  const {slots} = required(duplicate.cases[0]);
+  slots.push({...required(slots[0]), slot: 'alias'});
   expect(() => readOrderedSuite(duplicate)).toThrow(/invalid-plan.*slots/);
   const forward = structuredClone(orderedRuntimePlan);
-  const {operations} = forward.cases[0];
-  operations[0].value = operations.at(-1)!.value;
+  const {operations} = required(forward.cases[0]);
+  required(operations[0]).value = operations.at(-1)!.value;
   expect(() => readOrderedSuite(forward)).toThrow(/invalid-plan.*action:/);
 });
 
@@ -43,7 +45,7 @@ it('validates draft comparison bindings without requiring a portable download po
   const authored = comparisonArtifacts(readCrossDocumentPlan(plan, workflow), occurrence);
   expect(readRuntimeArtifacts(authored)).toEqual(authored);
   expect(authored.artifacts.map(item => item.source)).toEqual([occurrence(2), occurrence(3)]);
-  expect(authored.consumers[0].after).toBe(occurrence(3));
+  expect(required(authored.consumers[0]).after).toBe(occurrence(3));
   expect(() => readRuntimeArtifacts(plan)).toThrow();
 
 });
@@ -58,7 +60,7 @@ it('resolves distinct download occurrences and reports invalid producer ownershi
   expect(resolveDocumentProducers(expanded.slice(0, 1), artifacts)).toMatchObject({issue: 'missing-producer', artifact: artifacts[0]});
   expect(resolveDocumentProducers([{id: first, action: {action: 'navigation'}}], artifacts))
     .toMatchObject({issue: 'invalid-producer', artifact: artifacts[0]});
-  expect(resolveDocumentProducers(expanded, [artifacts[0], {...artifacts[1], source: first}]))
+  expect(resolveDocumentProducers(expanded, [required(artifacts[0]), {...required(artifacts[1]), source: first}]))
     .toMatchObject({issue: 'duplicate-producer'});
 });
 
@@ -66,18 +68,22 @@ it('preserves canonical artifact references and separates placement errors from 
   const action = {action: 'download' as const, page: 'page', element: 'same-link'};
   const occurrences = Array.from({length: 4}, () => newArtifactId() + '/0');
   const [opening, first, second, intervening] = occurrences;
+  if (!opening || !first || !second || !intervening) throw Error('Missing occurrence.');
+  if (first === undefined || second === undefined) throw Error('Missing first, second.');
   const navigation = {action: 'navigation' as const};
   const expanded = [{id: opening, action: navigation}, {id: first, action}, {id: second, action}];
-  const runtime = comparisonArtifacts(readCrossDocumentPlan(plan, workflow), step => occurrences[step - 1]);
+  const runtime = comparisonArtifacts(readCrossDocumentPlan(plan, workflow), step => required(occurrences[step - 1]));
   const [consumer] = runtime.consumers;
+  if (consumer === undefined) throw Error('Missing consumer.');
   const [pdf] = runtime.artifacts;
-  const renamed = {...runtime, artifacts: [{...pdf, name: 'Renamed'}, runtime.artifacts[1]]};
+  if (pdf === undefined) throw Error('Missing pdf.');
+  const renamed = {...runtime, artifacts: [{...pdf, name: 'Renamed'}, required(runtime.artifacts[1])]};
   expect(artifactUsage({id: newArtifactId(), runtime}, pdf.id, renamed)[0]).toMatchObject({consumer: consumer.id, after: second});
   expect(resolveRuntimeOperations(expanded, renamed).boundaries?.get(first)?.[0])
     .toMatchObject({kind: 'download', occurrence: first, artifact: {name: 'Renamed', id: pdf.id}});
   const copy = copyRuntimeArtifacts(runtime);
-  expect(copy.artifacts[0].id).not.toBe(pdf.id);
-  expect(copy.consumers[0].id).not.toBe(consumer.id);
+  expect(required(copy.artifacts[0]).id).not.toBe(pdf.id);
+  expect(required(copy.consumers[0]).id).not.toBe(consumer.id);
   expect(resolveRuntimeOperations(expanded, copy).boundaries?.get(second)?.slice(1).map(op => op.id))
     .toEqual(copy.consumers.map(item => 'consumer:' + item.id));
   expect(duplicateRuntimeArtifact(pdf, intervening)).toMatchObject({source: intervening, name: pdf.name});
@@ -88,7 +94,7 @@ it('preserves canonical artifact references and separates placement errors from 
     .toMatchObject({consumer: consumer.id, path: 'consumer.before-producer'});
   expect(resolveRuntimeOperations(expanded, {...runtime, consumers: [{...consumer, after: intervening}]}).issue)
     .toMatchObject({consumer: consumer.id, path: 'consumer.after'});
-  expect(resolveRuntimeOperations([...expanded.slice(0, 2), {id: intervening, action: navigation}, expanded[2]], runtime).boundaries?.get(second)?.[1])
+  expect(resolveRuntimeOperations([...expanded.slice(0, 2), {id: intervening, action: navigation}, required(expanded[2])], runtime).boundaries?.get(second)?.[1])
     .toMatchObject({kind: 'compare', consumer: {id: consumer.id, after: second}});
   expect(() => readRuntimeArtifacts({...runtime, consumers: [consumer, consumer]})).toThrow(/distinct/);
 });
@@ -100,10 +106,10 @@ it('round trips cross-document suites through the existing schema and package pi
   const normalized = readTestSuite(suite);
   expect(readTestSuite(JSON.parse(JSON.stringify(normalized)))).toEqual(normalized);
   const files = generatePytest(normalized, generationProfiles[0]);
-  expect(JSON.parse(files['document-plans/compare_plans.json'])).toEqual(crossDocument);
+  expect(JSON.parse(required(files['document-plans/compare_plans.json']))).toEqual(crossDocument);
   expect(files['requirements.txt']).toContain('pypdf==');
   expect(files['requirements.txt']).toContain('openpyxl==');
-  expect(files['tests/test_compare_plans.py'].match(/_invocation\.acquire\(/g)).toHaveLength(2);
+  expect(required(files['tests/test_compare_plans.py']).match(/_invocation\.acquire\(/g)).toHaveLength(2);
   expect(files['pom_pages/compare_plans.py']).not.toContain('a:nth-child');
 });
 

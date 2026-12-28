@@ -3,7 +3,7 @@ import {projectStorageKey} from '../core/project';
 
 const store: ProjectStore = {
   async read() {
-    return (await chrome.storage.local.get(projectStorageKey))[projectStorageKey];
+    return (await chrome.storage.local.get(projectStorageKey))[projectStorageKey] as unknown;
   },
   async write(record) {
     await chrome.storage.local.set({[projectStorageKey]: record});

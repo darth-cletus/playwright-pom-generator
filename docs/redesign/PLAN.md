@@ -23,7 +23,7 @@ These change rules in AGENTS.md: "Keep recorder capture value-blind" (decision 0
 
 Option A also departs from SPEC.md and wireframe 04. D1 and D2 work on environment-variable names instead of values. D4's plain-text warning no longer applies, because no value is stored or exported. The Test data screen shows names such as `SHOP_STAGING_PASSWORD`, not values.
 
-**Working tree at audit time:** ten modified files in `src/sidepanel/` and three new ones (`messages.ts`, `page-edits.ts`, `tests/page-edits.test.ts`). They were not committed and look like the first phase of an earlier review prompt. The baseline below covers the working tree as found. Commit or discard them before stage 2.
+**Working tree at audit time:** ten modified files in `src/sidepanel/` and three new ones (`messages.ts`, `page-edits.ts`, `tests/page-edits.test.ts`). They were not committed and look like the first phase of an earlier review prompt. The baseline below covers the working tree as found. Resolved in stage 0: commit `50cd949` contains them.
 
 ## 1. What exists today
 
@@ -259,3 +259,14 @@ The first browser run without `POM_PYTHON` had 24 failures and 44 passes. All 24
 4. Record the commands, totals and findings here.
 
 Never load `graph.json` or report files into context; only bounded command output.
+
+## 10. Stage log
+
+### Stage 0 (27 December 2026)
+
+- Side-panel changes: already committed in `50cd949` ("pre-refactor"), with the ten modified files and `messages.ts`, `page-edits.ts` and `tests/page-edits.test.ts`. Nothing was discarded.
+- Decisions: new [decision 0016](../decisions/0016-redesign-project-library.md) records section 0. Supersession notes were added to decisions 0006, 0007, 0008, 0014 and 0015 and to ADR-014-002, -004, -006, -007 and -011 in the POM-014 decision log. Their original text is unchanged.
+- Guidance: AGENTS.md has a Redesign section, and its recorder, input-value, generation and release rules now name the schema 3 product. `CLAUDE.md` and `docs/project-contracts.md` point to decision 0016.
+- Checks: `check_docs.py` 0 errors (170 Markdown files). Vitest 143 passed in 20 files. `npm run build` passes. Python suites 150 passed, 1 skipped. Browser suite 68 passed in 4 files, with `POM_PYTHON` set to the venv Python.
+- Graphify before: baseline `importers src/core/project.ts` (30 files), `importers src/core/generation-profile.ts` (13 source files plus browser and unit tests, which confirms removal belongs to stage 6), `cycles` (none).
+- Graphify after: `graphify extract <snapshot> --code-only --out graphify-out/redesign/2026-12-27-stage0`, Graphify 0.9.127, from the 150 files in `src`, `tests`, `companion` and `scripts` at `50cd949`. The SHA-256 manifest is identical to the baseline, as expected for a documentation-only stage. 1,694 nodes, 5,976 edges, 64 communities, no cycles, 30 importers of `src/core/project.ts`.
