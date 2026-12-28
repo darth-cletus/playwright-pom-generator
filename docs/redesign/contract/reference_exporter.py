@@ -26,6 +26,24 @@ def class_name(page_id):
     return "".join(part.capitalize() for part in page_id.split("_"))
 
 
+def export_version(test):
+    """The version of a test that the export uses, or None.
+
+    A ready test exports itself. A draft exports its latest ready version from history, under its
+    current ID, suite and tags. Archived tests, and tests with no ready version, export nothing.
+    """
+    if test.get("archived"):
+        return None
+    if test["status"] == "ready":
+        return test
+    ready = [v for v in test.get("history", []) if v["status"] == "ready"]
+    if test["status"] != "draft" or not ready:
+        return None
+    merged = {k: v for k, v in test.items() if k not in ("dataTable", "history")}
+    merged.update({k: v for k, v in ready[-1].items() if k != "savedAt"})
+    return merged
+
+
 # --- validation -----------------------------------------------------------
 
 
@@ -67,6 +85,25 @@ def validate(project):
             seen.add(name)
 
     environments = {e["id"] for e in project["environments"]}
+    suites = {s["id"] for s in project["suites"]}
+    if project["project"]["defaultEnvironment"] not in environments:
+        errors.append(f"project: default environment '{project['project']['defaultEnvironment']}' does not exist")
+    for table in project["dataTables"]:
+        seen = set()
+        for column in table["columns"]:
+            if column in seen:
+                errors.append(f"data table {table['id']}: column '{column}' is used twice")
+            seen.add(column)
+        for number, row in enumerate(table["rows"], 1):
+            if len(row) != len(table["columns"]):
+                errors.append(
+                    f"data table {table['id']}: row {number} has {len(row)} cells, not {len(table['columns'])}"
+                )
+    for kind, items in (("page", project["pages"]), ("flow", project["flows"]), ("test", project["tests"])):
+        for item in items:
+            numbers = [v["version"] for v in item.get("history", [])] + [item["version"]]
+            if any(a >= b for a, b in zip(numbers, numbers[1:])):
+                errors.append(f"{kind} {item['id']}: history versions must increase and stay below {item['version']}")
     if variables.get("base_url", {}).get("kind") != "env":
         errors.append("variables: 'base_url' must be an environment variable reference")
     for variable in project["variables"]:
@@ -87,6 +124,8 @@ def validate(project):
                     errors.append(f"{owner}: page '{step['page']}' does not exist")
                 elif paths[step["page"]] is None and "path" not in step:
                     errors.append(f"{owner}: page '{step['page']}' needs a path to open")
+            if step["action"] == "rule" and step["when"]["value"] not in environments:
+                errors.append(f"{owner}: environment '{step['when']['value']}' does not exist")
             if step["action"] == "flow":
                 flow = flows.get(step["flow"])
                 if flow is None:
@@ -143,8 +182,16 @@ def validate(project):
 
     for test in project["tests"]:
         check(f"test {test['id']}", test["steps"], set(), set(tables.get(test.get("dataTable"), [])))
+        if test["suite"] not in suites:
+            errors.append(f"test {test['id']}: suite '{test['suite']}' does not exist")
         if test.get("dataTable") and test["dataTable"] not in tables:
             errors.append(f"test {test['id']}: data table '{test['dataTable']}' does not exist")
+        exported = export_version(test)
+        if exported is not None and exported is not test:
+            owner = f"test {test['id']} version {exported['version']}"
+            check(owner, exported["steps"], set(), set(tables.get(exported.get("dataTable"), [])))
+            if exported.get("dataTable") and exported["dataTable"] not in tables:
+                errors.append(f"{owner}: data table '{exported['dataTable']}' does not exist")
         for env in project["environments"] if not errors else []:
             if test["status"] == "ready" and not has_check(test["steps"], env["id"]):
                 warnings.append(f"test {test['id']}: checks nothing on {env['id']}")
@@ -416,14 +463,21 @@ def export(project, ready_only=True):
     default_env = project["project"]["defaultEnvironment"]
     included, left_out = [], []
     for test in project["tests"]:
-        used = sorted({v for v in variables_used(test["steps"], flows)} | {"base_url"})
+        exported = test if not ready_only and not test.get("archived") else export_version(test)
+        if exported is None:
+            reason = "archived" if test.get("archived") else f"status is {test['status']}"
+            left_out.append({"test": test["id"], "reason": reason})
+            continue
+        used = sorted({v for v in variables_used(exported["steps"], flows)} | {"base_url"})
         missing = [v for v in used if env_var(variables[v], default_env, default_env) is None]
-        if ready_only and test["status"] != "ready":
-            left_out.append({"test": test["id"], "reason": f"status is {test['status']}"})
-        elif missing:
+        if missing:
             left_out.append({"test": test["id"], "reason": f"no environment variable for {', '.join(missing)}"})
         else:
-            included.append(test)
+            if exported is not test:
+                warnings.append(
+                    f"test {test['id']}: exports ready version {exported['version']}, not draft version {test['version']}"
+                )
+            included.append(exported)
             for env in project["environments"]:
                 gaps = [v for v in used if env_var(variables[v], env["id"], default_env) is None]
                 if gaps:
@@ -470,9 +524,13 @@ def usage(project, element):
             for s in walk(steps)
         )
 
+    def test_uses(test):
+        exported = export_version(test)
+        return uses(test["steps"]) or (exported is not None and exported is not test and uses(exported["steps"]))
+
     return {
         "flows": [f["id"] for f in project["flows"] if uses(f["steps"])],
-        "tests": [t["id"] for t in project["tests"] if uses(t["steps"])],
+        "tests": [t["id"] for t in project["tests"] if test_uses(t)],
     }
 
 

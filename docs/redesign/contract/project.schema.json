@@ -145,6 +145,11 @@
       "type": "integer",
       "minimum": 1
     },
+    "savedAt": {
+      "type": "string",
+      "description": "UTC time the version was saved, such as 2026-12-28T10:15:00Z.",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?Z$"
+    },
     "envName": {
       "type": "string",
       "description": "An operating-system environment variable name.",
@@ -311,6 +316,13 @@
             ],
             "additionalProperties": false
           }
+        },
+        "history": {
+          "type": "array",
+          "description": "Earlier versions, oldest first. Each version number is below the next and below the current one.",
+          "items": {
+            "$ref": "#/$defs/pageVersion"
+          }
         }
       },
       "required": [
@@ -321,6 +333,64 @@
         "elements"
       ],
       "additionalProperties": false
+    },
+    "pageVersion": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "path": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "null when the page has many addresses, such as a product page."
+        },
+        "version": {
+          "$ref": "#/$defs/version"
+        },
+        "elements": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "name": {
+                "type": "string"
+              },
+              "selectors": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/selector"
+                },
+                "minItems": 1,
+                "description": "Preferred first, then backups."
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "selectors"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "savedAt": {
+          "$ref": "#/$defs/savedAt"
+        }
+      },
+      "required": [
+        "name",
+        "path",
+        "version",
+        "elements",
+        "savedAt"
+      ],
+      "additionalProperties": false,
+      "description": "An earlier saved state of a page. Restoring copies it into the page as a new version."
     },
     "value": {
       "oneOf": [
@@ -439,6 +509,13 @@
             "$ref": "#/$defs/step"
           },
           "minItems": 1
+        },
+        "history": {
+          "type": "array",
+          "description": "Earlier versions, oldest first. Each version number is below the next and below the current one.",
+          "items": {
+            "$ref": "#/$defs/flowVersion"
+          }
         }
       },
       "required": [
@@ -450,6 +527,58 @@
         "steps"
       ],
       "additionalProperties": false
+    },
+    "flowVersion": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "module": {
+          "$ref": "#/$defs/id"
+        },
+        "version": {
+          "$ref": "#/$defs/version"
+        },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "default": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/step"
+          },
+          "minItems": 1
+        },
+        "savedAt": {
+          "$ref": "#/$defs/savedAt"
+        }
+      },
+      "required": [
+        "name",
+        "module",
+        "version",
+        "inputs",
+        "steps",
+        "savedAt"
+      ],
+      "additionalProperties": false,
+      "description": "An earlier saved state of a flow. Restoring copies it into the flow as a new version."
     },
     "test": {
       "type": "object",
@@ -488,6 +617,17 @@
           "items": {
             "$ref": "#/$defs/step"
           }
+        },
+        "history": {
+          "type": "array",
+          "description": "Earlier versions, oldest first. Each version number is below the next and below the current one.",
+          "items": {
+            "$ref": "#/$defs/testVersion"
+          }
+        },
+        "archived": {
+          "type": "boolean",
+          "description": "Archived tests are never exported and can be restored (SPEC L3)."
         }
       },
       "required": [
@@ -500,6 +640,45 @@
         "steps"
       ],
       "additionalProperties": false
+    },
+    "testVersion": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "draft",
+            "ready",
+            "needs_update"
+          ]
+        },
+        "version": {
+          "$ref": "#/$defs/version"
+        },
+        "dataTable": {
+          "$ref": "#/$defs/id"
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/step"
+          }
+        },
+        "savedAt": {
+          "$ref": "#/$defs/savedAt"
+        }
+      },
+      "required": [
+        "name",
+        "status",
+        "version",
+        "steps",
+        "savedAt"
+      ],
+      "additionalProperties": false,
+      "description": "An earlier saved state of a test's content. Suite and tags are not versioned. It uses the current version of its pages and flows (SPEC E5)."
     },
     "step": {
       "oneOf": [

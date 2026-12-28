@@ -144,9 +144,98 @@ def test_rule_that_hides_the_only_check_is_a_warning(project):
         (lambda p: p["variables"][1]["names"].update(qa="SHOP_QA_EMAIL"), "environment 'qa' does not exist"),
         (lambda p: p["variables"][1]["names"].update(staging="shop email"), "not a valid environment variable name"),
         (lambda p: p["variables"].pop(0), "'base_url' must be an environment variable reference"),
+        (lambda p: p["project"].update(defaultEnvironment="qa"), "default environment 'qa' does not exist"),
+        (lambda p: p["tests"][0].update(suite="payments"), "suite 'payments' does not exist"),
+        (lambda p: p["tests"][3]["steps"][3]["when"].update(value="qa"), "environment 'qa' does not exist"),
+        (lambda p: p["dataTables"][0]["rows"][1].pop(), "row 2 has 2 cells, not 3"),
+        (lambda p: p["dataTables"][0]["columns"].append("country"), "column 'country' is used twice"),
     ],
 )
 def test_broken_projects_do_not_export(project, change, message):
     change(project)
     with pytest.raises(ValueError, match=message):
         export(project)
+
+
+SAVED = "2026-12-28T10:15:00Z"
+
+
+def start_draft(test, steps):
+    """Edit a ready test the way the product does (SPEC E3): the ready state moves into history."""
+    kept = {k: test[k] for k in ("name", "status", "version", "steps")}
+    test["history"] = [*test.get("history", []), {**kept, "savedAt": SAVED}]
+    test.update(status="draft", version=test["version"] + 1, steps=steps)
+
+
+def test_history_and_archive_match_schema(project):
+    page = find(project["pages"], "home_page")
+    page["history"] = [{k: page[k] for k in ("name", "path", "elements")} | {"version": 1, "savedAt": SAVED}]
+    page["version"] = 2
+    flow = find(project["flows"], "add_item_to_cart")
+    flow["history"] = [{k: flow[k] for k in ("name", "module", "inputs", "steps")} | {"version": 1, "savedAt": SAVED}]
+    flow["version"] = 2
+    start_draft(find(project["tests"], "sign_in"), [])
+    find(project["tests"], "order_history")["archived"] = True
+    jsonschema.Draft202012Validator(SCHEMA).validate(project)
+    assert validate(project)[0] == []
+
+
+def test_schema_rejects_suite_in_a_test_version(project):
+    test = find(project["tests"], "sign_in")
+    start_draft(test, [])
+    test["history"][0]["suite"] = "accounts"
+    assert list(jsonschema.Draft202012Validator(SCHEMA).iter_errors(project))
+
+
+def test_draft_exports_its_last_ready_version(project):
+    before, _ = export(project)
+    start_draft(find(project["tests"], "sign_in"), [{"action": "open", "page": "home_page"}])
+    after, report = export(project)
+    assert after == before
+    assert "test sign_in: exports ready version 1, not draft version 2" in report["warnings"]
+    assert "sign_in" in report["included"]
+
+
+def test_draft_without_a_ready_version_is_left_out(project):
+    _, report = export(project)
+    assert {"test": "gift_card_payment", "reason": "status is draft"} in report["leftOut"]
+
+
+def test_needs_update_is_left_out_even_with_a_ready_version(project):
+    test = find(project["tests"], "sign_in")
+    start_draft(test, test["steps"])
+    test["status"] = "needs_update"
+    files, report = export(project)
+    assert {"test": "sign_in", "reason": "status is needs_update"} in report["leftOut"]
+    assert "tests/accounts/test_sign_in.py" not in files
+
+
+def test_archived_tests_are_left_out(project):
+    find(project["tests"], "delivery_address_rules")["archived"] = True
+    files, report = export(project)
+    assert {"test": "delivery_address_rules", "reason": "archived"} in report["leftOut"]
+    assert "data/delivery_addresses.csv" not in files
+
+
+def test_exported_history_version_is_checked(project):
+    test = find(project["tests"], "order_history")
+    start_draft(test, [{"action": "open", "page": "home_page"}])
+    test["history"][0]["steps"].append({"action": "click", "element": "home_page.wish_list_link"})
+    errors, _ = validate(project)
+    assert "test order_history version 1: element 'home_page.wish_list_link' does not exist" in errors
+
+
+def test_usage_includes_exported_history_versions(project):
+    start_draft(find(project["tests"], "sign_in"), [{"action": "open", "page": "home_page"}])
+    assert "sign_in" in usage(project, "sign_in_page.email")["tests"]
+
+
+@pytest.mark.parametrize("versions", [[1, 1], [2, 1], [3]])
+def test_history_versions_must_increase(project, versions):
+    flow = find(project["flows"], "sign_in")
+    kept = {k: flow[k] for k in ("name", "module", "inputs", "steps")}
+    flow["history"] = [{**kept, "version": v, "savedAt": SAVED} for v in versions]
+    flow["version"] = 2
+    errors, _ = validate(project)
+    assert "flow sign_in: history versions must increase and stay below 2" in errors
+
