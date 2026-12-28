@@ -27,6 +27,7 @@ EXTENSION_FILES = {
     "content.js",
     "sidepanel.js",
     "manifest.json",
+    "recorder.js",
     "sidepanel.html",
     "style.css",
 }

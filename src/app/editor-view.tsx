@@ -1,11 +1,12 @@
 // Wireframe 08 (test editor): E1 to E3, E6, E7, C3 and C6. Every change saves as it happens.
 import {useEffect, useMemo, useRef, useState} from 'react';
 import {
-  countText, flattenSteps, flowUsage, idFromName, insertStep, moveStep, removeStep, replaceStep, samePath, selectorText, stepAt, stepPreview,
+  countText, flattenSteps, flowUsage, idFromName, insertStep, looksSecret, moveStep, removeStep, replaceStep, samePath, selectorText, stepAt, stepPreview,
   stepText, testPreview, unwrapRule, usage, valuesOf, wrapInRule,
   type Project, type Rule, type Step, type StepPath, type Test, type Value,
 } from '../core/library';
 import type {LibraryCommand} from '../application/library';
+import {RecordMore} from './recording';
 import type {Library} from './store';
 import {act, Field, statusWord} from './ui';
 
@@ -106,7 +107,7 @@ export function EditorView({library, project, test, onBack}: {library: Library; 
   const [selected, setSelected] = useState<number[] | null>(() => entries[0]?.path ?? null);
   const [pending, setPending] = useState(0);
   const [failed, setFailed] = useState(false);
-  const [adding, setAdding] = useState<'flow' | null>(null);
+  const [adding, setAdding] = useState<'flow' | 'record' | null>(null);
   const current = selected && stepAt(test.steps, selected) ? selected : entries[0]?.path ?? null;
   const suite = project.suites.find((item) => item.id === test.suite);
   const numbers = new Map<string, number>();
@@ -188,8 +189,9 @@ export function EditorView({library, project, test, onBack}: {library: Library; 
             editSteps(() => steps, path);
           }}>Add step</button>
           <button onClick={() => setAdding(adding ? null : 'flow')} aria-expanded={adding === 'flow'} disabled={!project.flows.length}>Add flow</button>
-          <button disabled title="Recording into the library is not available yet.">Record more</button>
+          <button onClick={() => setAdding(adding === 'record' ? null : 'record')} aria-expanded={adding === 'record'}>Record more</button>
         </div>
+        {adding === 'record' && <RecordMore library={library} project={project} testId={test.id} testName={test.name} onClose={() => setAdding(null)} />}
         {adding === 'flow' && <AddFlow project={project} onAdd={(flow) => {
           setAdding(null);
           const {steps, path} = insertStep(test.steps, current ?? [], {action: 'flow', flow, args: requiredArgs(project, flow, {})});
@@ -310,7 +312,7 @@ function ValueEditor({project, test, value, onChange, id, label, secret}: {
 function isSecret(project: Project, ref: string): boolean {
   const [pageId, elementId] = ref.split('.');
   const element = project.pages.find((page) => page.id === pageId)?.elements.find((item) => item.id === elementId);
-  return /pass(word|code)?|pin\b|secret/i.test(`${element?.id ?? ''} ${element?.name ?? ''}`);
+  return looksSecret(`${element?.id ?? ''} ${element?.name ?? ''}`);
 }
 
 function StepEditor({project, test, path, number, editSteps, save, onSelect}: {

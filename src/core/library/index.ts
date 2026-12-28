@@ -22,3 +22,9 @@ export {
 } from './steps';
 export {stepPreview, testPreview, type FilePreview, type StepPreview} from './preview';
 export {compareVersions, versionSummary, type Change} from './compare';
+export {
+  addEvent, applyRecording, elementName, hasCheck, isRecording, isVariablePart, newRecording, normalizePath, pageName, pathPattern, recognizePage,
+  looksSecret, recordingProject, recordingTestId, setStepValue, snapshotOf, undoStep,
+  type LibrarySnapshot, type NewTest, type ProposedElement, type ProposedPage, type RecordedStep, type RecordedTarget, type RecorderEvent,
+  type Recording, type RecordingNames,
+} from './recording';

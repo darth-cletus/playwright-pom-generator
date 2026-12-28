@@ -1,4 +1,5 @@
 import {sendToTab} from './send-to-tab';
+import {RecorderGate} from '../recorder/panel';
 import {readSettings} from '../core/inspector';
 import {required} from '../core/required';
 import {renamePage, selectElements, storeSettings, settingsKey} from './page-edits';
@@ -320,7 +321,7 @@ function App() {
 const extension = globalThis.chrome;
 const ready = extension?.storage?.local && extension.runtime && extension.tabs && extension.scripting;
 
-createRoot(document.getElementById('root')!).render(ready ? <App/> : <main>
+createRoot(document.getElementById('root')!).render(ready ? <RecorderGate><App/></RecorderGate> : <main>
   <h1>Page Object Generator</h1>
   <p role="alert">The browser extension APIs are unavailable.</p>
   <p>Load or reload the built dist folder as an unpacked extension at chrome://extensions or edge://extensions.

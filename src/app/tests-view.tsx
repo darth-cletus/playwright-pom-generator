@@ -1,7 +1,9 @@
 // Wireframes 01 (test library) and 06 (new test): L1 to L3, E2 and the suite prompt.
 import {useState} from 'react';
 import {countText, exportProject, exportZip, idFromName, walk, type Project, type Step, type Test, type TestStatus} from '../core/library';
+import {webOrigin} from '../application/recording';
 import {EditorView} from './editor-view';
+import {SiteAddress, startRecording, useWindowId} from './recording';
 import {HistoryView} from './history-view';
 import type {Library} from './store';
 import {act, changedText, download, Field, Status, statusOrder, statusWord} from './ui';
@@ -246,8 +248,21 @@ function NewTest({library, project, suite, onDone}: {library: Library; project: 
   const [tags, setTags] = useState('');
   const [page, setPage] = useState('');
   const [source, setSource] = useState(project.tests.find((test) => !test.archived)?.id ?? '');
+  const [address, setAddress] = useState('');
+  const windowId = useWindowId();
   const needSuite = project.suites.length === 0;
   const ready = !!name.trim() && (needSuite ? !!suiteName.trim() : !!suiteId);
+  const tagList = () => [...new Set(tags.split(',').map((tag) => tag.trim()).filter(Boolean).map((tag) => idFromName(tag)))];
+
+  // The test is created when the recording is saved. The suite is added now, so it exists by then.
+  const record = act(async () => {
+    const chosen = needSuite ? idFromName(suiteName) : suiteId;
+    const id = idFromName(name, project.tests.map((test) => test.id));
+    const target = {newTest: {id, name: name.trim(), suite: chosen, tags: tagList()}};
+    if (!await startRecording(library, {projectKey: library.open?.key ?? '', project, target, testName: name.trim(), address, windowId})) return;
+    if (needSuite) await library.edit({type: 'settings', change: (settings) => ({...settings, suites: [...settings.suites, {id: chosen, name: suiteName.trim()}]})});
+    onDone();
+  });
 
   const create = (steps: Step[], from?: Test) => act(async () => {
     let chosen = suiteId;
@@ -257,9 +272,8 @@ function NewTest({library, project, suite, onDone}: {library: Library; project: 
       if (!added) return;
     }
     const id = idFromName(name, project.tests.map((test) => test.id));
-    const tagList = [...new Set(tags.split(',').map((tag) => tag.trim()).filter(Boolean).map((tag) => idFromName(tag)))];
     const dataTable = from?.dataTable;
-    if (await library.edit({type: 'add-test', test: {id, name: name.trim(), suite: chosen, tags: tagList, steps, ...(dataTable ? {dataTable} : {})}},
+    if (await library.edit({type: 'add-test', test: {id, name: name.trim(), suite: chosen, tags: tagList(), steps, ...(dataTable ? {dataTable} : {})}},
       `Created ${name.trim()} as a draft.`)) onDone(id);
   });
 
@@ -298,15 +312,16 @@ function NewTest({library, project, suite, onDone}: {library: Library; project: 
         <section className="card">
           <h2>Record it</h2>
           <p>Use the site as a customer would. Each click and entry becomes a step you can read.</p>
-          <button disabled aria-describedby="record-note">Start recording</button>
-          <p id="record-note" className="muted" style={{marginTop: 8}}>Recording into the library is not available yet. Build the test step by step for now.</p>
+          <SiteAddress projectKey={library.open?.key ?? ''} value={address} onChange={setAddress} />
+          <button className="primary" style={{marginTop: 12}} disabled={!ready || !webOrigin(address)} onClick={record}>Start recording</button>
+          <p className="muted" style={{marginTop: 8}}>The steps appear in the side panel. The test is saved as a draft when you finish.</p>
         </section>
         <section className="card">
           <h2>Or start another way</h2>
           <div className="stack">
             <div className="row">
               <div className="grow"><h3>Build it step by step</h3><p className="muted">Save an empty draft now and add its steps in the test editor.</p></div>
-              <button className="primary" disabled={!ready} onClick={create(first)}>Build empty draft</button>
+              <button disabled={!ready} onClick={create(first)}>Build empty draft</button>
             </div>
             <div className="row">
               <div className="grow">

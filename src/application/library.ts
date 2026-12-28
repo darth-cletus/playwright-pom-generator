@@ -7,6 +7,7 @@ import {
   type EditCode, type EditResult, type Settings,
 } from '../core/library/edits';
 import {parseProject} from '../core/library/parse';
+import {applyRecording, recordingTestId, type Recording, type RecordingNames} from '../core/library/recording';
 import type {Flow, Page, Project, Test, TestStatus} from '../core/library/types';
 import type {Usage} from '../core/library/usage';
 
@@ -81,7 +82,9 @@ export type LibraryCommand =
   | {type: 'edit-page'; id: string; change: (page: Omit<Page, 'id' | 'version' | 'history'>) => Omit<Page, 'id' | 'version' | 'history'>}
   | {type: 'edit-flow'; id: string; change: (flow: Omit<Flow, 'id' | 'version' | 'history'>) => Omit<Flow, 'id' | 'version' | 'history'>}
   | {type: 'restore-page-version' | 'restore-flow-version'; id: string; version: number}
-  | {type: 'delete-page' | 'delete-flow'; id: string};
+  | {type: 'delete-page' | 'delete-flow'; id: string}
+  /** Add a finished recording: its new pages, elements and variables, and its test, in one change. */
+  | {type: 'apply-recording'; recording: Recording; names: RecordingNames};
 
 export interface EditOptions {
   /** Refuse the change when the project has moved past this revision. */
@@ -142,6 +145,7 @@ function editKey(command: LibraryCommand): string | null {
     case 'add-test': return `test:${command.test.id}`;
     case 'add-page': return `page:${command.page.id}`;
     case 'add-flow': return `flow:${command.flow.id}`;
+    case 'apply-recording': return `test:${recordingTestId(command.recording)}`;
     case 'edit-page': case 'restore-page-version': case 'delete-page': return `page:${command.id}`;
     case 'edit-flow': case 'restore-flow-version': case 'delete-flow': return `flow:${command.id}`;
     default: return `test:${command.id}`;
@@ -167,6 +171,7 @@ function apply(project: Project, command: LibraryCommand, savedAt: string, newVe
     case 'restore-flow-version': return restoreComponentVersion(project, 'flow', command.id, command.version, savedAt);
     case 'delete-page': return deleteComponent(project, 'page', command.id);
     case 'delete-flow': return deleteComponent(project, 'flow', command.id);
+    case 'apply-recording': return applyRecording(project, command.recording, command.names, savedAt);
   }
 }
 
