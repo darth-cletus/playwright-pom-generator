@@ -32,10 +32,6 @@ RUFF_PATHS = [
     "src/core/pdf_validation.py",
     "src/core/xlsx_validation.py",
     "src/core/cross_document.py",
-    "tests/browser/check_shared_pages.py",
-    "tests/browser/check_ordered.py",
-    "tests/browser/run_component_package.py",
-    "tests/browser/run_project_automation.py",
 ]
 SUITES = {
     "unit": ["node", "node_modules/vitest/vitest.mjs", "run"],

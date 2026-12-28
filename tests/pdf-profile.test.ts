@@ -1,6 +1,5 @@
 import {expect, it} from 'vitest';
 import {pdfVariables, readPdfProfile} from '../src/core/pdf-profile';
-import {pytestPackageZip} from '../src/core/python-package';
 
 const profile = {
   schemaVersion: 1, pageCount: 2, pages: [2],
@@ -25,10 +24,4 @@ it('rejects duplicate IDs, invalid page references and invalid tolerance setting
   expect(() => readPdfProfile({...profile, fields: [...profile.fields, ...profile.fields]})).toThrow(/unique/);
   expect(() => readPdfProfile({...profile, checks: [{...profile.checks[0], tolerance: '-0.1'}]})).toThrow(/tolerance/);
   expect(() => readPdfProfile({...profile, checks: [{...profile.checks[0], variable: 'a private value'}]})).toThrow(/environment/);
-});
-
-it('allows only the named PDF support files in pytest packages', () => {
-  expect(pytestPackageZip({'pom_support/pdf_validation.py': 'source', 'requirements-pdf.txt': 'pypdf==7.2.0'}).size)
-    .toBeGreaterThan(50);
-  expect(() => pytestPackageZip({'pom_support/../fixture.pdf': 'private contents'})).toThrow(/package path/);
 });

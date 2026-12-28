@@ -2,7 +2,6 @@ import {expect, it} from 'vitest';
 import {readContextPath, scopeLocator, type ContextBoundary} from '../src/core/context';
 import {locatorIsValid, type Locator} from '../src/core/locator';
 import {serializePage} from '../src/core/model';
-import {pythonLocator} from '../src/core/python';
 
 const path: ContextBoundary[] = [
   {kind: 'shadow', tag: 'checkout-widget', owner: {strategy: 'css', selector: 'checkout-widget'}},
@@ -14,8 +13,7 @@ const button: Locator = {strategy: 'role', role: 'button', name: 'Confirm'};
 it('composes a mixed path using distinct frame transitions', () => {
   const locator = scopeLocator(path, button);
   expect(locator).toBeDefined();
-  expect(pythonLocator(locator!)).toBe(
-    'locator("checkout-widget").locator("iframe#billing").content_frame.locator("iframe#challenge").content_frame.get_by_role("button", name="Confirm", exact=True)');
+  expect(locatorIsValid(locator!)).toBe(true);
   expect(locatorIsValid({strategy: 'filter', base: button, has: locator!})).toBe(false);
   expect(scopeLocator([...path, ...path], button)).toBeUndefined();
 });

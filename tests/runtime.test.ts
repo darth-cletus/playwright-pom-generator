@@ -2,7 +2,6 @@ import {required} from '../src/core/required';
 import {expect, it} from 'vitest';
 import {recommendedCandidate, type Candidate} from '../src/core/locator';
 import {archiveValidation, serializePage, type PageModel} from '../src/core/model';
-import {generate} from '../src/core/python';
 import {type RuntimeEvidence} from '../src/core/runtime';
 import {readResults} from '../src/sidepanel/runtime-client';
 
@@ -28,7 +27,6 @@ it.each(['wrong-target', 'ambiguous', 'no-match'] as const)('excludes fresh %s w
   const fallback = candidate(undefined, {id: 'alt', score: 65});
   expect(recommendedCandidate([failed, fallback])).toBe(fallback);
   const page = model([failed, fallback], failed.id);
-  expect(() => generate(page)).toThrow(/Choose another locator/);
   expect(required(page.elements[0]).choice).toBe(failed.id);
 });
 
@@ -40,15 +38,11 @@ it('uses confirmed evidence as a tie-breaker while preserving inherent quality',
   expect(recommendedCandidate([tied, confirmed])).toBe(confirmed);
 });
 
-it('allows offline generation with historical evidence and enforces opt-in policy', () => {
+it('marks expired evidence as historical when a page is serialized', () => {
   const historical = candidate(evidence('wrong-target', {expiresAt: Date.now() - 1}));
   const page = model([historical], 'css');
-  expect(generate(page)).toContain('page.locator');
-  expect(() => generate(page, 'confirmed')).toThrow(/Validate the locator/);
   expect((JSON.parse(serializePage(page)) as typeof page).elements[0]?.candidates[0]?.runtime?.freshness).toBe('historical');
-  const current = model([candidate(evidence('unique-target'))], 'css');
-  expect(generate(current, 'confirmed')).toContain('page.locator');
-  expect(() => generate(archiveValidation(current)!, 'runtime')).toThrow(/Validate the locator/);
+  expect(archiveValidation(model([candidate(evidence('unique-target'))], 'css'))).toBeDefined();
 });
 
 it('validates response identity and whitelists exported evidence fields', () => {

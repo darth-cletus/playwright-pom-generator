@@ -1,23 +1,19 @@
 import {sendToTab} from './send-to-tab';
 import {useEffect, useRef, useState, type Dispatch, type SetStateAction} from 'react';
 import type {ContextBoundary} from '../core/context';
-import type {CaptureStart} from '../core/test-capture';
-import {recordingRoute} from '../core/workflow';
-import {projectsApplication} from '../infrastructure/projects';
 import {useEmbeddedFrames} from './embedded-frames';
 import {useInspector} from './inspector';
 import {useLive} from './live';
-import {useRuntime} from './runtime';
-import type {useWorkflow} from './workflow';
 import type {LocatorSettings} from '../core/locator';
 import {mergePage, type PageModel} from '../core/model';
 import {messageOf} from './messages';
 
-type PageIntent = 'scan' | 'inspect' | 'live' | 'record' | 'append-record';
-type SiteAccess = {site: string; intent: PageIntent; tab: number; owner?: string; capture?: CaptureStart};
+// Scanning, picking and live discovery on the active tab, for adding elements to the test library.
+type PageIntent = 'scan' | 'inspect' | 'live';
+type SiteAccess = {site: string; intent: PageIntent; tab: number};
 
 export function usePageAccess(model: PageModel | null, setModel: Dispatch<SetStateAction<PageModel | null>>,
-  settings: LocatorSettings | null, recorder: ReturnType<typeof useWorkflow>) {
+  settings: LocatorSettings | null) {
   const [tab, setTab] = useState<number | null>(null);
   const [error, setError] = useState('');
   const [siteAccess, setSiteAccess] = useState<SiteAccess | null>(null);
@@ -38,9 +34,8 @@ export function usePageAccess(model: PageModel | null, setModel: Dispatch<SetSta
   }
 
   const frames = useEmbeddedFrames({model, setModel, tab, settings, begin, finish,
-    invalidate: () => runtime.invalidate(), stop: () => inspector.stop()});
-  const runtime = useRuntime(model, setModel, tab, settings?.playwrightTestAttribute, frames.embedded);
-  const live = useLive(model, setModel, runtime.invalidate);
+    invalidate: () => undefined, stop: () => inspector.stop()});
+  const live = useLive(model, setModel, () => undefined);
   const inspector = useInspector(model, (incoming, sourceTab) => {
     incoming = frames.scopeSelection(incoming, sourceTab);
     const id = incoming.elements[0]?.id;
@@ -67,9 +62,8 @@ export function usePageAccess(model: PageModel | null, setModel: Dispatch<SetSta
     return () => chrome.tabs.onUpdated?.removeListener(invalidate);
   }, [tab, setModel]);
 
-  async function openPage(intent: PageIntent, approved?: SiteAccess, path?: ContextBoundary[], owner = approved?.owner, capture = approved?.capture) {
+  async function openPage(intent: PageIntent, approved?: SiteAccess, path?: ContextBoundary[]) {
     if (!settings || !begin()) return;
-    runtime.invalidate();
     setError('');
     setSiteAccess(null);
     try {
@@ -77,8 +71,6 @@ export function usePageAccess(model: PageModel | null, setModel: Dispatch<SetSta
       if (active?.id === undefined || !active.url) throw Error('No active page is available.');
       const url = new URL(active.url);
       const webPage = url.protocol === 'http:' || url.protocol === 'https:';
-      if ((intent === 'record' || intent === 'append-record') && !webPage) throw Error('Record on a regular HTTP or HTTPS page.');
-      if (intent === 'append-record') recorder.requireScope(active.id, url.origin);
       if (!webPage && url.protocol !== 'file:') {
         throw Error('Open an HTTP or HTTPS page. Browser settings and internal pages are restricted.');
       }
@@ -101,7 +93,7 @@ export function usePageAccess(model: PageModel | null, setModel: Dispatch<SetSta
           throw Error('Enable Allow access to file URLs in the extension details, then click the toolbar icon and scan again.');
         }
         if (site && !(await chrome.permissions.contains({origins: [site]}))) {
-          setSiteAccess({site, intent, tab: active.id, owner, capture});
+          setSiteAccess({site, intent, tab: active.id});
           setError('Allow access to this site to continue.');
           return;
         }
@@ -109,26 +101,6 @@ export function usePageAccess(model: PageModel | null, setModel: Dispatch<SetSta
       }
 
       const documentId = injected[0]?.documentId;
-      if (intent === 'record' || intent === 'append-record') {
-        const [current] = await chrome.tabs.query({active: true, currentWindow: true});
-        if (current?.id !== active.id || current.url !== active.url) throw Error('The active page changed. Start recording again.');
-        if (capture && intent === 'record') {
-          if (recorder.owner || ['connecting', 'recording', 'paused'].includes(recorder.phase)) throw Error('Review the current recording first.');
-          const started = await projectsApplication.beginCapture(capture);
-          if (!started.ok) throw Error(started.error.diagnostics?.[0]?.message ?? started.error.message);
-          try {
-            const [authorized] = await chrome.tabs.query({active: true, currentWindow: true});
-            if (authorized?.id !== active.id || authorized.url !== active.url) throw Error('The intended tab changed before recording.');
-            await recorder.startProject(active.id, url.origin, documentId, capture.project, active.windowId, started.value, recordingRoute(active.url));
-          } catch (error) {
-            const session = started.value;
-            await projectsApplication.reviewCapture({...session, capture: session.id}, {kind: 'discard'});
-            throw error;
-          }
-        } else if (owner && intent === 'record') await recorder.startProject(active.id, url.origin, documentId, owner, active.windowId);
-        else recorder.start(active.id, url.origin, documentId, intent === 'append-record', undefined, url.origin + url.pathname);
-        return;
-      }
       if (tab !== active.id) frames.resetFrames();
       if (live.tab !== undefined && live.tab !== active.id) live.stop();
       if (intent === 'live') {
@@ -150,7 +122,7 @@ export function usePageAccess(model: PageModel | null, setModel: Dispatch<SetSta
       setTab(active.id);
       setModel(current => {
         const merged = mergePage(current, path ? {...result, contexts: current?.contexts} : result);
-        const snapshot = path ? merged : {...merged, application: result.application};
+        const snapshot = merged;
         if (!staleIds?.length) return snapshot;
         return {...snapshot, elements: snapshot.elements.map(element =>
           element.referenceId && staleIds.includes(element.referenceId) ? {...element, stale: true} : element)};
@@ -176,5 +148,5 @@ export function usePageAccess(model: PageModel | null, setModel: Dispatch<SetSta
   }
 
 
-  return {tab, busy, error, setError, siteAccess, grantSiteAccess, openPage, pick, runtime, inspector, live, frames};
+  return {tab, busy, error, setError, siteAccess, grantSiteAccess, openPage, pick, inspector, live, frames};
 }

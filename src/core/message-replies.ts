@@ -4,7 +4,15 @@ import {frameOrigin, isRevision, readSharedMarker, record, strings, validLocator
   type ScanReply, type TabReplies, type TabRequest} from './messages';
 import type {ElementModel} from './model';
 import type {ComponentDefinition} from './components';
-import {recordingToken} from './workflow';
+import type {Selector} from './library/types';
+
+const selectorKinds = new Set(['role', 'label', 'text', 'placeholder', 'test_id', 'css', 'xpath']);
+
+function selector(value: unknown): value is Selector {
+  if (!record(value) || typeof value.by !== 'string' || !selectorKinds.has(value.by) ||
+    typeof value.value !== 'string' || !value.value || value.value.length > 4096) return false;
+  return value.by === 'role' ? typeof value.role === 'string' && /^[a-z]+$/.test(value.role) : value.role === undefined;
+}
 
 function invalid(): never {
   throw Error('Invalid response from the active document. Scan the page again.');
@@ -83,11 +91,8 @@ function scan(value: unknown, request: Extract<TabRequest, {type: 'POM_SCAN'}>):
     if (!strings(staleIds) || !staleIds.every(id => reference(id, documentKey) && tracked.has(id))) invalid();
     page.staleIds = staleIds;
   }
-  if (application !== undefined) {
-    if (!record(application) || application.route !== url || typeof application.stateLabel !== 'string' ||
-      !recordingToken(application.stateLabel)) invalid();
-    page.application = {route: url, stateLabel: application.stateLabel};
-  }
+  // Scans no longer carry an application state label; refuse one rather than pass it on unchecked.
+  if (application !== undefined) invalid();
   return page;
 }
 
@@ -132,6 +137,9 @@ export function readTabReply(request: TabRequest, value: unknown): TabReplies[ke
     case 'POM_HIGHLIGHT':
       if (!record(value) || typeof value.ok !== 'boolean') invalid();
       return {ok: value.ok};
+    case 'POM_LIBRARY_SELECTORS':
+      if (!Array.isArray(value) || value.length > 10 || !value.every(selector)) invalid();
+      return value;
     case 'POM_FRAME_ANNOUNCE':
     case 'POM_COMPONENT_HIGHLIGHT':
     case 'POM_RUNTIME_RELEASE':
@@ -144,11 +152,6 @@ export function readTabReply(request: TabRequest, value: unknown): TabReplies[ke
     case 'POM_IMPORTED_CHECK':
       if (!Array.isArray(value) || value.length !== request.locators.length ||
         !value.every((n: unknown): n is number | null => n === null || count(n))) invalid();
-      return value;
-    case 'POM_WORKFLOW_MATCH':
-      if (value === null) return null;
-      if (!Array.isArray(value) || value.length !== request.steps.length ||
-        !value.every((id: unknown): id is string | null => id === null || reference(id, request.documentKey))) invalid();
       return value;
     case 'POM_COMPONENT_PAGE_ELEMENT':
       if (value === null) return null;

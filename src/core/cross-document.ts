@@ -1,6 +1,7 @@
 import {readPdfProfile, type PdfProfile} from './pdf-profile';
 import {readXlsxProfile, type XlsxProfile} from './xlsx-profile';
-import type {Workflow} from './workflow';
+/** The steps a cross-document plan binds to. The download-check feature is hidden until the contract describes it. */
+type Workflow = {steps: readonly ({action?: string; approved?: boolean} | undefined)[]};
 
 export type DocumentProfile = {id: string; name: string; maxBytes: number} &
   ({format: 'pdf'; profile: PdfProfile} | {format: 'xlsx'; profile: XlsxProfile});

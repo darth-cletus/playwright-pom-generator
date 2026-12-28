@@ -2,23 +2,8 @@ import {required} from '../src/core/required';
 import {handleAsync} from '../src/sidepanel/handle-async';
 import {expect, it, vi} from 'vitest';
 import {defaultSettings} from '../src/core/locator';
-import type {PageModel} from '../src/core/model';
 import {messageOf} from '../src/sidepanel/messages';
-import {renamePage, selectElements, storeSettings} from '../src/sidepanel/page-edits';
-
-it('applies queued edits to the latest discovery and preserves a cleared page', () => {
-  const rename = renamePage('Login');
-  const select = selectElements(true);
-  const latest: PageModel = {url: '/', className: 'Page', elements: [
-    {id: 'new', name: 'submit', label: 'Submit', tag: 'button', action: 'click',
-      candidates: [], selected: false, choice: null},
-  ]};
-  const edited = select(rename(latest));
-  expect(edited).toEqual({...latest, className: 'Login', elements: [{...latest.elements[0], selected: true}]});
-  expect(selectElements(false)(edited)).toEqual({...latest, className: 'Login'});
-  expect(rename(null)).toBeNull();
-  expect(select(null)).toBeNull();
-});
+import {storeSettings} from '../src/sidepanel/page-edits';
 
 it('formats errors and non-error rejections consistently', () => {
   expect(messageOf(new Error('Denied'))).toBe('Denied');

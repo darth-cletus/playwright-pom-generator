@@ -135,6 +135,65 @@ describe('test library page', {timeout: 90_000}, () => {
     await b.close();
   });
 
+  it('finds tests by name or tag, filters by status, and acts on several at once (L1, L2)', async () => {
+    const page = await open(`${appUrl}#tests`);
+    const suites = page.getByRole('navigation', {name: 'Suites'});
+    const names = () => page.locator('table tbody tr td:nth-child(2)').allInnerTexts();
+    await suites.getByRole('button', {name: /^Checkout/}).click();
+    await expect.poll(names).toEqual(['Guest checkout', 'Delivery address rules', 'Gift card payment']);
+
+    const find = page.getByLabel('Find a test');
+    await find.fill('critical');
+    await expect.poll(names).toEqual(['Guest checkout']);
+    await find.fill('payment');
+    await expect.poll(names).toEqual(['Gift card payment']);
+    await find.fill('');
+    await page.getByLabel('Status').selectOption('draft');
+    await expect.poll(names).toEqual(['Gift card payment']);
+    await page.getByLabel('Status').selectOption('');
+
+    const select = (name: string) => page.getByLabel(`Select ${name}`, {exact: true}).check();
+    const bulk = page.getByLabel('Selected tests');
+    await select('Guest checkout');
+    await select('Delivery address rules');
+    await bulk.getByText('2 selected').waitFor();
+    await bulk.getByPlaceholder('Tag').fill('smoke');
+    await bulk.getByRole('button', {name: 'Add tag'}).click();
+    await page.getByText('Tagged 2 tests smoke.').waitFor();
+    expect(await page.getByRole('row', {name: /Guest checkout/}).innerText()).toContain('critical, smoke');
+
+    await select('Guest checkout');
+    await select('Delivery address rules');
+    const download = page.waitForEvent('download');
+    await bulk.getByRole('button', {name: 'Export'}).click();
+    const zipped = unzip(await readFile(await (await download).path()));
+    expect(Object.keys(zipped).filter((path) => path.includes('/tests/')).sort()).toEqual([
+      'example_shop_2/tests/checkout/test_delivery_address_rules.py', 'example_shop_2/tests/checkout/test_guest_checkout.py',
+    ]);
+
+    await select('Guest checkout');
+    await select('Delivery address rules');
+    await bulk.getByRole('button', {name: 'Duplicate'}).click();
+    await page.getByText('Duplicated 2 tests as drafts.').waitFor();
+    await expect.poll(names).toContain('Guest checkout copy');
+    await select('Guest checkout copy');
+    await select('Delivery address rules copy');
+    await bulk.getByLabel('Move to suite').selectOption('accounts');
+    await bulk.getByRole('button', {name: 'Move'}).click();
+    await page.getByText('Moved 2 tests.').waitFor();
+    await expect.poll(names).toEqual(['Guest checkout', 'Delivery address rules', 'Gift card payment']);
+
+    await suites.getByRole('button', {name: /^Accounts/}).click();
+    await expect.poll(names).toContain('Guest checkout copy');
+    await select('Guest checkout copy');
+    await select('Delivery address rules copy');
+    await bulk.getByRole('button', {name: 'Archive'}).click();
+    await page.getByText('Archived 2 tests. Find them under Archived.').waitFor();
+    await suites.getByRole('button', {name: /^Archived/}).click();
+    await expect.poll(names).toEqual(['Guest checkout copy', 'Delivery address rules copy']);
+    await page.close();
+  });
+
   it('works at 390 pixels wide', async () => {
     const page = await open(`${appUrl}#tests`);
     await page.setViewportSize({width: 390, height: 800});
@@ -149,10 +208,12 @@ describe('test library page', {timeout: 90_000}, () => {
   it('opens from the side panel', async () => {
     const panel = await open(panelUrl);
     const opened = context.waitForEvent('page');
-    await panel.getByRole('link', {name: 'Open the new test library'}).click();
+    await panel.getByRole('button', {name: 'Open the test library'}).click();
     const page = await opened;
     await page.waitForLoadState();
-    expect(page.url()).toBe(appUrl);
+    // The panel opens the project chosen in it, which is the most recently changed one.
+    expect(page.url().startsWith(`${appUrl}?project=`)).toBe(true);
+    await page.getByRole('navigation').first().waitFor();
     await page.close();
     await panel.close();
   });
@@ -195,6 +256,8 @@ describe('test editor and version history', {timeout: 90_000}, () => {
     expect(await page.getByText('Comparing version 6 (current), ready, with version 5, ready.').count()).toBe(1);
     await page.getByRole('heading', {name: 'Step 2: note added'}).waitFor();
     expect(await page.locator('.compare .after').innerText()).toContain('Note: Opens the cart');
+    // E5: an older version runs with today's components, and the page says so.
+    expect(await page.getByText('Every version uses the current pages and flows', {exact: false}).count()).toBe(1);
     await page.getByRole('button', {name: 'Go back to version 5'}).click();
     await page.getByRole('heading', {name: 'Guest checkout', level: 1}).waitFor();
     await expect.poll(() => crumb(page)).toBe('Checkout suite, version 7, draft');

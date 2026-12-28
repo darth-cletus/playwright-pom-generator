@@ -2,7 +2,6 @@ import {usesFrame, type Candidate} from './locator';
 import {currentEvidence} from './runtime';
 import {modelSchemaVersion, validateComponentGraph, type ComponentDefinition} from './components';
 import type {BrowsingContext} from './context';
-import type {GenerationOptions} from './generation-profile';
 
 export type Action = 'click' | 'dblclick' | 'fill' | 'clear' | 'press' | 'check' | 'uncheck' | 'select' | 'upload' | 'read' | 'assert';
 export const contextSchemaVersion = 3;
@@ -37,7 +36,6 @@ export interface PageModel {
   schemaVersion?: number;
   application?: {route: string; stateLabel?: string};
   contexts?: BrowsingContext[];
-  generation?: Partial<GenerationOptions>;
 }
 
 export function mergePage(current: PageModel | null, incoming: PageModel): PageModel {

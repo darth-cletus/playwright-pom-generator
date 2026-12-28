@@ -5,7 +5,7 @@ import {readSettings} from './inspector';
 import {locatorIsValid, type Locator, type LocatorSettings} from './locator';
 import type {ElementModel, PageModel} from './model';
 import type {Correlation} from './runtime';
-import {readRecordedStep, workflowLimit, type RecordedStep} from './workflow';
+import type {Selector} from './library/types';
 
 type DocumentRequest = {documentKey: string};
 type Configured = DocumentRequest & {settings: LocatorSettings};
@@ -18,7 +18,6 @@ export type TabRequest =
   | ({type: 'POM_FRAME_WAIT'; settings: LocatorSettings} & FrameSignal)
   | ({type: 'POM_FRAME_ANNOUNCE'} & FrameSignal)
   | {type: 'POM_SCAN'; settings?: LocatorSettings; embedded?: boolean; path?: ContextBoundary[]; tracked?: string[]}
-  | ({type: 'POM_WORKFLOW_MATCH'; steps: RecordedStep[]} & DocumentRequest)
   | ({type: 'POM_IMPORTED_CHECK'; locators: Locator[]; highlight?: boolean} & DocumentRequest)
   | ({type: 'POM_COMPONENT_DISCOVER'} & Configured)
   | ({type: 'POM_COMPONENT_DEFINE'; references: string[]} & Configured)
@@ -27,13 +26,13 @@ export type TabRequest =
   | ({type: 'POM_COMPONENT_LINK'; parents: string[]; children: string[]; multiple: boolean} & Configured)
   | ({type: 'POM_RUNTIME_MARK'; referenceId?: string; scopeId?: string; shared?: SharedMarker} & DocumentRequest)
   | {type: 'POM_RUNTIME_RELEASE'; attribute: string}
-  | {type: 'POM_HIGHLIGHT'; id: string};
+  | {type: 'POM_HIGHLIGHT'; id: string}
+  | {type: 'POM_LIBRARY_SELECTORS'; id: string};
 
 export interface TabReplies {
   POM_FRAME_WAIT: ContextBoundary[] | null;
   POM_FRAME_ANNOUNCE: boolean;
   POM_SCAN: ScanReply;
-  POM_WORKFLOW_MATCH: (string | null)[] | null;
   POM_IMPORTED_CHECK: (number | null)[];
   POM_COMPONENT_DISCOVER: ComponentDefinition[];
   POM_COMPONENT_DEFINE: ComponentDefinition | null;
@@ -43,6 +42,7 @@ export interface TabReplies {
   POM_RUNTIME_MARK: Correlation | null;
   POM_RUNTIME_RELEASE: boolean;
   POM_HIGHLIGHT: {ok: boolean};
+  POM_LIBRARY_SELECTORS: Selector[];
 }
 
 export function record(value: unknown): value is Record<string, unknown> {
@@ -80,6 +80,7 @@ export function readTabRequest(input: unknown): TabRequest | undefined {
       return {type, settings, path, tracked, embedded};
     }
     case 'POM_HIGHLIGHT':
+    case 'POM_LIBRARY_SELECTORS':
       if (typeof input.id === 'string') return {type, id: input.id};
       return;
     case 'POM_RUNTIME_RELEASE':
@@ -100,10 +101,6 @@ export function readTabRequest(input: unknown): TabRequest | undefined {
       if (Array.isArray(input.locators) && input.locators.length <= 100 && input.locators.every(validLocator) &&
         (highlight === undefined || typeof highlight === 'boolean')) return {type, documentKey, locators: input.locators, highlight};
       return;
-    case 'POM_WORKFLOW_MATCH':
-      if (!Array.isArray(input.steps) || input.steps.length > workflowLimit) return;
-      try {return {type, documentKey, steps: input.steps.map((step: unknown) => readRecordedStep(step))};}
-      catch {return;}
     case 'POM_COMPONENT_HIGHLIGHT':
       if (references(input.references)) return {type, documentKey, references: input.references};
       return;

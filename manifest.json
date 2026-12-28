@@ -4,12 +4,12 @@
   "version": "1.0.0",
   "version_name": "1.0.0 Release Candidate 1",
   "minimum_chrome_version": "116",
-  "description": "Inspect web pages and export Python Playwright page objects and pytest projects.",
+  "description": "Record browser tests, manage them with shared pages and flows, and export pytest and Playwright Python.",
   "icons": {"16": "icon16.png", "32": "icon32.png", "48": "icon48.png", "128": "icon128.png"},
   "permissions": ["activeTab", "scripting", "sidePanel", "tabs", "storage", "unlimitedStorage"],
   "optional_permissions": ["webNavigation"],
   "optional_host_permissions": ["http://*/*", "https://*/*"],
-  "action": {"default_title": "Open Page Object Generator"},
+  "action": {"default_title": "Open the test library panel"},
   "background": {"service_worker": "background.js"},
   "side_panel": {"default_path": "sidepanel.html"}
 }

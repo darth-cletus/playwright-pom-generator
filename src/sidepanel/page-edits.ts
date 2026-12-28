@@ -1,16 +1,5 @@
 import type {LocatorSettings} from '../core/locator';
-import type {PageModel} from '../core/model';
 import {messageOf} from './messages';
-
-export function renamePage(className: string) {
-  return (current: PageModel | null) => current && {...current, className};
-}
-
-export function selectElements(selected: boolean) {
-  return (current: PageModel | null) => current && {
-    ...current, elements: current.elements.map(element => ({...element, selected})),
-  };
-}
 
 export const settingsKey = 'locatorSettings';
 

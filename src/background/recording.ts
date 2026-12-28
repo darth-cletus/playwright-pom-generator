@@ -29,7 +29,7 @@ async function sites(): Promise<string[]> {
 async function badge(recording: Recording | null): Promise<void> {
   await chrome.action.setBadgeText({text: recording ? 'REC' : ''});
   if (recording) await chrome.action.setBadgeBackgroundColor({color: '#A6300F'});
-  await chrome.action.setTitle({title: recording ? `Recording: ${recording.testName}` : 'Open Page Object Generator'});
+  await chrome.action.setTitle({title: recording ? `Recording: ${recording.testName}` : 'Open the test library panel'});
 }
 
 /** Tell the recorder in the tab whether to record, and what to record. */

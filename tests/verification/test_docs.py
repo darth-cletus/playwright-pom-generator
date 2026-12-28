@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 from scripts.check_docs import check_links, register_errors
@@ -72,3 +73,35 @@ def test_backlog_view_and_bad_separators(tmp_path):
         )
     )
     assert list(check_links(tmp_path, {Path("index.md"): "X.8?X.10"}))
+
+
+def test_removed_files_are_history_only_in_historical_records(tmp_path):
+    manifest = tmp_path / "docs/redesign/removed-at-switch-over.json"
+    manifest.parent.mkdir(parents=True)
+    manifest.write_text(json.dumps({"paths": ["src/old.ts", "src/back.ts"]}))
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src/back.ts").write_text("restored")
+    texts = {
+        Path("docs/milestones/m1/report.md"): "[old](../../../src/old.ts)",
+        Path("docs/current.md"): "[old](../src/old.ts)",
+    }
+    issues = list(check_links(tmp_path, texts))
+    assert any("lists src/back.ts, which exists" in issue for issue in issues)
+    assert any("current.md:1 missing" in issue for issue in issues)
+    assert not any("report.md" in issue for issue in issues)
+    row = {
+        "id": "A-1",
+        "requirement": "Check",
+        "status": "Superseded",
+        "source": ["src/old.ts:4"],
+    }
+    assert (
+        list(register_errors(tmp_path, "requirements-traceability", [row], "A-1")) == []
+    )
+    gone = {**row, "source": ["src/never.ts:1"]}
+    assert any(
+        "missing source" in error
+        for error in register_errors(
+            tmp_path, "requirements-traceability", [gone], "A-1"
+        )
+    )

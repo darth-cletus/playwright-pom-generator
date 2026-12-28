@@ -36,10 +36,15 @@ const css = `
 .recorder code { font: 13px "IBM Plex Mono", ui-monospace, Consolas, monospace; }
 .recorder .footer { margin-top: auto; display: flex; gap: 8px; }
 .recorder .footer .primary { flex: 1; }
+.recorder details > summary { cursor: pointer; font-weight: 600; min-height: 32px; }
+.recorder article { border: 1px solid #d5dce3; border-radius: 8px; padding: 12px; margin: 8px 0; display: flex; flex-direction: column; gap: 6px; }
+.recorder small { display: block; overflow-wrap: anywhere; color: #536170; }
+.recorder .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 `;
 
-function Shell({children}: {children: ReactNode}) {
-  return <main className="recorder" aria-label="Recorder"><style>{css}</style>{children}</main>;
+/** The side panel's frame and styles, shared by the recorder and the panel's home. */
+export function Shell({children, label = 'Recorder'}: {children: ReactNode; label?: string}) {
+  return <main className="recorder" aria-label={label}><style>{css}</style>{children}</main>;
 }
 
 /** Shows the recorder in place of the side panel while this window has a recording. */

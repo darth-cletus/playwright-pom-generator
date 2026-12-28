@@ -27,7 +27,8 @@ const examples: {[K in keyof TabReplies]: [Extract<TabRequest, {type: K}>, TabRe
   POM_FRAME_ANNOUNCE: [{type: 'POM_FRAME_ANNOUNCE', ...frame}, true, 'true'],
   POM_HIGHLIGHT: [{type: 'POM_HIGHLIGHT', id: referenceId}, {ok: false}, {ok: 1}],
   POM_IMPORTED_CHECK: [{type: 'POM_IMPORTED_CHECK', documentKey, locators: [locator]}, [0], [-1]],
-  POM_WORKFLOW_MATCH: [{type: 'POM_WORKFLOW_MATCH', documentKey, steps: [{action: 'navigation'}]}, [null], ['other:1']],
+  POM_LIBRARY_SELECTORS: [{type: 'POM_LIBRARY_SELECTORS', id: referenceId}, [{by: 'role', role: 'button', value: 'Add to cart'}, {by: 'test_id', value: 'add'}],
+    [{by: 'script', value: 'alert(1)'}]],
   POM_COMPONENT_DISCOVER: [{type: 'POM_COMPONENT_DISCOVER', documentKey, settings}, [definition], [{...definition, members: [{}]}]],
   POM_COMPONENT_DEFINE: [{type: 'POM_COMPONENT_DEFINE', documentKey, settings, references: [referenceId]}, definition,
     {...definition, instances: []}],
@@ -57,18 +58,19 @@ it('rejects malformed requests before dispatch', () => {
     {type: 'POM_RUNTIME_MARK', documentKey, shared: {attribute: 'id'}},
     {type: 'POM_FRAME_ANNOUNCE', ...frame, origin: 'https://example.test/path'},
     {type: 'POM_WORKFLOW_MATCH', documentKey, steps: [{action: 'click'}]},
+    {type: 'POM_LIBRARY_SELECTORS', id: 3},
     {type: 'POM_IMPORTED_CHECK', documentKey, locators: [{strategy: 'role', role: ['button'], name: 'Go'}]},
   ]) expect(readTabRequest(input)).toBeUndefined();
 });
 
 it('preserves live references and rejects unsafe scan data before merging', () => {
   const request = examples.POM_SCAN[0];
-  const live = {...page, application: {route: page.url, stateLabel: 'Login'}, contexts: [{path, state: 'accessible'}]};
+  const live = {...page, contexts: [{path, state: 'accessible'}]};
   expect(readTabReply(request, live)).toEqual(live);
   for (const patch of [{elements: [row, row]}, {elements: [{...row, value: 'unexpected'}]}, {elements: [{...row, referenceId: 'other:1'}]},
     {elements: [{...row, candidates: [{...candidate, runtime: {freshness: 'current'}}]}]},
     {elements: [{...row, candidates: [{...candidate, locator: {strategy: 'script'}}]}]},
-    {generation: {}}, {contexts: [{path: [{}], state: 'accessible'}]}, {staleIds: [referenceId]}]) {
+    {generation: {}}, {application: {route: page.url, stateLabel: 'Login'}}, {contexts: [{path: [{}], state: 'accessible'}]}, {staleIds: [referenceId]}]) {
     expect(() => readTabReply(request, {...page, ...patch})).toThrow();
   }
 });

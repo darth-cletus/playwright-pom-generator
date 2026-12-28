@@ -1,5 +1,4 @@
-import {frameNonce, readTabRequest, type TabReplies, type TabRequest} from '../core/messages';
-import {required} from '../core/required';
+import {readTabRequest, type TabReplies, type TabRequest} from '../core/messages';
 import {inspectorPort, readSettings, type InspectorEvent} from '../core/inspector';
 import {defaultSettings} from '../core/locator';
 import {ElementCollection} from './elements';
@@ -12,25 +11,20 @@ import {ApplicationLifecycle} from './lifecycle';
 import {LiveDiscovery} from './live-discovery';
 import {announceFrame, correlateFrame} from './frame-bridge';
 import {createDomMatcher} from './validation';
-import {Recorder} from './recorder';
-import {recordingPort, recordingRoute, recordingToken, type RecordingCommand} from '../core/workflow';
+import {firstMatch, selectorsFor} from './library-selectors';
 
 function install() {
   const collection = new ElementCollection();
   const highlights = new Highlights();
   const lifecycle = new ApplicationLifecycle(collection.documentKey);
   const runtime = new RuntimeCorrelation(collection, lifecycle);
-  let recording: {port: chrome.runtime.Port; recorder: Recorder; dispose: () => void} | undefined;
   window.addEventListener('pagehide', event => {
-    recording?.recorder.finish();
-    recording?.dispose();
     runtime.close();
     if (!event.persisted) lifecycle.close();
   });
   let active: {port: chrome.runtime.Port; inspector: Inspector} | undefined;
   lifecycle.onNavigation(() => {
     active?.inspector.stop('The application navigated. Start inspection again.');
-    recording?.recorder.navigation();
   });
   let live: {port: chrome.runtime.Port; discovery: LiveDiscovery} | undefined;
   function references(values: string[]): Element[] | undefined {
@@ -56,21 +50,19 @@ function install() {
       case 'POM_SCAN': {
         const page = collection.scan(message.settings ?? defaultSettings, message.embedded ? 500 : undefined, message.path);
         const staleIds = message.tracked?.filter(id => id.startsWith(collection.documentKey + ':') && !collection.get(id)) ?? [];
-        const route = recordingRoute(page.url);
-        const stateLabel = recordingToken(document.documentElement.getAttribute('data-pom-page'));
-        reply(message, {...page, documentKey: collection.documentKey, staleIds, ...(route && stateLabel ? {application: {route, stateLabel}} : {})});
+        reply(message, {...page, documentKey: collection.documentKey, staleIds});
         break;
       }
-      case 'POM_WORKFLOW_MATCH': {
-        if (sender.id !== chrome.runtime.id) return;
-        try {
-          const match = createDomMatcher(document);
-          reply(message, message.steps.map(({locator}) => {
-            if (!locator) return null;
-            const nodes = match(locator);
-            return nodes.length === 1 ? collection.id(required(nodes[0])) : null;
-          }));
-        } catch {reply(message, null);}
+      case 'POM_LIBRARY_SELECTORS': {
+        // Selectors in the library's order (RECORDER.md), the same ones the recorder stores. Elements inside
+        // frames or shadow roots have no form in the library yet, so they get none.
+        const target = collection.get(message.id);
+        if (!target || target.ownerDocument !== document || target.getRootNode() !== document) {
+          reply(message, []);
+          break;
+        }
+        const selectors = selectorsFor(target);
+        reply(message, firstMatch(selectors) === target ? selectors : []);
         break;
       }
       case 'POM_IMPORTED_CHECK': {
@@ -130,42 +122,6 @@ function install() {
 
   chrome.runtime.onConnect.addListener(port => {
     if (port.sender?.id && port.sender.id !== chrome.runtime.id) return;
-    if (port.name === recordingPort) {
-      let session = '';
-      port.onMessage.addListener((command: RecordingCommand) => {
-        if (command?.version !== 1 || !frameNonce(command.session)) return;
-        if (command.type === 'start' && !session) {
-          recording?.recorder.stop();
-          recording?.dispose();
-          active?.inspector.stop('Inspection stopped while recording.');
-          session = command.session;
-          const recorder = new Recorder(event => {
-            try {port.postMessage({...event, version: 1, session});}
-            catch {recorder.stop();}
-          }, command.discovery === true);
-          const unsubscribe = lifecycle.subscribe(batch => recorder.changed(!!batch.contextsChanged));
-          recording = {port, recorder, dispose: () => {
-            unsubscribe();
-            if (recording?.port === port) recording = undefined;
-          }};
-          recorder.start(command.paused === true);
-        } else if (recording?.port === port && session === command.session) {
-          const {recorder, dispose} = recording;
-          if (command.type === 'pause') recorder.pause();
-          if (command.type === 'resume') recorder.resume();
-          if (command.type === 'assert') recorder.assertion();
-          if (command.type === 'stop') {recorder.finish(); dispose();}
-        }
-      });
-      port.onDisconnect.addListener(() => {
-        if (recording?.port === port) {
-          const {recorder, dispose} = recording;
-          dispose();
-          recorder.stop();
-        }
-      });
-      return;
-    }
     if (port.name === lifecyclePort) {
       let session: string | undefined;
       port.onMessage.addListener((message: LiveCommand) => {
@@ -198,7 +154,6 @@ function install() {
       return;
     }
     if (port.name !== inspectorPort) return;
-    if (recording) {port.disconnect(); return;}
     if (active) {
       active.inspector.stop('Inspection moved to another panel.');
       active.port.disconnect();

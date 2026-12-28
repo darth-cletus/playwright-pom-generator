@@ -1,5 +1,7 @@
 # Playwright runtime validation companion
 
+> **Hidden for now.** Since the redesign switch-over the extension's side panel no longer pairs with the companion; live locator checks return when the project format describes them. The companion package and its tests are kept and still run on their own.
+
 The v1.0 release candidates use protocol v1. Use Python 3.11 or newer and a compatible Chromium browser. For wheel installation and rollback, see the [release installation guide](../docs/release/installation.md).
 
 ## Windows PowerShell

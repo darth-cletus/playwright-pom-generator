@@ -228,4 +228,49 @@ describe('recorder for the new library', {timeout: 120_000}, () => {
     await editor.close();
     await tab.close();
   });
+  it('adds a found element to a shared page from the side panel and records a new test on the current tab', async () => {
+    const tab = await open(`${site}/`);
+    const panel = await openPanel(app);
+    await tab.bringToFront();
+    await panel.getByRole('heading', {name: 'Test library', level: 1}).waitFor();
+    expect(await panel.getByLabel('Project').locator('option:checked').innerText()).toBe('Mini shop');
+    const found = panel.getByRole('region', {name: 'Find elements'});
+    await found.getByRole('button', {name: 'Scan active page'}).click();
+    const row = (name: string) => found.locator('> article').filter({has: panel.locator(`strong:text-is("${name}")`)});
+    await row('Sign in').waitFor();
+
+    // A known element is offered instead of a copy (C1).
+    await row('Cart').getByRole('button', {name: 'Add to library'}).click();
+    await row('Cart').getByText('Already on Home page as Cart link.').waitFor();
+    await row('Cart').getByRole('button', {name: 'Cancel'}).click();
+
+    const signIn = row('Sign in');
+    await signIn.getByRole('button', {name: 'Add to library'}).click();
+    const form = signIn.getByRole('group', {name: 'Add Sign in to the library'});
+    expect(await form.getByLabel('Page').locator('option:checked').innerText()).toBe('Home page');
+    expect(await form.getByLabel('Element name').inputValue()).toBe('Sign in link');
+    expect(await form.getByText(/^Found by /).innerText()).toBe('Found by Link named \u201cSign in\u201d, then Text \u201cSign in\u201d');
+    await form.getByRole('button', {name: 'Add element'}).click();
+    await expect.poll(async () => {
+      const library = JSON.parse(await stored(app)) as Record<string, {project?: {pages: {id: string; elements: {id: string; selectors: unknown[]}[]}[]}}>;
+      const project = Object.values(library).find((entry) => entry.project?.pages)?.project;
+      return project?.pages.find((page) => page.id === 'home_page')?.elements.find((element) => element.id === 'sign_in_link')?.selectors;
+    }).toEqual([{by: 'role', role: 'link', value: 'Sign in'}, {by: 'text', value: 'Sign in'}]);
+
+    const record = panel.getByRole('region', {name: 'Record a test'});
+    await record.getByLabel('Test name').fill('Browse the shop');
+    expect(await record.getByLabel('Suite').locator('option:checked').innerText()).toBe('Shop');
+    await record.getByRole('button', {name: 'Start recording'}).click();
+    await panel.getByRole('heading', {name: 'Recording: Browse the shop'}).waitFor();
+    await expect.poll(() => stepTexts(panel)).toEqual(['Open Home page']);
+    await expect.poll(() => badge(app)).toBe('REC');
+    await tab.getByRole('link', {name: 'Sign in'}).click();
+    await expect.poll(() => stepTexts(panel)).toEqual(['Open Home page', 'Click Home page \u203a Sign in link']);
+    await panel.getByRole('button', {name: 'Discard', exact: true}).click();
+    await panel.getByRole('button', {name: 'Discard 2 steps'}).click();
+    await panel.getByRole('heading', {name: 'Test library', level: 1}).waitFor();
+    await expect.poll(() => badge(app)).toBe('');
+    await panel.close();
+    await tab.close();
+  });
 });

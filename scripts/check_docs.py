@@ -36,6 +36,9 @@ HISTORICAL = {
         "tests/test-drafts/legacy-library.json",
     ): "tests/test-drafts/project-library.json"
 }
+# Files removed at the redesign switch-over. Historical records may still name them.
+REMOVED_MANIFEST = Path("docs/redesign/removed-at-switch-over.json")
+HISTORICAL_DOCS = Path("docs/milestones")
 EXCLUDE = {
     ".git",
     ".venv",
@@ -122,8 +125,24 @@ def relative(base, value):
     return Path(*parts)
 
 
+@lru_cache(maxsize=None)
+def removed(root):
+    """Paths removed at switch-over. A listed path that exists again is an error, not history."""
+    manifest = root / REMOVED_MANIFEST
+    if not manifest.exists():
+        return frozenset()
+    return frozenset(json.loads(manifest.read_bytes())["paths"])
+
+
+def historical(root, path):
+    return path.as_posix() in removed(root) and not (root / path).exists()
+
+
 def check_links(root, texts):
     headings = {p.as_posix(): anchors(text) for p, text in texts.items()}
+    for path in sorted(removed(root)):
+        if (root / path).exists():
+            yield f"{REMOVED_MANIFEST} lists {path}, which exists"
     checked = {}
     for path, text in texts.items():
         for number, line in prose(text):
@@ -152,6 +171,12 @@ def check_links(root, texts):
                 if key not in checked:
                     checked[key] = bool(key) and exact(root, key)
                 if not checked[key]:
+                    if (
+                        HISTORICAL_DOCS in path.parents
+                        and target is not None
+                        and historical(root, target)
+                    ):
+                        continue
                     yield f"{where} missing or wrong case {ref}"
                 elif (
                     url.fragment
@@ -187,7 +212,7 @@ def register_errors(root, name, rows, view):
                 if (
                     path.is_absolute()
                     or ".." in path.parts
-                    or not exact(root, path.as_posix())
+                    or not (exact(root, path.as_posix()) or historical(root, path))
                 ):
                     yield f"{key} missing source {path}"
 

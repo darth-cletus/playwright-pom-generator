@@ -2,13 +2,13 @@
 
 For documentation changes, follow [engineering ownership](docs/engineering/README.md), preserve historical evidence and run `python scripts/check_docs.py` plus the processor suite.
 
-Playwright Page Object Generator is a local Chromium Manifest V3 extension. It scans the active page and generates synchronous or asynchronous Python Playwright page objects.
+The Playwright test library is a local Chromium Manifest V3 extension for one person. It records browser tests, manages them with shared pages, elements and flows, and exports one pytest and Playwright Python project.
 
 ## Redesign
 
-The product is being rebuilt as a single-user tool that records browser tests, manages them with shared pages and flows, and exports pytest and Playwright Python. The target design is in [docs/redesign](docs/redesign/README.md), progress is in the [redesign plan](docs/redesign/PLAN.md), and the rules are in [decision 0016](docs/decisions/0016-redesign-project-library.md). The new product is built next to the schema 3 product and replaces it at switch-over (stage 6). Until then, the rules below that name the schema 3 product still apply to it.
+The target design is in [docs/redesign](docs/redesign/README.md), progress is in the [redesign plan](docs/redesign/PLAN.md), and the rules are in [decision 0016](docs/decisions/0016-redesign-project-library.md). The new product replaced the schema 3 product at the switch-over (stage 6). The removed files are listed in `docs/redesign/removed-at-switch-over.json`; historical records may still name them.
 
-- New library code lives in its own modules, uses its own storage key, never reads `pom.projects.v1` and never imports `src/core/project.ts`, `src/core/test-draft.ts` or `src/application/projects.ts`. Old projects are not migrated or supported.
+- The library uses its own storage keys and never reads `pom.projects.v1`. Old projects are not migrated or supported. Do not bring back the removed schema 3 modules, generation profiles, asynchronous output or the standalone suite.
 - Tests and flows refer to shared elements and flows by ID. Never store copies of selectors in steps.
 - One exporter produces all Python, including previews, in one synchronous format. `docs/redesign/contract/expected-export` is the golden output. Change the schema, exporter and contract tests together when the contract must change.
 - Every variable value, `base_url` included, is an environment-variable reference. The product never stores or exports real values. Data-table cells are plain values, and secrets belong in variables.
@@ -27,28 +27,25 @@ The product is being rebuilt as a single-user tool that records browser tests, m
 
 ## Code map
 
-- `src/background/index.ts` configures the toolbar action to open the side panel.
-- `src/content/index.ts` installs browser messaging. `elements.ts` shares discovery and identity across scans and picks. `inspector.ts` owns the inspection lifecycle, and `highlight.ts` renders isolated overlays.
-- `src/core/locator.ts` and `src/core/model.ts` define the serializable model. `src/core/scoring.ts` ranks candidates and `src/core/python.ts` emits Python code.
-- `src/sidepanel/index.tsx` owns scanning, permission prompts, selection, preview, and export. `manifest.json` declares extension capabilities.
+- `src/core/library/` holds the project model, reader, checks, edits, versions, usage, the recording model and the one exporter (`export.ts`). It imports nothing from the rest of the product.
+- `src/application/library.ts` and `src/infrastructure/library.ts` store projects under `pom.library.v1` with revision checks and a Web Lock. `src/app/` is the test library page (`app.html`).
+- `src/background/recording.ts` owns a recording and the REC badge. `src/content/library-recorder.ts` (bundled as `recorder.js`) is the page script, and `src/content/library-selectors.ts` chooses selectors in the RECORDER.md order. `src/recorder/panel.tsx` is the recorder in the side panel.
+- `src/sidepanel/` is the side panel's home and element finder: scan, inspector, live discovery, browsing contexts and Add to library. `src/content/index.ts` installs page messaging; `elements.ts` shares discovery and identity across scans and picks, `inspector.ts` owns the inspection lifecycle and `highlight.ts` renders isolated overlays. `src/core/locator.ts`, `model.ts` and `scoring.ts` describe and rank scan candidates.
+- `manifest.json` declares extension capabilities.
 
-## Changes to scanning and generation
+## Changes to scanning, recording and export
 
 - Keep scanning user-initiated. Use temporary `activeTab` access when available and request optional access for the selected site from an explicit click.
-- Keep page data local. Collect no cookies or tokens. The schema 3 recorder and scanner collect no input values. The redesign recorder may store typed values from ordinary fields, never passwords.
+- Keep page data local. Collect no cookies or tokens. The scanner collects no input values. The recorder may store typed values from ordinary fields, never passwords: `isSecretField` in `library-selectors.ts` and `looksSecret` in the recording model decide what counts as a password, and both are tested.
 - For changes to scanning or permissions, check the unpacked extension against the login fixture. Exercise the toolbar path and test both approving and declining the optional site prompt when relevant.
-- For changes to generated Python, check identifier collisions and locator uniqueness with the existing generator tests.
+- For changes to the exporter, keep `tests/library-export.test.ts` byte-identical to the golden export and check identifier collisions. For changes to selectors, keep `tests/browser/library-selectors.browser.ts` passing on the mock shop and fixtures.
 - Exercise repeated cards, event suppression and restoration, document changes, and detached nodes in `tests/browser/inspector.browser.ts` when changing inspector behavior.
-- Keep the companion loopback-only. Validate the exact extension origin and bearer secret, dispatch structured locators through the allowlist, and keep marker values and pairing secrets out of exported models.
-- Use the shared locator engine for component roots and members. When extending structured locator operations, update the TypeScript matcher and generator, the Python companion dispatcher, and the scoped Playwright tests together.
+- The companion, repeated components and document checks are hidden until the contract describes them; keep their code and tests working. Keep the companion loopback-only. Validate the exact extension origin and bearer secret, dispatch structured locators through the allowlist, and keep marker values and pairing secrets out of exported models.
+- Use the shared locator engine for component roots and members. When extending structured locator operations, update the TypeScript matcher, the Python companion dispatcher, and the scoped Playwright tests together.
 - Route live discovery and Playwright invalidation through the document lifecycle in `src/content/lifecycle.ts`. Keep panel edits independent of observation messages and test dynamic changes against `fixtures/dynamic.html`.
 - Extend [browsing context paths](docs/decisions/0004-scoped-browsing-contexts.md) through the structured locator contract. Keep authorized frame injection document-scoped and keep live document references out of scoped exports.
-- Keep Python import static. Bind source transformations to exact revisions and preserve bytes outside approved expression spans. [Source review decision](docs/decisions/0005-static-source-review.md)
-- In the schema 3 product, use the same typed generation pipeline for preview, single files and packages. Keep profile and template data declarative. The redesign removes profiles and async output at switch-over. [Generation profiles decision](docs/decisions/0006-generation-profiles.md)
-- Keep the schema 3 recorder's capture value-blind. Validate targets before the recording port sends them and lower reviewed workflows through the shared Python renderer. [Recording design](docs/decisions/0007-workflow-recording.md)
-- Keep pytest model values as environment references. Exercise generated schema 3 sync and async projects with synthetic fixtures. Treat pytest collection as Python execution when evaluating future integrations. [Pytest generation design](docs/decisions/0008-pytest-generation.md)
 - Keep execution results, run history and artifact retention external to the extension. Verify generated pytest reporting through standard external JUnit XML. [Authoring and execution boundary](docs/milestones/pom-014/authoring-execution-boundary.md)
-- Keep document processing in the exported worker and keep raw values and filenames out of diagnostics. Run `python -m pytest companion tests/pdf tests/xlsx` for Python verification. [PDF decision](docs/decisions/0011-structured-pdf-validation.md) [XLSX decision](docs/decisions/0012-structured-xlsx-validation.md)
+- Keep document processing (hidden) in the exported worker and keep raw values and filenames out of diagnostics. Run `python -m pytest companion tests/pdf tests/xlsx` for Python verification. [PDF decision](docs/decisions/0011-structured-pdf-validation.md) [XLSX decision](docs/decisions/0012-structured-xlsx-validation.md)
 - Outside redesign stages, build candidates with `python scripts/release.py prepare` from a clean commit after installing the pinned release build tools. Exercise the extracted ZIP with `POM_EXTENSION_DIR` and retain the exact artifacts under test. [Release readiness](docs/release/readiness.md)
 
 See [architecture](docs/architecture.md) for model and validation details and [current state](docs/current-state.md) for the verification snapshot.

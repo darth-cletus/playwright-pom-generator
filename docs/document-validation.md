@@ -1,6 +1,6 @@
 # Document validation guide
 
-These examples use the standalone pytest suite controls. For schema-v3 projects, follow the [project walkthrough](guides.md) and [ordered execution contract](project-contracts.md#generation-and-execution). Project operations can interleave downloads and checks. Keep actual expected values in the external runner.
+Download and document checks are hidden since the redesign switch-over, until the project format describes them ([project contracts](project-contracts.md#export)). The controls below belonged to the removed standalone pytest suite. The profiles and Python runtimes they describe are kept, and the runtimes can still check an explicitly selected local file. Keep actual expected values in the external runner.
 
 ## Use a PDF profile
 

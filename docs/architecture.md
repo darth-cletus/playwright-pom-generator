@@ -1,45 +1,39 @@
 # Extension architecture
 
-## Project authoring path
+## Test library path
 
-The content script observes an authorized page. The side panel stages targets and test edits. The project application validates references under a revision check and persists one library envelope. Generation derives an ordered plan and a shared page mapping from committed definitions. The external Python invocation owns values and artifacts.
+The test library page (`app.html`, `src/app`) edits projects through the library application (`src/application/library.ts`), which applies pure edits from `src/core/library` under a revision check and a Web Lock. Recording runs in the background worker (`src/background/recording.ts`), which injects the page script on allowed sites and keeps every step in storage. The side panel shows the recorder while a recording runs, and otherwise opens the library, starts a recording on the current tab and finds elements on the page. One exporter (`src/core/library/export.ts`) writes all Python. Exported tests run outside the extension.
 
-Read the [maintained project contracts](project-contracts.md) for ownership, recovery and lowering, the [user guide](guides.md) for editor steps and the [decision log](milestones/pom-014/architecture-decisions.md) for rationale.
+Read the [maintained project contracts](project-contracts.md) for the model, versions and export, the [walkthrough](guides.md) for the steps a user takes and [decision 0016](decisions/0016-redesign-project-library.md) for the rules. Earlier decisions for the schema 3 product, such as [project authoring](decisions/0014-project-automation-authoring.md) and [project recording](decisions/0015-project-recording.md), are history.
 
 ## Extension building blocks
-
-Project recording extends the existing recorder and shared workflow generator with scoped document continuation and popup ownership. [Recording decision](decisions/0015-project-recording.md)
-
-The project catalog owns reusable automation definitions and assembles existing pytest models by reference at generation time. [Project authoring decision](decisions/0014-project-automation-authoring.md)
-
-Cross-document pytest cases compose reviewed download bindings and versioned extraction profiles. The exported Python workers exchange bounded typed records with a shared comparator. [Cross-document decision](decisions/0013-cross-document-validation.md)
 
 The content script orchestrates a scan of the top-level document. Discovery covers the existing native controls and content-editable elements, plus additional interactive ARIA roles such as switches, tabs, and menu items. Static headings, images, dialogs, and tables are available for role analysis and validation. The scan still focuses on interactive controls.
 
 1. `src/content/accessibility.ts` uses `dom-accessibility-api` for accessible names, implicit role defaults, and accessibility-tree visibility. It handles fallback ARIA roles, input list context, and table header/cell context. Native DOM label associations and ARIA references provide separate label candidates.
 2. `src/content/metadata.ts` derives the display label and interaction type. `src/content/candidates.ts` proposes native Playwright strategies and CSS selectors. Canonical strategy and argument keys remove duplicates. A full DOM-order CSS path is added only when other proposals have no unique target match.
 3. `src/content/validation.ts` resolves candidates against a scan-local DOM snapshot and caches query results and semantic indexes. The validator takes a structured locator and its intended element. A future validator can supply evidence with the `playwright` method.
-4. `src/core/scoring.ts` applies deterministic reliability heuristics. `src/core/python.ts` serializes approved locator arguments into Python calls. The JSON export retains structured data and the chosen candidate ID. The browser never evaluates generated Python.
+4. `src/core/scoring.ts` applies deterministic reliability heuristics to the candidates shown while inspecting. When a found element is added to the library, the page computes its selectors with `src/content/library-selectors.ts`, the same code the recorder uses, in the RECORDER.md order. The browser never evaluates generated Python.
 
 ## Candidate model and ranking
 
 Each candidate has a canonical ID, a discriminated strategy with literal arguments, a basis, a score, explanations, warnings, and validation evidence. Evidence records the method, status, and when available the count and whether the target is among the matches. Current locators are scoped to the scanned document.
 
-Default base scores are 100 for the configured test ID, 95 for alternative test attributes, role and name, or associated labels, 85 for stable IDs, 80 for placeholder or alt text, 75 for title or exact text, 70 for name, 65 for CSS combinations, 40 for classes, 35 for potentially dynamic values, and 5 for structural CSS. The score is a heuristic on a 0–100 scale. The scorer adjusts for configured test attribute priority, instability, selector complexity, long text, validation confidence, and match evidence. Warnings identify structural dependencies and text that may vary by language. Validation status ranks first, then score, then canonical ID. Only a unique target match is eligible for automatic selection or Python generation.
+Default base scores are 100 for the configured test ID, 95 for alternative test attributes, role and name, or associated labels, 85 for stable IDs, 80 for placeholder or alt text, 75 for title or exact text, 70 for name, 65 for CSS combinations, 40 for classes, 35 for potentially dynamic values, and 5 for structural CSS. The score is a heuristic on a 0–100 scale. The scorer adjusts for configured test attribute priority, instability, selector complexity, long text, validation confidence, and match evidence. Warnings identify structural dependencies and text that may vary by language. Validation status ranks first, then score, then canonical ID. Only a unique target match is eligible for automatic selection.
 
 UUIDs, framework-generated IDs, build hashes, CSS-in-JS patterns, and long opaque identifiers earn stability warnings and lower scores. Numbers alone are insufficient evidence. Manual choice is stored as `choice`; `null` means automatic. Version 0.1.0 JSON stored Python expressions and numeric indices. Version 0.2.0 exports structured locators and candidate IDs. The extension has no model import flow.
 
 ## Locator strategies and test IDs
 
-The generator supports `get_by_test_id`, `get_by_role` with an exact accessible name, `get_by_label`, `get_by_placeholder`, `get_by_text`, `get_by_alt_text`, `get_by_title`, and CSS `locator`. Strings are escaped as Python literals.
+The inspector proposes `get_by_test_id`, `get_by_role` with an exact accessible name, `get_by_label`, `get_by_placeholder`, `get_by_text`, `get_by_alt_text`, `get_by_title`, and CSS candidates. The library stores the contract's selector kinds: role and name, label, placeholder, test ID, text, CSS and XPath. It tries them in the RECORDER.md order, keeps the first that finds exactly one element, and keeps a backup, preferring a test ID. The exporter writes them as `get_by_*` calls joined with `or_()`.
 
-Default recognized attributes are `data-testid`, `data-test-id`, `data-test`, `data-qa`, `data-cy`, and `data-automation-id`. Settings store the priority order and the attribute the user's Playwright project has configured. Only that attribute produces a native test ID call. Generated Python includes a configuration reminder if it uses a nondefault attribute. Preferences are stored in `chrome.storage.local`.
+Default recognized attributes are `data-testid`, `data-test-id`, `data-test`, `data-qa`, `data-cy`, and `data-automation-id`. Settings store the priority order and the attribute the user's Playwright project has configured. Only that attribute produces a native test ID candidate. Library selectors read `data-testid`, Playwright's default. Preferences are stored in `chrome.storage.local`.
 
 ## Validation and privacy
 
 - **Exact DOM CSS** uses `querySelectorAll` in the scanned document.
 - **Browser approximation** uses locally indexed roles, names, labels, and exact strings. Test ID matching uses a DOM attribute lookup and assumes the chosen Playwright configuration.
-- **Playwright runtime** records evidence produced by the optional Python companion. Integration tests compare fixture candidates to actual locators and exercise generated Python.
+- **Playwright runtime** records evidence produced by the optional Python companion. Integration tests compare fixture candidates and library selectors to Playwright's own locators.
 - **Unvalidated** describes candidates for which match evidence is unavailable. The result model also distinguishes unique target, ambiguous, no match, wrong target, and validation error.
 
 Browser estimates can differ from Playwright for browser-specific accessibility behavior, deeply nested text, hidden references, malformed ARIA, pseudo-element text, and Playwright's handling of shadow DOM and frames. Locator evidence is a scan-time snapshot. The scanner omits text from editable areas and skips accessible-name sources that can derive from live embedded control values. Author-provided text and attributes can still contain sensitive data. It does not transmit page data or persist it to extension storage.
@@ -50,7 +44,7 @@ The side panel opens a direct, top-frame port scoped to the injected document wh
 
 `src/core/inspector.ts` defines commands and events. The content script validates the port and commands. The panel accepts replies from its current port and checks document identity on targets and selected rows. Commands cover start, stop, clear target, mode, navigation, selection, reference inspection, and tracked IDs. Existing scan and highlight requests use the same document element collection.
 
-`ElementCollection` assigns a document-scoped reference ID to a live DOM node. The WeakMap associates the node with its ID and the reverse map uses WeakRef. A distinct row ID identifies the entry in preview and JSON. The model keeps names, selection, ordering, and manual choices when the same reference is rescanned or picked. Replacement nodes get new references. Detached entries remain visible as stale and cannot generate Python while included. A different document starts a new collection when it is scanned or an element is picked. Locators never establish live identity.
+`ElementCollection` assigns a document-scoped reference ID to a live DOM node. The WeakMap associates the node with its ID and the reverse map uses WeakRef. A distinct row ID identifies the entry in preview and JSON. The model keeps names, selection, ordering, and manual choices when the same reference is rescanned or picked. Replacement nodes get new references. Detached entries remain visible as stale and cannot be highlighted or added to the library. A different document starts a new collection when it is scanned or an element is picked. Locators never establish live identity.
 
 Semantic inspection prefers the closest matching interactive or focusable ancestor and resolves labels to their associated control. Exact mode selects the real DOM target. Static targets use the same metadata, candidates, and validation as scanned controls and generate assertion locator attributes. Hierarchy navigation uses the surrounding DOM and returns to the original hovered element.
 
@@ -59,6 +53,8 @@ The overlay uses a fixed, pointer-transparent host with a closed shadow root. It
 Pointer events coalesce into one animation-frame update. Changed targets receive a lightweight outline and tooltip immediately. Locator generation waits 160 ms on hover, with fresh evidence at selection. Connected references are checked every 200 ms while active. Stop cancels delayed work, listeners, and overlays. Trusted primary pointer and mouse gestures are intercepted in the capture phase. Earlier window-capture handlers, browser UI, native controls that suppress events, and browser top-layer stacking can limit interception or rendering. Browser-side matching retains its existing approximation limits. Scoped inspection of iframe and shadow-tree internals remains future work.
 
 ## Optional Python Playwright validation
+
+Hidden since the switch-over: the side panel no longer pairs with the companion. The companion and the content-side correlation are kept for when live page checks return.
 
 The side panel sends versioned JSON to the paired loopback companion. The companion attaches Python Playwright to an operator-approved Chromium debugging port and reuses the connection. It resolves the advertised WebSocket using loopback HTTP without proxies or redirects, verifies its host and port, and uses Playwright's `no_defaults` mode to preserve browser settings such as download behavior. Disconnect drops the driver transport. The externally managed browser remains open. [Architecture decision](decisions/0001-local-playwright-companion.md)
 
@@ -82,6 +78,8 @@ The operating system user, the approved Chrome profile, and the executable servi
 
 ## Reusable components
 
+Hidden since the switch-over: the side panel no longer shows component definitions, and the contract has no component form. Discovery in the content script is kept.
+
 Component models export with `schemaVersion: 2`. Existing flat objects retain their shape and can be generated unversioned or as schema v1. Definitions own relative member candidates, optionality, nested links, user selection, and representative observations. Instances hold their own root locator candidates and optional semantic key. Collections declare an intentional multi-match locator. Model IDs remain stable within the current document. Browser references are opaque document-scoped strings. Loader and reconciliation against saved external page objects remain future work.
 
 Discovery examines up to 800 candidate boundaries and 60 member slots per root. It produces up to 12 proposals with evidence for up to 30 representative roots each. It compares repeated siblings in the same family and scores structural overlap. It requires a visible interactive member and preserves minor optional variations. Browser matching caches results and semantic indexes per root. A collection locator must match the full observed root set exactly, and its count can exceed the representative limit. Heading lookup is offered only after verifying distinct keys resolve to the sampled instances. Rechecking a manually supplied subset can require rediscovery to verify the full collection again.
@@ -97,30 +95,22 @@ The content lifecycle coordinates browser navigation and mutation revisions. Liv
 
 ## Browsing contexts
 
-Saved page objects use a separate review workspace. Static Python analysis and revision-bound byte edits run in the authenticated local companion. [Source analysis decision](decisions/0005-static-source-review.md)
+A browsing context is an ordered path of shadow hosts and iframe owners. The content observer and matcher walk accessible same-origin documents and open roots. Cross-origin access uses a targeted extension injection and an owner handshake. [Browsing context decision](decisions/0004-scoped-browsing-contexts.md) The contract cannot describe frames or shadow roots yet, so elements found there are not added to the library.
 
-A browsing context is an ordered path of shadow hosts and iframe owners. The content observer and matcher walk accessible same-origin documents and open roots. Cross-origin access uses a targeted extension injection and an owner handshake. [Browsing context decision](decisions/0004-scoped-browsing-contexts.md)
+## Python export
 
-## Configurable Python generation
+The exporter in `src/core/library/export.ts` turns a project into one synchronous pytest project: page classes, flow functions, one test module per suite, the environment-variable map and a README. The editor's previews call the same function. Its output for the contract's example project equals `docs/redesign/contract/expected-export` byte for byte. Generation profiles, asynchronous output and the standalone suite were removed at the switch-over.
 
-Generation resolves a profile and page overrides without browser dependencies. The same renderer lowers validated elements, component definitions and explicitly configured methods into a single file or a package. [Generation profiles decision](decisions/0006-generation-profiles.md)
+## Recording
 
-## Interaction recording
-
-A document-scoped port controls passive recording. A transport-safe workflow keeps ordered structural targets and explicit parameters. The panel owns review and lowers approved actions through the existing Python generation profiles. [Recording design](decisions/0007-workflow-recording.md)
-
-## Pytest generation
-
-Use [project contracts](project-contracts.md#generation-and-execution) for project exports. The following describes standalone portable suites.
-
-Suite schema v1 embeds reviewed workflow snapshots and lists environment variable names, markers, named variants, and expected results. The generator reuses the Python renderer for workflow methods and adds pytest wrappers, package metadata and an optional collection workflow. The side panel keeps authoring and export local. [Pytest generation decision](decisions/0008-pytest-generation.md)
+The background worker owns a recording: it injects `recorder.js` on allowed origins after each load, receives clicks, typing, checks and page changes, and saves the recording after every step. `src/core/library/recording.ts` recognizes pages by path and elements by their selectors, proposes new ones, and turns the recording into one library change. Password fields never send their value. [RECORDER.md](redesign/RECORDER.md)
 
 ## External execution and reporting
 
-The project application owns automation definitions and draft recovery. Run generated pytest externally and use standard JUnit XML for external reporting. [Authoring and execution boundary](milestones/pom-014/authoring-execution-boundary.md)
+Run exported tests with pytest outside the extension, and use standard JUnit XML for reporting. The extension keeps no run history. [Authoring and execution boundary](milestones/pom-014/authoring-execution-boundary.md)
 
 ## PDF validation
 
-The pytest generator embeds a versioned PDF profile and exports one Python runtime when a case requests document validation. The runtime sends bounded PDF bytes and expectations to a fixed local worker. It returns redacted diagnostics or counts and leaves project download ownership with the exported invocation. [PDF architecture decision](decisions/0011-structured-pdf-validation.md)
+Hidden since the switch-over, until the contract describes download checks. The Python runtimes in `src/core/*.py` and their tests are kept. When it was wired in, the pytest generator embedded a versioned PDF profile and exports one Python runtime when a case requests document validation. The runtime sends bounded PDF bytes and expectations to a fixed local worker. It returns redacted diagnostics or counts and leaves project download ownership with the exported invocation. [PDF architecture decision](decisions/0011-structured-pdf-validation.md)
 
 The XLSX adapter uses the same download harness, normalization, assertion comparison and worker transport. Its worker preflights the archive and XML before opening configured worksheet ranges in read-only mode. [XLSX architecture decision](decisions/0012-structured-xlsx-validation.md)

@@ -1,41 +1,33 @@
 # Project contracts
 
-This is the maintained overview for changes that cross the editor, application, storage and generated runtime. The [extension architecture](architecture.md) covers scanning, permissions, locator generation and standalone tools. The [decision log](milestones/pom-014/architecture-decisions.md) preserves the rationale. This page describes the schema 3 product. The redesign replaces it at switch-over under [decision 0016](decisions/0016-redesign-project-library.md).
+This is the maintained overview for changes that cross the test library, the recorder, storage and the Python export. The [extension architecture](architecture.md) covers scanning, permissions and locators. The redesign's target design is in the [redesign package](redesign/README.md), its rules in [decision 0016](decisions/0016-redesign-project-library.md), and its progress in the [redesign plan](redesign/PLAN.md). The schema 3 product this page used to describe was removed at the switch-over (stage 6). Old projects are not read, migrated or supported.
 
 ## Definitions and references
 
-The schema-v3 library owns projects. A project owns pages, elements, tests, reusable workflows, datasets and suites. Nested IDs are meaningful inside that project. Backup import creates a new owner and preserves valid nested references. Validate using readLibrary and readProject in [project.ts](../src/core/project.ts). Reject unsupported versions without writing replacements.
+A project follows the [contract schema](redesign/contract/project.schema.json): environments, variables, data tables, pages with elements, flows, suites and tests. The [model](../src/core/library/types.ts), [reader](../src/core/library/parse.ts) and [checks](../src/core/library/validate.ts) live in `src/core/library` and import nothing from the rest of the product.
 
-Tests own ordered sequences. A direct action does not require a reusable workflow. An invocation's sequence entry distinguishes it from another use of the same workflow. A producer reference must identify a preceding occurrence inside the correct case. Renaming a display label must leave the binding intact. Dataset columns, variants and parameters have stable identities. Store environment references and resolve their values externally. [Dependency rules](milestones/pom-014/x2d-dependency-contract.md)
+- Tests and flows refer to pages, elements and flows by ID. Steps never hold copies of selectors, so changing a shared element changes every test that uses it. [Usage](../src/core/library/usage.ts) answers which tests use what.
+- Every variable value, `base_url` included, is an environment-variable name per environment. The product stores and exports no real values. Data-table cells are plain values; secrets belong in variables.
+- A typed password is never stored. The recorder asks which variable or generated value the field stands for (R5).
 
-## Editing, capture and shared Pages
+## Editing, versions and storage
 
-The [test editor](../src/sidepanel/test-editor.tsx) stages edits in a test-owned draft. Use [draft operations](../src/core/test-draft.ts) to insert, move, remove or explicitly rebind steps. Review dependent checks before replacing a source. A proposed test, page or element stays unpublished until commit. The shared Pages workspace maintains existing targets. Use affectedTests to identify consumers. Block dependent deletion or require explicit repair. A missing reference must never silently bind by position or name.
+[Edits](../src/core/library/edits.ts) are pure functions from one project to the next. The [library application](../src/application/library.ts) applies them to storage through the [Chrome adapter](../src/infrastructure/library.ts): one key per project under `pom.library.v1`, a Web Lock around each write and a revision check against concurrent changes.
 
-Capture is user-initiated and value-blind. The content script observes authorized documents. The panel owns the recording interaction. Review ambiguous discoveries against route, scope and target evidence. The checkpoint stores validated accepted steps. Live ports, document handles and input values do not belong in backups. A separate session-scoped recorder checkpoint does not guarantee browser-restart recovery. [Discovery](milestones/pom-014/discovery-and-reuse-design.md) and [capture decisions](decisions/0015-project-recording.md)
+- Every change saves at once (E2). Editing a ready test starts a draft version; the export keeps using the last ready version until the draft is marked ready (E3). Archived tests are never exported.
+- Pages, flows and tests keep their earlier versions. Restoring one makes a new version and keeps the history.
+- A [backup](../src/core/library/backup.ts) is the project file itself. Import checks it with the same reader and refuses what it cannot read.
 
-## Recovery and conflicts
+## Recording
 
-[Project commands](../src/application/projects.ts) use the [storage adapter](../src/infrastructure/projects.ts). The local key pom.projects.v1 predates schema v3. An origin Web Lock serializes participating writers. Each command rereads current state and validates ownership and revision or checkpoint version before writing. The catalog revision is global, so independent concurrent changes can conflict. [Workspace refresh](../src/sidepanel/project-workspace.ts) rereads on invalidation and drops superseded reads.
+The [recording model](../src/core/library/recording.ts) turns page events into steps, recognizes known pages and elements, and proposes new ones. The [background worker](../src/background/recording.ts) keeps the recording in `pom.recording.v1` after every step (R3) and injects the [page script](../src/content/library-recorder.ts) only on sites the user allowed (R1, R2). The [side panel](../src/recorder/panel.tsx) shows the steps, asks for password values and saves the test with its new pages and elements in one change.
 
-| Boundary | Supported response |
-|---|---|
-| Acknowledged draft | Recover by project, test and draft ID. Keep the last accepted version. Unsaved form text can be lost. |
-| Stale edit | Inspect current dependencies. Rebase only where supported. Test, workflow and dataset changes can require review. |
-| Ready commit | One envelope publishes definitions, removes the checkpoint and adds a receipt. An identical retry can reconcile a retained receipt. |
-| Missing acknowledgement | Refresh first. Up to 64 receipts and 32 checkpoints are retained. Ordinary import has no commit receipt. |
-| Invalid history or unsupported payload | Preserve the record. Ambiguous checkpoint identities block writes. No automatic migration. |
-| Quota rejection | Reduce the change or free space before retrying. Preserve the acknowledged state. |
+[Selectors](../src/content/library-selectors.ts) follow the RECORDER.md order and keep the first that finds exactly one element, with a backup. The side panel's element finder uses the same selectors when a scanned element is added to a page.
 
-The [X.5 guarantee matrix](milestones/pom-014/x5-recovery.md#scenario-results-and-guarantee-matrix) distinguishes real browser restarts, fault injection and application checks. It does not establish power-loss durability or cross-device synchronization.
+## Export
 
-## Generation and execution
+[One exporter](../src/core/library/export.ts) writes all Python, including the previews in the editor. Its output for the contract's example project must equal [the golden export](redesign/contract/expected-export) byte for byte; `tests/library-export.test.ts` and CI check this. When the contract must change, change the schema, the exporter and the contract tests together.
 
-Recompute dependency membership, previews, names and packages from the validated definitions. In project.ts, lowerOrderedSuite produces the canonical operations and generateProject renders them for the selected profile. Both Python modes use the same ordered semantics. The standalone portable suite has a separate compatibility contract. Avoid reconstructing project execution through a terminal-only conversion.
+Download and document checks, the Python companion and repeated components are hidden until the contract describes them. Their runtime code and tests are kept: `src/core/*.py`, the PDF, XLSX and cross-document profiles, and the [companion](../companion/README.md).
 
-- **Page ownership.** Collect referenced page IDs for the export scope. Emit one class per identity with consistent imports and member names across tests. [Shared-page qualification](milestones/pom-014/x4d1-shared-page-generation.md)
-- **Runtime values.** Each dataset invocation resolves its own typed inputs and owns outputs. Preserve legitimate falsy values. Verify missing or incompatible bindings before use. [Value contract](milestones/pom-014/x4d-value-contract.md)
-- **Artifacts.** [Invocation](../src/core/invocation_runtime.py) acquires downloads against the active page. Later operations validate or compare the intended artifacts at their ordered boundaries. Stop subsequent actions on failure and clean temporary resources. [Consumer contract](milestones/pom-014/x4c-consumer-contract.md)
-- **External execution.** Generate through the shared renderer and [package writer](../src/core/python-package.ts). Keep resolved values, paths, execution results and run history outside authoring storage. [Execution boundary](milestones/pom-014/authoring-execution-boundary.md)
-
-Protect these contracts with project and draft tests, [recovery integration](../tests/browser/recovery.browser.ts), [shared-page integration](../tests/browser/shared-pages.browser.ts), Python runtime checks and intact sync and async archive executions.
+Protect these contracts with the library unit tests (`tests/library*.test.ts`), the [test library page checks](../tests/browser/app.browser.ts), the [recorder checks](../tests/browser/recorder.browser.ts) and the contract tests in `docs/redesign/contract`.
