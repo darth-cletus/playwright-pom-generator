@@ -209,3 +209,20 @@ export function deleteComponent(project: Project, kind: 'page' | 'flow', id: str
     ? done({...project, pages: project.pages.filter((page) => page.id !== id)})
     : done({...project, flows: project.flows.filter((flow) => flow.id !== id)});
 }
+
+/**
+ * The project as exported with another default environment. Variables without an entry for an
+ * environment mean "same as the default", so those entries are written out first and keep their meaning.
+ */
+export function withDefaultEnvironment(project: Project, env: string): Project {
+  const old = project.project.defaultEnvironment;
+  if (env === old) return project;
+  return {
+    ...project,
+    project: {...project.project, defaultEnvironment: env},
+    variables: project.variables.map((variable) => variable.kind !== 'env' ? variable : {
+      ...variable,
+      names: Object.fromEntries(project.environments.map((item) => [item.id, item.id in variable.names ? variable.names[item.id] ?? null : variable.names[old] ?? null])),
+    }),
+  };
+}

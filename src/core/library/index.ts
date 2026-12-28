@@ -9,6 +9,10 @@ export {className, exportProject, note, type ExportReport, type ExportResult, ty
 export {backupText, restoreBackup, type RestoreResult} from './backup';
 export {
   addComponent, addTest, deleteComponent, deleteTest, editFlow, editPage, editSettings, editTest, newProject, organizeTest,
-  repeatedTestIds, restoreComponentVersion, restoreTestVersion, setTestArchived, setTestStatus,
+  repeatedTestIds, restoreComponentVersion, restoreTestVersion, setTestArchived, setTestStatus, withDefaultEnvironment,
   type EditCode, type EditResult, type Settings,
 } from './edits';
+export {
+  countText, elementText, idFromName, pageClass, selectorText, stepLines, stepText, usageText, valueText,
+} from './describe';
+export {exportZip, parseCsv, tableFromCsv, type TableResult} from './files';

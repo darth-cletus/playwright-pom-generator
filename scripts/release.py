@@ -20,6 +20,9 @@ from zipfile import ZIP_DEFLATED, BadZipFile, ZipFile, ZipInfo
 ROOT = Path(__file__).resolve().parents[1]
 EXTENSION = "playwright-pom-generator"
 EXTENSION_FILES = {
+    "app.css",
+    "app.html",
+    "app.js",
     "background.js",
     "content.js",
     "sidepanel.js",

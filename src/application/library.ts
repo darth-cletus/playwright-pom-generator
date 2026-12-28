@@ -34,6 +34,8 @@ export interface OpenProject {
   revision: number;
   savedAt: string;
   project: Project;
+  /** When each page, flow and test last changed, keyed such as test:sign_in. */
+  changes: Record<string, string>;
 }
 
 type EditMeta = {session?: string; savedAt: string};
@@ -130,7 +132,8 @@ function readRecord(value: unknown): ProjectRecord {
 }
 
 function opened(key: string, record: ProjectRecord): OpenProject {
-  return {key, revision: record.revision, savedAt: record.savedAt, project: record.project};
+  const changes = Object.fromEntries(Object.entries(record.edits).map(([target, meta]) => [target, meta.savedAt]));
+  return {key, revision: record.revision, savedAt: record.savedAt, project: record.project, changes};
 }
 
 function editKey(command: LibraryCommand): string | null {

@@ -137,6 +137,10 @@ export function Projects({scan, observeLocators, workflow, download, recorder, r
         </select>
       </label>
       <div className="shell-meta">
+        <a href="app.html" target="_blank" rel="noreferrer" onClick={event => {
+          event.preventDefault();
+          void chrome.tabs.create({url: chrome.runtime.getURL('app.html')});
+        }}>Open the new test library</a>
         <span role="status">{persistence}</span>
         {project && localEdits[project.id]?.definition?.dirty && <span>Unsaved project JSON</span>}
         {Boolean(recoverable) && <button onClick={() => navigate('Project')}>Recoverable drafts ({recoverable})</button>}
