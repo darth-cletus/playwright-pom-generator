@@ -1,0 +1,104 @@
+{
+  "schemaVersion": 1,
+  "project": { "name": "Example Shop", "defaultEnvironment": "staging" },
+  "environments": [{ "id": "staging", "name": "Staging" }, { "id": "production", "name": "Production" }],
+  "variables": [
+    { "id": "base_url", "kind": "set", "values": { "staging": "https://staging.shop.example.com", "production": "https://shop.example.com" } },
+    { "id": "guest_email", "kind": "set", "values": { "staging": "guest@example.com" } },
+    { "id": "customer_email", "kind": "set", "values": { "staging": "customer@example.com" } },
+    { "id": "customer_password", "kind": "set", "values": { "staging": "example-only-1", "production": null } },
+    { "id": "new_account", "kind": "generated", "emailPrefix": "test-", "emailDomain": "example.com", "passwordPrefix": "Aa1-" }
+  ],
+  "dataTables": [
+    { "id": "delivery_addresses", "columns": ["country", "postcode", "expected_message"],
+      "rows": [["GB", "SW1A 1AA", "Address accepted"], ["US", "00", "Check the postcode"]] }
+  ],
+  "pages": [
+    { "id": "home_page", "name": "Home page", "path": "/", "version": 1, "elements": [
+      { "id": "sign_in_link", "name": "Sign in link", "selectors": [{ "by": "role", "role": "link", "value": "Sign in" }] },
+      { "id": "create_account_link", "name": "Create account link", "selectors": [{ "by": "role", "role": "link", "value": "Create account" }] },
+      { "id": "cart_link", "name": "Cart link", "selectors": [{ "by": "role", "role": "link", "value": "Cart" }] },
+      { "id": "order_history_link", "name": "Order history link", "selectors": [{ "by": "role", "role": "link", "value": "Order history" }] }
+    ] },
+    { "id": "sign_in_page", "name": "Sign-in page", "path": "/sign-in", "version": 1, "elements": [
+      { "id": "email", "name": "Email", "selectors": [{ "by": "label", "value": "Email" }] },
+      { "id": "password", "name": "Password", "selectors": [{ "by": "label", "value": "Password" }] },
+      { "id": "sign_in_button", "name": "Sign in button", "selectors": [{ "by": "role", "role": "button", "value": "Sign in" }] }
+    ] },
+    { "id": "create_account_page", "name": "Create account page", "path": "/sign-up", "version": 1, "elements": [
+      { "id": "email", "name": "Email", "selectors": [{ "by": "label", "value": "Email" }] },
+      { "id": "password", "name": "Password", "selectors": [{ "by": "label", "value": "Password" }] },
+      { "id": "create_account_button", "name": "Create account button", "selectors": [{ "by": "role", "role": "button", "value": "Create account" }] },
+      { "id": "sign_out_button", "name": "Sign out button", "selectors": [{ "by": "role", "role": "button", "value": "Sign out" }] }
+    ] },
+    { "id": "product_page", "name": "Product page", "path": null, "version": 1, "elements": [
+      { "id": "add_to_cart_button", "name": "Add to cart button", "selectors": [{ "by": "role", "role": "button", "value": "Add to cart" }] },
+      { "id": "added_message", "name": "Added message", "selectors": [{ "by": "text", "value": "Added to cart" }] }
+    ] },
+    { "id": "cart_page", "name": "Cart page", "path": "/cart", "version": 1, "elements": [
+      { "id": "email", "name": "Email", "selectors": [{ "by": "label", "value": "Email" }] },
+      { "id": "postcode", "name": "Postcode", "selectors": [{ "by": "label", "value": "Postcode" }] },
+      { "id": "check_address_button", "name": "Check address button", "selectors": [{ "by": "role", "role": "button", "value": "Check address" }] },
+      { "id": "place_order_button", "name": "Place order button", "selectors": [
+        { "by": "role", "role": "button", "value": "Place order" }, { "by": "css", "value": "[data-test=submit-order]" }] }
+    ] }
+  ],
+  "flows": [
+    { "id": "sign_in", "name": "Sign in", "module": "account", "version": 1, "inputs": [{ "id": "email" }, { "id": "password" }], "steps": [
+      { "action": "open", "page": "home_page" },
+      { "action": "click", "element": "home_page.sign_in_link" },
+      { "action": "fill", "element": "sign_in_page.email", "value": { "input": "email" } },
+      { "action": "fill", "element": "sign_in_page.password", "value": { "input": "password" } },
+      { "action": "click", "element": "sign_in_page.sign_in_button" },
+      { "action": "check", "check": "text_visible", "value": { "template": "Signed in as {email}" } }
+    ] },
+    { "id": "create_account", "name": "Create account", "module": "account", "version": 1, "inputs": [{ "id": "email" }, { "id": "password" }], "steps": [
+      { "action": "open", "page": "home_page" },
+      { "action": "click", "element": "home_page.create_account_link" },
+      { "action": "fill", "element": "create_account_page.email", "value": { "input": "email" } },
+      { "action": "fill", "element": "create_account_page.password", "value": { "input": "password" } },
+      { "action": "click", "element": "create_account_page.create_account_button" },
+      { "action": "check", "check": "text_visible", "value": { "template": "Signed in as {email}" } }
+    ] },
+    { "id": "add_item_to_cart", "name": "Add item to cart", "module": "cart", "version": 1, "inputs": [{ "id": "product_path", "default": "/products/cup-planter" }], "steps": [
+      { "action": "open", "page": "product_page", "path": { "input": "product_path" } },
+      { "action": "click", "element": "product_page.add_to_cart_button" },
+      { "action": "check", "check": "element_visible", "element": "product_page.added_message" }
+    ] }
+  ],
+  "suites": [{ "id": "accounts", "name": "Accounts" }, { "id": "checkout", "name": "Checkout" }],
+  "tests": [
+    { "id": "sign_in", "name": "Sign in", "suite": "accounts", "status": "ready", "version": 1, "tags": [], "steps": [
+      { "action": "flow", "flow": "sign_in", "args": { "email": { "var": "customer_email" }, "password": { "var": "customer_password" } } }
+    ] },
+    { "id": "order_history", "name": "Order history", "suite": "accounts", "status": "ready", "version": 1, "tags": [], "steps": [
+      { "action": "flow", "flow": "sign_in", "args": { "email": { "var": "customer_email" }, "password": { "var": "customer_password" } } },
+      { "action": "open", "page": "home_page" },
+      { "action": "click", "element": "home_page.order_history_link" },
+      { "action": "check", "check": "text_visible", "value": { "literal": "No orders yet" } }
+    ] },
+    { "id": "create_account", "name": "Create account", "suite": "accounts", "status": "ready", "version": 1, "tags": [], "steps": [
+      { "action": "flow", "flow": "create_account", "args": { "email": { "generated": "new_account.email" }, "password": { "generated": "new_account.password" } } },
+      { "action": "click", "element": "create_account_page.sign_out_button" },
+      { "action": "flow", "flow": "sign_in", "args": { "email": { "generated": "new_account.email" }, "password": { "generated": "new_account.password" } } }
+    ] },
+    { "id": "guest_checkout", "name": "Guest checkout", "suite": "checkout", "status": "ready", "version": 5, "tags": ["critical"], "steps": [
+      { "action": "flow", "flow": "add_item_to_cart", "args": {} },
+      { "action": "click", "element": "home_page.cart_link" },
+      { "action": "fill", "element": "cart_page.email", "value": { "var": "guest_email" } },
+      { "action": "rule", "when": { "subject": "environment", "is": "not", "value": "production" }, "note": "Submits a test order, so never use on Production", "steps": [
+        { "action": "click", "element": "cart_page.place_order_button" },
+        { "action": "check", "check": "url_contains", "value": { "literal": "/thank-you" } }
+      ] }
+    ] },
+    { "id": "delivery_address_rules", "name": "Delivery address rules", "suite": "checkout", "status": "ready", "version": 1, "tags": ["address"], "dataTable": "delivery_addresses", "steps": [
+      { "action": "open", "page": "cart_page" },
+      { "action": "fill", "element": "cart_page.postcode", "value": { "column": "postcode" } },
+      { "action": "click", "element": "cart_page.check_address_button" },
+      { "action": "check", "check": "text_visible", "value": { "column": "expected_message" } }
+    ] },
+    { "id": "gift_card_payment", "name": "Gift card payment", "suite": "checkout", "status": "draft", "version": 1, "tags": ["payment"], "steps": [
+      { "action": "open", "page": "cart_page" }
+    ] }
+  ]
+}

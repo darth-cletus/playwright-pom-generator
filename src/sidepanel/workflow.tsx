@@ -1,3 +1,4 @@
+import {messageOf} from './messages';
 import {useEffect, useRef, useState} from 'react';
 import {recordingPort, recordingRoute, readRecordedStep, readRecordingIdentity, readWorkflow, workflowLimit, workflowModel,
   type RecordingCommand, type RecordingEvent, type Workflow} from '../core/workflow';
@@ -452,7 +453,7 @@ export function WorkflowControls({recorder, profile, open, ready, save, associat
   const change = (steps: Workflow['steps']) => replace({...workflow, steps}, true);
   const publish = (operation: () => void) => {
     try {operation(); setMessage('');}
-    catch (error) {setMessage(error instanceof Error ? error.message : String(error));}
+    catch (error) {setMessage(messageOf(error));}
   };
 
   return <details ref={detailsRef}>
@@ -543,7 +544,7 @@ export function WorkflowControls({recorder, profile, open, ready, save, associat
         setPreview({workflow, profile, source: generate(workflowModel(workflow), 'browser', profile)}))}>Preview workflow Python</button>
       {associate && <button disabled={!workflow.steps.length} onClick={async () => {
         try {await associate(workflow); setMessage('Workflow method added to the scanned page object.');}
-        catch (error) {setMessage(error instanceof Error ? error.message : String(error));}
+        catch (error) {setMessage(messageOf(error));}
       }}>Add workflow method to scanned page</button>}
       {validate && <button disabled={!workflow.steps.length} onClick={async () => {
         try {
@@ -552,7 +553,7 @@ export function WorkflowControls({recorder, profile, open, ready, save, associat
           const results = await validate(targets.map(target => target.locator));
           setChecked({workflow, epoch: observationEpoch, results: new Map(targets.map((target, index) => [target.index, results[index]]))});
           setMessage('Playwright checked the workflow against the current page.');
-        } catch (error) {setMessage(error instanceof Error ? error.message : String(error));}
+        } catch (error) {setMessage(messageOf(error));}
       }}>Validate workflow with Playwright</button>}
       {validPreview && <>
         <textarea aria-label="Workflow Python preview" value={validPreview} readOnly/>
@@ -569,7 +570,7 @@ export function WorkflowControls({recorder, profile, open, ready, save, associat
           const imported = readWorkflow(JSON.parse(await file.text()));
           replace({...imported, steps: imported.steps.map(step => ({...step, approved: false}))}, true);
           setMessage('Workflow imported. Review targets before generating.');
-        } catch (error) {setMessage(error instanceof Error ? error.message : String(error));}
+        } catch (error) {setMessage(messageOf(error));}
       }}/></label>
       <button onClick={() => publish(() => {
         void chrome.storage.local.set({[draftKey]: readWorkflow(workflow)})
@@ -582,7 +583,7 @@ export function WorkflowControls({recorder, profile, open, ready, save, associat
           const saved = readWorkflow(result[draftKey]);
           replace({...saved, steps: saved.steps.map(step => ({...step, approved: false}))}, true);
           setMessage('Saved workflow recovered.');
-        } catch (error) {setMessage(error instanceof Error ? error.message : String(error));}
+        } catch (error) {setMessage(messageOf(error));}
       }}>Recover workflow draft</button>
       <button onClick={async () => {
         try {

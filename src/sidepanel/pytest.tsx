@@ -1,3 +1,4 @@
+import {messageOf} from './messages';
 ﻿import {useState} from 'react';
 import {defaultTestCase, generatePytest, readTestSuite, type TestSuite} from '../core/pytest';
 import {pytestPackageZip} from '../core/python-package';
@@ -26,7 +27,7 @@ export function PytestControls({workflow, profile, download}: {
   const update = (suite: TestSuite) => setDraft(JSON.stringify(suite, null, 2));
   function perform(operation: () => void) {
     try {operation(); setMessage('');}
-    catch (error) {setMessage(error instanceof Error ? error.message : String(error));}
+    catch (error) {setMessage(messageOf(error));}
   }
   async function storage(operation: 'save' | 'load' | 'delete') {
     try {
@@ -40,7 +41,7 @@ export function PytestControls({workflow, profile, download}: {
         update(readTestSuite(saved));
       }
       setMessage({save: 'Test suite draft saved.', load: 'Test suite draft loaded.', delete: 'Saved test suite draft deleted.'}[operation]);
-    } catch (error) {setMessage(error instanceof Error ? error.message : String(error));}
+    } catch (error) {setMessage(messageOf(error));}
   }
   return <details onToggle={event => setOpen(event.currentTarget.open)}>
     <summary>Generate pytest suite</summary>
@@ -74,7 +75,7 @@ export function PytestControls({workflow, profile, download}: {
           if (file.size > 750000) throw Error('Use a test suite file under 750 KB.');
           update(readTestSuite(JSON.parse(await file.text())));
           setMessage('Test suite imported. Review the cases before generating.');
-        } catch (error) {setMessage(error instanceof Error ? error.message : String(error));}
+        } catch (error) {setMessage(messageOf(error));}
       }}/>
     </label>
     <label><input type="checkbox" checked={ci} onChange={event => setCi(event.target.checked)}/> Include GitHub Actions collection workflow</label>

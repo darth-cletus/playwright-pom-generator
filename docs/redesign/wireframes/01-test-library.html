@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Tests</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0;background:#F4F6F8}
+a{color:#1B57B0}a:hover{color:#123F82}
+.app{font-family:'IBM Plex Sans',sans-serif;font-size:15px;line-height:1.45;color:#17212B;background:#F4F6F8;min-height:100vh}
+.app *{box-sizing:border-box}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 28px;padding:10px 32px;background:#17212B;color:#fff}
+.top a{color:#D3DCE5;text-decoration:none;padding:10px 0}.top a.on{color:#fff;font-weight:600;box-shadow:inset 0 -2px #fff}
+.page{max-width:1240px;margin:0 auto;padding:28px 32px 40px;display:flex;flex-direction:column;gap:24px}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.sp{justify-content:space-between}
+.card{background:#fff;border:1px solid #D5DCE3;border-radius:8px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:6px;border:1px solid #9BA8B5;background:#fff;color:#17212B;font:500 15px 'IBM Plex Sans',sans-serif;text-decoration:none;cursor:pointer}
+.btn.pri{background:#1B57B0;border-color:#1B57B0;color:#fff}
+h1{margin:0;font-size:28px;line-height:1.2;font-weight:600}h2{margin:0;font-size:18px;font-weight:600}p{margin:0}
+.mut{color:#536170;font-size:14px}.mono{font-family:'IBM Plex Mono',monospace;font-size:13px}
+.fail{color:#A6300F;font-weight:600}.pass{color:#0B6650;font-weight:600}.rev{color:#7A5200;font-weight:600}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip}
+.t th,.t td{text-align:left;padding:14px 20px;border-bottom:1px solid #E3E8ED;font-weight:400}.t thead th{color:#536170;font-size:13px;font-weight:500}.t tbody th{font-weight:600}.t tbody tr:last-child>*{border-bottom:0}
+.shop{background:#fff;border:1px solid #C9D2DB;border-radius:6px;overflow:hidden;font-size:14px}.shop .bar{display:flex;justify-content:space-between;padding:10px 16px;border-bottom:1px solid #E3E8ED;font-weight:600}.fld{border:1px solid #9BA8B5;border-radius:4px;padding:8px 10px;color:#536170}.lbl{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:500}.in{min-height:44px;width:100%;border:1px solid #9BA8B5;border-radius:6px;padding:0 12px;font:400 15px "IBM Plex Sans",sans-serif;background:#fff;color:#17212B}
+.su{display:flex;justify-content:space-between;align-items:center;min-height:44px;padding:0 12px;border-radius:6px;color:#17212B;text-decoration:none}.su.cur{background:#DCE8F7;font-weight:600}.t th,.t td{padding:11px 14px}.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+</style>
+</head>
+<body>
+<div class="app">
+<header class="top">
+<strong style="font-size: 16px">[Product]</strong>
+<nav class="row" aria-label="Main" style="gap: 4px 24px; flex-grow: 1"><a class="on" href="01-test-library.html">Tests</a><a href="02-components-pages.html">Components</a><a href="04-test-data.html">Test data</a><a href="05-import-export.html">Import and export</a></nav>
+<span style="font-size: 14px; color: #D3DCE5">Project: Example Shop</span>
+</header>
+<main class="page">
+<div class="row sp"><div><h1>Checkout</h1><p class="mut" style="margin-top: 6px">12 tests in this suite, 35 in the project</p></div><div class="row"><a class="btn" href="05-import-export.html">Import</a><a class="btn pri" href="06-new-test.html">New test</a></div></div>
+<div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+<nav aria-label="Suites" style="flex: 1 1 210px; display: flex; flex-direction: column; gap: 4px"><h2 style="font-size: 16px; padding: 0 12px 8px">Suites</h2><a class="su cur" href="#checkout"><span>Checkout</span><span>12</span></a><a class="su" href="#accounts"><span>Accounts</span><span>9</span></a><a class="su" href="#search"><span>Search and browse</span><span>14</span></a><button class="btn" type="button" style="margin-top: 10px">New suite</button></nav>
+<div style="flex: 999 1 640px; min-width: 0; display: flex; flex-direction: column; gap: 14px">
+<div class="row"><label class="lbl" style="flex: 1 1 240px">Find a test<input class="in" type="search" placeholder="Name or tag" value=""></label><label class="lbl" style="flex: 0 1 190px">Status<select class="in"><option value="" selected="">All</option><option>Draft</option><option>Ready</option><option>Needs update</option></select></label></div>
+<div class="row" style="min-height: 44px" aria-live="polite"><strong>2 selected</strong><button class="btn" type="button">Move</button><button class="btn" type="button">Add tag</button><button class="btn" type="button">Duplicate</button><a class="btn" href="05-import-export.html">Export</a><button class="btn" type="button">Archive</button></div>
+<div class="card" style="overflow-x: auto"><table class="t" style="min-width: 760px"><thead><tr><th scope="col" style="width: 6%"><span class="vh">Select</span></th><th scope="col" style="width: 34%">Test</th><th scope="col" style="width: 18%">Status</th><th scope="col" style="width: 9%">Steps</th><th scope="col" style="width: 18%">Tag</th><th scope="col" style="width: 15%">Changed</th></tr></thead><tbody><tr><td><input type="checkbox" aria-label="Select Guest checkout" checked="" style="width: 18px; height: 18px"></td><th scope="row"><a href="08-test-editor.html">Guest checkout</a></th><td><span class="mut">– Draft</span></td><td>5</td><td>critical</td><td>Today</td></tr><tr><td><input type="checkbox" aria-label="Select Cart summary" checked="" style="width: 18px; height: 18px"></td><th scope="row"><a href="08-test-editor.html">Cart summary</a></th><td><span class="pass">✓ Ready</span></td><td>6</td><td>critical</td><td>Today</td></tr><tr><td><input type="checkbox" aria-label="Select Gift card payment" style="width: 18px; height: 18px"></td><th scope="row"><a href="08-test-editor.html">Gift card payment</a></th><td><span class="mut">– Draft</span></td><td>9</td><td>payment</td><td>Yesterday</td></tr><tr><td><input type="checkbox" aria-label="Select Remove item from cart" style="width: 18px; height: 18px"></td><th scope="row"><a href="08-test-editor.html">Remove item from cart</a></th><td><span class="fail">✕ Needs update</span></td><td>4</td><td>cart</td><td>22 Dec</td></tr><tr><td><input type="checkbox" aria-label="Select Change item quantity" style="width: 18px; height: 18px"></td><th scope="row"><a href="08-test-editor.html">Change item quantity</a></th><td><span class="pass">✓ Ready</span></td><td>5</td><td>cart</td><td>21 Dec</td></tr><tr><td><input type="checkbox" aria-label="Select Apply discount code" style="width: 18px; height: 18px"></td><th scope="row"><a href="08-test-editor.html">Apply discount code</a></th><td><span class="pass">✓ Ready</span></td><td>7</td><td>cart</td><td>19 Dec</td></tr><tr><td><input type="checkbox" aria-label="Select Expired discount code" style="width: 18px; height: 18px"></td><th scope="row"><a href="08-test-editor.html">Expired discount code</a></th><td><span class="pass">✓ Ready</span></td><td>6</td><td>cart</td><td>19 Dec</td></tr><tr><td><input type="checkbox" aria-label="Select Delivery address rules" style="width: 18px; height: 18px"></td><th scope="row"><a href="08-test-editor.html">Delivery address rules</a></th><td><span class="pass">✓ Ready</span></td><td>11</td><td>address</td><td>17 Dec</td></tr><tr><td><input type="checkbox" aria-label="Select International address" style="width: 18px; height: 18px"></td><th scope="row"><a href="08-test-editor.html">International address</a></th><td><span class="mut">– Draft</span></td><td>3</td><td>address</td><td>16 Dec</td></tr><tr><td><input type="checkbox" aria-label="Select Card declined message" style="width: 18px; height: 18px"></td><th scope="row"><a href="08-test-editor.html">Card declined message</a></th><td><span class="pass">✓ Ready</span></td><td>8</td><td>payment</td><td>12 Dec</td></tr><tr><td><input type="checkbox" aria-label="Select Order confirmation page" style="width: 18px; height: 18px"></td><th scope="row"><a href="08-test-editor.html">Order confirmation page</a></th><td><span class="pass">✓ Ready</span></td><td>6</td><td>critical</td><td>10 Dec</td></tr><tr><td><input type="checkbox" aria-label="Select Empty cart message" style="width: 18px; height: 18px"></td><th scope="row"><a href="08-test-editor.html">Empty cart message</a></th><td><span class="pass">✓ Ready</span></td><td>3</td><td>cart</td><td>8 Dec</td></tr></tbody></table></div>
+</div></div></main>
+</div>
+</body>
+</html>

@@ -1,3 +1,4 @@
+import {messageOf} from './messages';
 import {useState} from 'react';
 import {readCrossDocumentPlan, type CrossDocumentPlan} from '../core/cross-document';
 import {defaultTestCase, readTestSuite, type TestSuite} from '../core/pytest';
@@ -36,7 +37,7 @@ export function CrossDocumentControls({workflow, draft, update}: {
   try {
     plan = readCrossDocumentPlan({schemaVersion: 1, artifacts: JSON.parse(artifactJson),
       assertions: JSON.parse(assertionJson)}, reviewed);
-  } catch (error) { invalid = error instanceof Error ? error.message : String(error); }
+  } catch (error) { invalid = messageOf(error); }
 
   function addAssertion() {
     try {
@@ -56,7 +57,7 @@ export function CrossDocumentControls({workflow, draft, update}: {
         right: b.reference, keys: mode === 'scalar' ? [] : [mapping(0)],
         fields: [{...mapping(mode === 'scalar' ? 0 : 1), operator: 'equals'}]}], null, 2));
       setMessage('');
-    } catch (error) { setMessage(error instanceof Error ? error.message : String(error)); }
+    } catch (error) { setMessage(messageOf(error)); }
   }
 
   return <details>
@@ -84,7 +85,7 @@ export function CrossDocumentControls({workflow, draft, update}: {
           setArtifactJson(JSON.stringify([...entries, {id: 'download_' + (index + 1),
             name: 'Download ' + (index + 1), step: index + 1, format, maxBytes: 1048576, profile}], null, 2));
           setMessage('');
-        } catch (error) { setMessage(error instanceof Error ? error.message : String(error)); }
+        } catch (error) { setMessage(messageOf(error)); }
       }}>Bind reviewed download step {index + 1}</button> : null)}
     <label>Artifact extraction JSON <textarea maxLength={350000} value={artifactJson}
       onChange={event => setArtifactJson(event.target.value)}/></label>
@@ -114,7 +115,7 @@ export function CrossDocumentControls({workflow, draft, update}: {
           : [...suite.cases, test]}));
         setTarget(test.name);
         setMessage('Cross-document assertions applied to the suite.');
-      } catch (error) { setMessage(error instanceof Error ? error.message : String(error)); }
+      } catch (error) { setMessage(messageOf(error)); }
     }}>Apply cross-document assertions</button>
   </details>;
 }

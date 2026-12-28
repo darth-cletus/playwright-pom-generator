@@ -1,3 +1,4 @@
+import {messageOf} from './messages';
 import {useRef, useState} from 'react';
 import {boundRecordingPage, liveCaptureChoices, recordingPageBoundaries, resolvePageAssociation} from '../core/capture-discovery';
 import {locatorKey, selectedCandidate} from '../core/locator';
@@ -73,7 +74,7 @@ export function RecordingPage({recorder, capture, project, draft, scan}: {
       }).slice(0, workflowLimit - (selected?.elements?.length ?? 0));
       setScanResult({context, targets, selected: []});
     } catch (cause) {
-      if (context === currentContext.current) setError(cause instanceof Error ? cause.message : String(cause));
+      if (context === currentContext.current) setError(messageOf(cause));
     } finally {
       setScanning(false);
     }

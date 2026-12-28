@@ -1,3 +1,4 @@
+import {messageOf} from './messages';
 import {useState} from 'react';
 import {expandTestSequence, generateProject, newArtifactId, pageUsage, savePageSnapshot, testSequence, type Project, type SavedPage} from '../core/project';
 import {serializePage, type ElementModel, type PageModel} from '../core/model';
@@ -32,7 +33,7 @@ export function PageWorkspace({project, scan, download, execute, setStatus, visi
   const scanned = scan?.elements.find(item => item.id === scanElement);
   const {workflows: affected, tests: dependentTests} = page ? pageUsage(project, page.id) : {workflows: [], tests: []};
   function run(action: () => void) {
-    try {action();} catch (error) {setStatus(error instanceof Error ? error.message : String(error));}
+    try {action();} catch (error) {setStatus(messageOf(error));}
   }
   async function updatePage(next: SavedPage, message: string, maintenance?: true) {
     return Boolean(await execute({kind: 'save-page', project: project.id, page: next, maintenance}, message));
@@ -85,7 +86,7 @@ export function PageWorkspace({project, scan, download, execute, setStatus, visi
           recordingState: recordingToken(discovery.scan.application?.stateLabel)}, true)) return;
       }
       setDiscovery(undefined);
-    } catch (error) {setStatus(error instanceof Error ? error.message : String(error));}
+    } catch (error) {setStatus(messageOf(error));}
   }
 
   async function saveElement(next: ElementModel) {
@@ -152,7 +153,7 @@ export function PageWorkspace({project, scan, download, execute, setStatus, visi
         if (file.size > 1_000_000) throw Error('Choose a page object JSON file under 1 MB.');
         const model = readPageModel(await file.text());
         addPage(savePageSnapshot(pageName.trim() || model.className, model));
-      } catch (error) {setStatus(error instanceof Error ? error.message : String(error));}
+      } catch (error) {setStatus(messageOf(error));}
     }}/></label>
     {scan && (association?.length ? <p>Saved pages for this URL {association.map(item => item.name).join(', ')}</p> :
       !association && <p>Page association needs explicit review.</p>)}

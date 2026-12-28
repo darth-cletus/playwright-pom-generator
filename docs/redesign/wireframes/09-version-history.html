@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Version history</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0;background:#F4F6F8}
+a{color:#1B57B0}a:hover{color:#123F82}
+.app{font-family:'IBM Plex Sans',sans-serif;font-size:15px;line-height:1.45;color:#17212B;background:#F4F6F8;min-height:100vh}
+.app *{box-sizing:border-box}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 28px;padding:10px 32px;background:#17212B;color:#fff}
+.top a{color:#D3DCE5;text-decoration:none;padding:10px 0}.top a.on{color:#fff;font-weight:600;box-shadow:inset 0 -2px #fff}
+.page{max-width:1240px;margin:0 auto;padding:28px 32px 40px;display:flex;flex-direction:column;gap:24px}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.sp{justify-content:space-between}
+.card{background:#fff;border:1px solid #D5DCE3;border-radius:8px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:6px;border:1px solid #9BA8B5;background:#fff;color:#17212B;font:500 15px 'IBM Plex Sans',sans-serif;text-decoration:none;cursor:pointer}
+.btn.pri{background:#1B57B0;border-color:#1B57B0;color:#fff}
+h1{margin:0;font-size:28px;line-height:1.2;font-weight:600}h2{margin:0;font-size:18px;font-weight:600}p{margin:0}
+.mut{color:#536170;font-size:14px}.mono{font-family:'IBM Plex Mono',monospace;font-size:13px}
+.fail{color:#A6300F;font-weight:600}.pass{color:#0B6650;font-weight:600}.rev{color:#7A5200;font-weight:600}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip}
+.t th,.t td{text-align:left;padding:14px 20px;border-bottom:1px solid #E3E8ED;font-weight:400}.t thead th{color:#536170;font-size:13px;font-weight:500}.t tbody th{font-weight:600}.t tbody tr:last-child>*{border-bottom:0}
+.shop{background:#fff;border:1px solid #C9D2DB;border-radius:6px;overflow:hidden;font-size:14px}.shop .bar{display:flex;justify-content:space-between;padding:10px 16px;border-bottom:1px solid #E3E8ED;font-weight:600}.fld{border:1px solid #9BA8B5;border-radius:4px;padding:8px 10px;color:#536170}.lbl{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:500}.in{min-height:44px;width:100%;border:1px solid #9BA8B5;border-radius:6px;padding:0 12px;font:400 15px "IBM Plex Sans",sans-serif;background:#fff;color:#17212B}
+h3{margin:22px 0 8px;font-size:15px;font-weight:600}.df{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}.old,.new{display:flex;flex-direction:column;gap:6px;padding:14px;border-radius:6px;border:1px solid #D5DCE3}.old{background:#F4F6F8}.new{background:#E8F0FA;border-color:#A9C3E6}.hs{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:14px 0;border-bottom:1px solid #E3E8ED}.hs:last-child{border-bottom:0}
+</style>
+</head>
+<body>
+<div class="app">
+<header class="top">
+<strong style="font-size: 16px">[Product]</strong>
+<nav class="row" aria-label="Main" style="gap: 4px 24px; flex-grow: 1"><a class="on" href="01-test-library.html">Tests</a><a href="02-components-pages.html">Components</a><a href="04-test-data.html">Test data</a><a href="05-import-export.html">Import and export</a></nav>
+<span style="font-size: 14px; color: #D3DCE5">Project: Example Shop</span>
+</header>
+<main class="page">
+<div><p class="mut">Checkout suite, <a href="08-test-editor.html">Guest checkout</a></p><h1 style="margin-top: 2px">Version history</h1></div>
+<div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
+<div style="flex: 999 1 640px; min-width: 0; display: flex; flex-direction: column; gap: 20px">
+<section class="card" style="padding: 24px"><h2>2 changes since version 4</h2><p class="mut" style="margin-top: 4px">Comparing version 5, a draft, with version 4</p>
+<h3>Steps 1 to 3 replaced with a flow</h3><div class="df"><div class="old"><span class="mut">Version 4</span><span>1. Open /products/cup-planter</span><span>2. Click “Add to cart”</span><span>3. Check page shows “Added to cart”</span></div><div class="new"><span class="mut">Version 5</span><span>1. Flow: Add item to cart (3 steps)</span></div></div>
+<h3>Step 4: note added</h3><div class="df"><div class="old"><span class="mut">Version 4</span><span>Click Cart page › Place order</span></div><div class="new"><span class="mut">Version 5</span><span>Click Cart page › Place order</span><span>+ Submits a test order, so never use on Production</span></div></div></section>
+<section class="card row" style="padding: 20px 24px"><a class="btn pri" href="01-test-library.html">Mark version 5 as ready</a><a class="btn" href="08-test-editor.html">Keep editing</a><button class="btn" type="button">Go back to version 4</button></section></div>
+<aside class="card" style="flex: 1 1 300px; padding: 24px"><h2>Versions</h2><ol style="margin: 8px 0 0; padding: 0; list-style: none"><li class="hs"><strong>Version 5</strong><span class="mut">– Draft, today</span></li><li class="hs"><strong>Version 4</strong><span class="pass">✓ Ready</span><span class="mut">18 December</span><button class="btn" type="button">Restore</button></li><li class="hs"><strong>Version 3</strong><span class="mut">Renamed the test, 11 December</span><button class="btn" type="button">Restore</button></li></ol></aside>
+</div></main>
+</div>
+</body>
+</html>

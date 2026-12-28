@@ -1,3 +1,4 @@
+import {messageOf} from './messages';
 import {useEffect, useState} from 'react';
 import {generationProfiles, readGenerationProfile, resolveGeneration, type GenerationOptions, type GenerationProfile} from '../core/generation-profile';
 import type {PageModel} from '../core/model';
@@ -54,7 +55,7 @@ export function GenerationControls({generation, download, model}: {
   try {
     effective = JSON.stringify(resolveGeneration(profile.options, model?.generation ?? {}), null, 2);
   } catch (error) {
-    effective = error instanceof Error ? error.message : String(error);
+    effective = messageOf(error);
   }
   function update<K extends keyof GenerationOptions>(name: K, value: GenerationOptions[K]) {
     setDraft(current => current && {...current, options: {...current.options, [name]: value}});
@@ -76,7 +77,7 @@ export function GenerationControls({generation, download, model}: {
       setDraft(undefined);
       setMessage('Generation profile saved.');
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : String(error));
+      setMessage(messageOf(error));
     }
   }
   return <details>
@@ -122,7 +123,7 @@ export function GenerationControls({generation, download, model}: {
           setDraft(undefined);
           setMessage('Generation profile imported.');
         } catch (error) {
-          setMessage(error instanceof Error ? error.message : String(error));
+          setMessage(messageOf(error));
         }
       }}/>
     </label>

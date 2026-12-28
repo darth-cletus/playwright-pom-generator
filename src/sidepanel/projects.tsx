@@ -1,3 +1,4 @@
+import {messageOf} from './messages';
 import {useEffect, useState, type ReactNode} from 'react';
 import {generationProfiles} from '../core/generation-profile';
 import type {PageModel} from '../core/model';
@@ -34,13 +35,13 @@ function downloadJson(download: Transfer, file: string, value: unknown) {
   download(file, new Blob([JSON.stringify(value, null, 2)], {type: 'application/json'}));
 }
 export function Projects({scan, observeLocators, workflow, download, recorder, recordingReady, startRecording, openReview,
-  startTestRecording, captureCheckpoint, continueCapture, scanRecordingPage, testsTools, pagesTools, projectTools, browserFeedback}: {
+  startTestRecording, captureCheckpoint, continueCapture, scanRecordingPage, testsTools, pagesTools, browserFeedback}: {
   scan: PageModel | null; observeLocators: ObserveLocators; workflow: Workflow; download: Transfer; recorder: Recording; recordingReady: boolean;
   startRecording: (project: string) => void; openReview: () => void;
   startTestRecording: (request: CaptureStart) => void; captureCheckpoint: ReturnType<typeof useCaptureCheckpoint>;
   scanRecordingPage: RecordingPageScan;
   continueCapture: () => void;
-  testsTools: ReactNode; pagesTools: ReactNode; projectTools: ReactNode; browserFeedback: ReactNode;
+  testsTools: ReactNode; pagesTools: ReactNode; browserFeedback: ReactNode;
 }) {
   const [workspace, showWorkspace] = useState<Workspace>('Tests');
   const [title, setTitle] = useState('');
@@ -98,7 +99,7 @@ export function Projects({scan, observeLocators, workflow, download, recorder, r
       try {
         if (file.size > projectLimit) throw Error('Choose a project JSON file under 4 MB.');
         await change({kind: 'import-project', backup: JSON.parse(await file.text())}, 'Project imported as an independent copy.');
-      } catch (error) {setStatus(error instanceof Error ? error.message : String(error));}
+      } catch (error) {setStatus(messageOf(error));}
     }}/></label>
     {project && <div className="shell-actions">
       <button disabled={!title.trim()} onClick={() => void change({kind: 'configure-project', project: project.id, changes: {name: title}}, 'Project renamed.')}>Rename project</button>
@@ -192,7 +193,6 @@ export function Projects({scan, observeLocators, workflow, download, recorder, r
     <div data-workspace="Pages" hidden={workspace !== 'Pages'}>{pagesTools}</div>
     <div data-workspace="Project" hidden={workspace !== 'Project'}>
       {!project && snapshot && <DraftRecovery inventory={snapshot.drafts} orphaned={orphaned} refresh={refresh}/>}
-      {projectTools}
     </div>
   </main>;
 }
@@ -250,7 +250,7 @@ function ProjectEditor({project, scan, observeLocators, workflow, download, comm
       {name: project.name, tests: project.tests.map(item => item.id)}));
   }
   const run = (action: () => void) => {
-    try {action();} catch (error) {setStatus(error instanceof Error ? error.message : String(error));}
+    try {action();} catch (error) {setStatus(messageOf(error));}
   };
   function updateWorkflow(next: SavedWorkflow, message: string) {
     void execute({kind: 'save-workflow', project: project.id, workflow: next}, message);

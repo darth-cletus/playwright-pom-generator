@@ -1,3 +1,4 @@
+import {messageOf} from './messages';
 import {useEffect, useRef, useState} from 'react';
 import type {PageModel} from '../core/model';
 import {assess, frameworkCompatibility, readAnalysis, readPageModel, type SourceAnalysis} from '../core/review';
@@ -74,7 +75,7 @@ export function Review({model, setModel, operation, download, observe, runtimeCh
       setIndex(0);
       setStatus(`Opened ${imported.length} Python file(s).`);
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : String(error));
+      setStatus(messageOf(error));
     } finally {
       setBusy(false);
     }
@@ -97,7 +98,7 @@ export function Review({model, setModel, operation, download, observe, runtimeCh
       setCounts(result);
       setStatus(`Checked ${result.length} locators using browser-side matching.`);
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : String(error));
+      setStatus(messageOf(error));
     } finally {
       setBusy(false);
     }
@@ -129,7 +130,7 @@ export function Review({model, setModel, operation, download, observe, runtimeCh
       setPreview({source: result.source, patch: result.patch, file, observation});
       setStatus('Review the diff before downloading.');
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : String(error));
+      setStatus(messageOf(error));
     } finally {
       setBusy(false);
     }

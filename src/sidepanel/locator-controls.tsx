@@ -1,3 +1,4 @@
+import {messageOf} from './messages';
 import {useId, useState} from 'react';
 import {parseSettings, recommendedCandidate, selectedCandidate, type Candidate, type LocatorSettings} from '../core/locator';
 import type {ElementModel} from '../core/model';
@@ -16,7 +17,7 @@ export function Settings({settings, onSave}: {settings: LocatorSettings; onSave:
         await onSave(parseSettings(attributes, playwright));
         setStatus('Settings saved. Scan again to apply them.');
       } catch (error) {
-        setStatus(error instanceof Error ? error.message : String(error));
+        setStatus(messageOf(error));
       }
     }}>
       <label>Recognized test ID attributes in priority order

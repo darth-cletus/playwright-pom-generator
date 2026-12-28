@@ -1,0 +1,13 @@
+<form id=f><label>Email<input id=e></label><label>Password<input id=p type=password></label><button>Sign in</button></form>
+<p id=r></p><button id=o hidden>Sign out</button>
+<script>
+const users = JSON.parse(localStorage.users || '{"customer@example.com":"example-only-1"}');
+f.onsubmit = (ev) => {
+  ev.preventDefault();
+  if ("sign-in" === "sign-up") { users[e.value] = p.value; localStorage.users = JSON.stringify(users); }
+  const ok = users[e.value] === p.value;
+  r.textContent = ok ? "Signed in as " + e.value : "Wrong email or password";
+  o.hidden = !ok;
+};
+o.onclick = () => { r.textContent = ""; o.hidden = true; };
+</script>

@@ -1,3 +1,5 @@
+import {renamePage, selectElements, storeSettings, settingsKey} from './page-edits';
+import {messageOf} from './messages';
 import {Projects} from './projects';
 import {useEffect, useRef, useState} from 'react';
 import {createRoot} from 'react-dom/client';
@@ -22,7 +24,6 @@ import {projectsApplication} from '../infrastructure/projects';
 import type {CaptureStart} from '../core/test-capture';
 import {useCaptureCheckpoint} from './capture-checkpoint';
 
-const settingsKey = 'locatorSettings';
 type PageIntent = 'scan' | 'inspect' | 'live' | 'record' | 'append-record';
 type SiteAccess = {site: string; intent: PageIntent; tab: number; owner?: string; capture?: CaptureStart};
 
@@ -148,7 +149,7 @@ function App() {
   }, []);
 
   async function saveSettings(next: LocatorSettings) {
-    await chrome.storage.local.set({[settingsKey]: next});
+    await storeSettings(next, setError);
     runtime.invalidate();
     live.stop();
     setSettings(next);
@@ -159,19 +160,21 @@ function App() {
   let files: Record<string, string> = {};
   let comparison = '';
   let frameworkOptions: GenerationOptions | undefined;
-  try {frameworkOptions = resolveGeneration(generation.profile.options, model?.generation ?? {});} catch {}
+  try {frameworkOptions = resolveGeneration(generation.profile.options, model?.generation ?? {});} catch (cause) {
+    generationError = messageOf(cause);
+  }
   if (model) {
     try {
       code = generate(model, runtime.policy, generation.profile);
       if (file) files = generatePackage(model, runtime.policy, generation.profile);
     } catch (cause) {
       code = '';
-      generationError = cause instanceof Error ? cause.message : String(cause);
+      generationError = messageOf(cause);
     }
     const comparisonProfile = generation.profiles.find(profile => profile.id === compareProfile);
     if (comparisonProfile) {
       try {comparison = generate(model, runtime.policy, comparisonProfile);}
-      catch (cause) {comparison = cause instanceof Error ? cause.message : String(cause);}
+      catch (cause) {comparison = messageOf(cause);}
     }
   }
 
@@ -270,7 +273,7 @@ function App() {
           element.referenceId && staleIds.includes(element.referenceId) ? {...element, stale: true} : element)};
       });
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
+      setError(messageOf(cause));
     } finally {
       running.current = false;
       setBusy(false);
@@ -290,7 +293,7 @@ function App() {
         setError('Site access was declined. Allow access to scan this page.');
       }
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
+      setError(messageOf(cause));
     }
   }
 
@@ -336,7 +339,7 @@ function App() {
       });
       setEmbeddedMessage(`${frames.length} embedded frame(s) accessible.`);
     } catch (cause) {
-      setEmbeddedMessage(cause instanceof Error ? cause.message : String(cause));
+      setEmbeddedMessage(messageOf(cause));
     } finally {
       running.current = false;
       setBusy(false);
@@ -355,7 +358,7 @@ function App() {
         throw Error('Element no longer available. Inspect the replacement to add it.');
       }
     } catch (cause) {
-      setError(String(cause));
+      setError(messageOf(cause));
     }
   }
 
@@ -386,9 +389,6 @@ function App() {
     setModel(current => current && ({...current, elements: id ? current.elements.filter(element => element.id !== id) : []}));
   }
 
-  const projectTools = <>
-    <h3>Project tools</h3>
-  </>;
   const testsTools = <>
     {!recorder.testCapture && <PytestControls workflow={recorder.workflow} profile={generation.profile} download={download}/>}
     {!recorder.testCapture && <WorkflowControls detailsRef={recordingReview} recorder={recorder} profile={generation.profile} ready={!!settings && !busy}
@@ -469,7 +469,7 @@ function App() {
           Scan selected context
         </button>
         <small>Open shadow roots are discoverable. Closed or otherwise unobservable roots are unavailable.</small>
-        <ul>{model.contexts.map((context, index) => <li key={index}>{contextLabel(context)} · {
+        <ul>{model.contexts.map((context, index) => <li key={`${contextLabel(context)}:${index}`}>{contextLabel(context)} · {
           embedded.some(frame => contextLabel(frame.context) === contextLabel(context)) ? 'accessible' : context.state}</li>)}</ul>
         {[...new Set(model.contexts.flatMap(context => context.origin ? [context.origin] : []))].map(origin =>
           <button key={origin} disabled={busy} onClick={() => void allowEmbedded(origin)}>Scan embedded frames from {origin}</button>)}
@@ -488,7 +488,9 @@ function App() {
         validate={runtime.status?.connected && runtime.status.strategies?.includes('chain') && !runtime.busy
           ? jobs => void runtime.validate(jobs) : undefined}/>}
       <label>Python class
-        <input type="text" value={model.className} onChange={event => setModel({...model, className: event.target.value})}/>
+        <input type="text" value={model.className} onChange={event => {
+          setModel(renamePage(event.currentTarget.value));
+        }}/>
       </label>
       {model.application && <label>Application state label
         <input maxLength={120} value={model.application.stateLabel ?? ''} onChange={event => {
@@ -498,7 +500,7 @@ function App() {
       </label>}
       <div className="actions">
         {[true, false].map(selected => <button key={String(selected)} onClick={() =>
-          setModel({...model, elements: model.elements.map(element => ({...element, selected}))})
+          setModel(selectElements(selected))
         }>{selected ? 'Select all' : 'Clear all'}</button>)}
         <button onClick={() => remove()}>Remove all elements</button>
       </div>
@@ -559,7 +561,7 @@ function App() {
           setArtifactCheck({source, pythonMinor, message: targeted ? 'The companion accepted Python 3.' + pythonMinor + ' syntax.' :
             'The companion parsed the preview with its default grammar. Upgrade the companion for target-specific checks.'});
         } catch (cause) {
-          setArtifactCheck({source, pythonMinor, message: cause instanceof Error ? cause.message : String(cause)});
+          setArtifactCheck({source, pythonMinor, message: messageOf(cause)});
         }
       }}>Check preview syntax</button>}
       {artifactCheck?.source === (files[file] ?? code) && artifactCheck.pythonMinor === frameworkOptions?.pythonMinor &&
@@ -568,21 +570,21 @@ function App() {
         <button disabled={!code} onClick={() => save(model.className.trim() + '.py', code)}>Export Python</button>
         {files[file] !== undefined && <button onClick={() => save(file.split('/').at(-1)!, files[file])}>Export preview file</button>}
         <button disabled={!code} onClick={() => navigator.clipboard.writeText(files[file] ?? code)
-          .catch(cause => setError(String(cause)))}>Copy Python</button>
+          .catch(cause => setError(messageOf(cause)))}>Copy Python</button>
         <button onClick={() => {
           try {save('page-model.json', serializePage(model), 'application/json');}
-          catch (cause) {setError(cause instanceof Error ? cause.message : String(cause));}
+          catch (cause) {setError(messageOf(cause));}
         }}>Export JSON</button>
         <button disabled={!code} onClick={() => {
           try {
             download('generated-python.zip', pythonPackageZip(generatePackage(model, runtime.policy, generation.profile)));
           } catch (cause) {
-            setError(cause instanceof Error ? cause.message : String(cause));
+            setError(messageOf(cause));
           }
         }}>Export Python package</button>
         <button disabled={!code} onClick={() => {
           try {save('integration.py', generateIntegrationSnippet(model, runtime.policy, generation.profile));}
-          catch (cause) {setError(cause instanceof Error ? cause.message : String(cause));}
+          catch (cause) {setError(messageOf(cause));}
         }}>Export integration snippet</button>
         <button disabled={!code} onClick={async () => {
           try {
@@ -591,7 +593,7 @@ function App() {
             save('generation-manifest.json', JSON.stringify({...manifest, sha256: await artifactHashes(artifacts)}, null, 2),
               'application/json');
           } catch (cause) {
-            setError(cause instanceof Error ? cause.message : String(cause));
+            setError(messageOf(cause));
           }
         }}>Export generation manifest</button>
       </div>
@@ -620,7 +622,7 @@ function App() {
     {siteAccess && <button onClick={() => void grantSiteAccess(siteAccess)}>Allow access to this site</button>}
     {error && <p className="error">{error}</p>}
     </>}
-    testsTools={testsTools} pagesTools={pagesTools} projectTools={projectTools}/>;
+    testsTools={testsTools} pagesTools={pagesTools}/>;
 }
 
 function save(name: string, body: string, type = 'text/plain') {

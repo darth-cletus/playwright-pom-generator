@@ -1,0 +1,261 @@
+# Redesign plan
+
+Stage 1 audit of the existing Playwright Page Object Generator against `docs/redesign/`. Written 27 December 2026 on branch `refactor/project-centric-workflow` at `ef8a9f9`. No product code was changed.
+
+## 0. Decisions (27 December 2026)
+
+| Topic | Decision | Effect on the plan |
+| --- | --- | --- |
+| Main interface | Full-tab extension page | A new `app.html` holds Tests, Components, Test data, and Import and export. The side panel becomes the recorder. No server. |
+| Test data | Environment references only (option A) | Every value, `base_url` included, names an environment variable. The product never stores values. The contract changes as section 4 describes. |
+| Existing data | No migration, no conversion, no support for old projects | The new library starts empty under a new key. After switch-over nothing reads `pom.projects.v1`. |
+| Download and document checks | Later | Hidden at switch-over. Code and tests kept. Added to the contract later. |
+| Output format | Single sync format | Generation profiles, async output and "existing framework" mode are removed at switch-over. |
+| Suites | Prompt | Every new, recorded, copied or imported test asks for its one suite. |
+| Drafts | Draft versions | Editing a ready test starts a draft version (E3). The draft, review and commit sequence goes away. |
+| Storage | `unlimitedStorage` allowed | Added to the manifest with the new library. |
+| Recording typed values (R5) | Allowed; collecting typed values is fine | The recorder may store what is typed in ordinary fields as literals. Password fields still prompt for a variable or generated value. |
+| Graphify | Use and update it as we go | Baseline taken (section 9). Each stage queries the graph first and ends with a comparable after graph. |
+| Engineering process | Test suites, `check_docs.py` and Graphify at each stage | No new milestone reports or release packaging for redesign stages. |
+| Data tables | Plain values | Cells are literal strings, as in the contract. No variable references in tables. |
+
+These change rules in AGENTS.md: "Keep recorder capture value-blind" (decision 0007), "Avoid collecting input values", the generated-output rules, and the earlier decision documents behind them. `CLAUDE.md` says the redesign decisions win for redesign work. Stage 0 updates AGENTS.md to match.
+
+Option A also departs from SPEC.md and wireframe 04. D1 and D2 work on environment-variable names instead of values. D4's plain-text warning no longer applies, because no value is stored or exported. The Test data screen shows names such as `SHOP_STAGING_PASSWORD`, not values.
+
+**Working tree at audit time:** ten modified files in `src/sidepanel/` and three new ones (`messages.ts`, `page-edits.ts`, `tests/page-edits.test.ts`). They were not committed and look like the first phase of an earlier review prompt. The baseline below covers the working tree as found. Commit or discard them before stage 2.
+
+## 1. What exists today
+
+### Stack and structure
+
+| Part | Today |
+| --- | --- |
+| Product | A Chromium Manifest V3 extension. Its whole interface is the side panel. There is no server and no web app. |
+| Language and UI | TypeScript (`strict`), React 19, esbuild bundles (`build.mjs`), one stylesheet (`style.css`). No component library and no linter. |
+| Layers | `src/core` (pure model, validation and Python generation), `src/application/projects.ts` (commands with revision checks and a Web Lock), `src/infrastructure/projects.ts` (`chrome.storage.local`), `src/content` (scanning, inspector, recorder, live discovery), `src/sidepanel` (about 5,700 lines of UI), `src/background` (one line: the toolbar opens the panel). |
+| Python companion | `companion/`, an optional loopback service. It checks locators live against a browser over CDP and analyzes or rewrites Python page-object files. |
+| Python runtime shipped in exports | `src/core/*.py`, bundled as text: value resolution, download and document validation (PDF, XLSX, cross-document). |
+| Engineering tooling | `scripts/verify.py`, `scripts/release.py`, `scripts/check_docs.py`, about 160 documentation files, Graphify architecture checks. |
+
+### Data storage
+
+- Everything is in `chrome.storage.local` under one key, `pom.projects.v1`, holding a library with `schemaVersion: 3`: up to 20 projects, each with `pages`, `workflows`, `datasets`, `tests` and `suites` (`src/core/project.ts:15-64`). Test drafts and commit receipts sit in an `authoring` record under the same key (`src/application/projects.ts:106-152`).
+- All IDs are UUIDs (`project.ts:65-69`). Python names are derived from display names by `identifier()` (`src/core/python-names.ts`).
+- A page holds a scanned `PageModel`. Each element has a list of scored locator candidates and a chosen one (`src/core/model.ts:14-36`). The locator types are richer than the contract's: `alt`, `title`, a custom test-ID attribute, and the combinators `chain`, `frame`, `filter` and `index` (`src/core/locator.ts:3-12`).
+- Test steps refer to shared elements by page and element ID (`ProjectStep`, `project.ts:16-17`). A test is an ordered `sequence` of actions, workflow calls and assertions (`project.ts:28-43`).
+- Dataset variants store **environment-variable names** such as `POM_EMAIL`, not values. The exported code reads them from `os.environ` at run time (`src/core/runtime_values.py:56-67`, decision 0008).
+- There is no test status, no version history and no archive. The only version is a revision counter for the whole library.
+- Limits: 4 MB for the library (`projectLimit`), 32 drafts.
+
+### How recording works
+
+1. The side panel injects `content.js` into the active tab. If injection fails, it asks for optional access to that site from the same click (`src/sidepanel/index.tsx`, `openPage`).
+2. The recorder in the page (`src/content/recorder.ts`) streams steps to the side panel over a port. It is value-blind: what is typed is never recorded.
+3. The panel saves the steps into a draft checkpoint, debounced by 400 ms (`src/sidepanel/capture-checkpoint.ts`).
+4. After recording, the user reviews proposed pages and elements (`capture-review.tsx`) and applies them to a test draft. The draft goes through editing, review and ready, and is then committed to the library (`src/core/test-draft.ts`, `commitDraft` in `application/projects.ts`).
+5. Recording stays on one tab and one origin. If the panel closes, the port drops and recording stops.
+
+### How export works
+
+There are three generators:
+
+- `generateOrderedPytest` (`src/core/pytest.ts:504`) for projects. Pages are shared, but each test gets its own workflow module.
+- `generatePytest` (`pytest.ts:529`), the older path. It writes a page module per test, built from embedded workflow snapshots.
+- `generate` in `src/core/python.ts`, the single-page page-object preview and package.
+
+The output layout is `pom_pages/`, `pom_workflows/`, `pom_support/`, `tests/test_*.py`, `pytest.ini`, `requirements.txt`, `README.md` and `test-manifest.json`. It can produce sync or async code, through generation profiles. It depends on `pytest` and `playwright`, not `pytest-playwright`, and on `pypdf` or `openpyxl` when document checks are used.
+
+### Test coverage, run on this working tree
+
+| Suite | Result |
+| --- | --- |
+| `npm test` (Vitest, `tests/*.test.ts`) | 143 passed in 20 files (140 in 19 files at `ef8a9f9`, before the uncommitted `page-edits.test.ts`) |
+| `npm run build` (`tsc --noEmit` and esbuild) | passes |
+| `npm run test:browser` (Chromium 1255 and Headless Shell), with `POM_PYTHON` set to the venv Python | 68 passed in 4 files |
+| Python with `.venv`: `companion tests/pdf tests/xlsx tests/invocation tests/cross-document tests/verification` | 150 passed, 1 skipped (the expected Windows symlink skip) |
+| Ruff 0.12.12 on `companion scripts src/core tests/invocation` | clean |
+| `python scripts/check_docs.py` | 0 errors. It now also counts the 9 redesign documents. |
+
+The side panel has no component tests. Two browser suites drive it (`inspector`, `recovery`).
+
+### Contract, run as `docs/redesign/README.md` describes
+
+| Check | Result |
+| --- | --- |
+| `pytest test_contract.py` | 15 passed |
+| `contract/expected-export` against `contract/mock-shop`, in Chromium | 6 of 6 passed |
+
+I ran both from a separate venv in a temporary folder, with Playwright pinned to 1.65.2 to match the installed browsers. The export ran from a copy, so no caches were written into the golden folder. The project's `.venv` has neither `jsonschema` nor `pytest-playwright`.
+
+## 2. Requirements
+
+Status: **done**, **partly** (some of the behaviour exists), **missing**, or **conflicting** (existing behaviour works against the requirement).
+
+### Shared components
+
+| ID | Status | Evidence and notes |
+| --- | --- | --- |
+| C1 | partly | Project steps refer to elements by page and element ID (`project.ts:16-17`). The recorder's `RecordedStep` still carries a locator (`src/core/workflow.ts`), and the older suite format embeds workflow snapshots with selectors (decision 0008, `pytest.ts:529-545`). |
+| C2 | partly | The project export shares page modules (`generateOrderedPytest`, `pytest.ts:504-527`). The older export writes a copy of the page for each test (`pytest.ts:541-543`). A workflow change rewrites every test's `pom_workflows/<test>.py`. |
+| C3 | partly | `pageUsage` and `workflowUsage` exist (`project.ts`). Saving a workflow is blocked when bindings break (`application/projects.ts:237-247`). No view lists what an element change reaches before saving. |
+| C4 | done | Deleting a used page, element or workflow is refused, with references (`application/projects.ts:233-273`). |
+| C5 | missing | No component versions. |
+| C6 | missing | Tests can be copied (`copyProjectTest`). A test cannot get its own copy of a component. |
+| C7 | missing | A workflow cannot call another workflow (`ProjectStep`, `project.ts:17`). So no loops can occur, but nested flows, which the contract allows, are not supported. |
+| C8 | conflicting | The ID is a UUID and the Python name comes from the display name (`identifier()`), so renaming changes the Python name without an explicit action. In the contract, the ID is the Python name. |
+
+### Editing and versions
+
+| ID | Status | Evidence and notes |
+| --- | --- | --- |
+| E1 | partly | The sequence editor shows steps (`test-editor.tsx`, `test-step-form.tsx`). The wording is not the sentence style of the wireframes, and locator details appear in several panels. |
+| E2 | conflicting | Drafts are saved as checkpoints, but changes reach the library only through an explicit review, ready and commit sequence (`test-draft.ts`, `commitDraft`). |
+| E3, E4, E5 | missing | No version history. |
+| E6 | missing | No test status. |
+| E7 | partly | A whole-file preview exists (`projects.tsx:349`). It comes from the current generators, not the contract exporter, and is not shown per step. |
+
+### Test data
+
+| ID | Status | Evidence and notes |
+| --- | --- | --- |
+| D1 | conflicting | There are no environments. Values are environment-variable names resolved when the tests run (`runtime_values.py:56-67`). The contract stores real values per environment. |
+| D2 | partly | A missing value is reported only when the generated tests run (`missing-environment`), not in the product. |
+| D3 | missing | No generated accounts. |
+| D4 | not yet relevant | No values are stored today. Becomes required with D1. |
+
+### Library
+
+| ID | Status | Evidence and notes |
+| --- | --- | --- |
+| L1 | partly | Filter by name, shown above six tests (`projects.tsx:268, 286`). No tags, status filter or suite list. |
+| L2 | missing | No acting on several tests at once. |
+| L3 | missing | Deleting a test is permanent (`delete-test`, `application/projects.ts:219-226`). |
+
+### Import and export
+
+| ID | Status | Evidence and notes |
+| --- | --- | --- |
+| X1 | missing | Different layout, names and fixtures (see section 1). |
+| X2 | partly | Generation is deterministic and has a hash manifest (`generationManifest`, `artifactHashes`), but for a different output. |
+| X3 | missing | No status, so there is nothing to leave out. |
+| X4 | partly | Parsing rejects bad references, and identifier collisions are checked (`readProject`, `python-names.ts`). Messages are not in the contract's form. |
+| X5 | conflicting | The export ships its own `pom_support` runtime and needs `playwright` instead of `pytest-playwright`, plus `pypdf` or `openpyxl` for document checks. It does not import the product. |
+| X6 | partly | A project JSON backup and import exist (`projects.tsx:101`, `import-project`), but import creates a copy with a new ID, and there are no versions to keep. |
+| X7 | missing | Only this product's JSON is imported. No Selenium IDE or Playwright recording import. |
+
+### Recorder
+
+| ID | Status | Evidence and notes |
+| --- | --- | --- |
+| R1 | partly | Optional host access is requested from the click, but only after `activeTab` injection fails (`index.tsx`, `openPage`). |
+| R2 | conflicting | A different origin is refused: "Continue in the original tab and origin, or start a new recording" (`workflow.tsx:126-130`). |
+| R3 | partly | Steps are saved by the side panel with a 400 ms debounce (`capture-checkpoint.ts:26-34`), not through the service worker. Steps in flight are lost if the panel closes. |
+| R4 | done | The recorder ignores its own elements (`inspectable`, `content/elements.ts:17`) and untrusted events (`recorder.ts:137`). The banner has `pointer-events: none`. |
+| R5 | partly | Nothing typed is ever recorded, in any field (decision 0007). There is no "which value is this?" prompt; references are bound later in the editor. |
+| R6 | conflicting | Recording stops when the panel's port disconnects (`content/index.ts:161-165`). |
+| R7 | missing | The editor can insert a visibility check after a step (`workflow.tsx:522`). Nothing suggests a check when finishing. |
+| REC badge | missing | No `setBadgeText` anywhere. |
+| One panel per window | done | `setPanelBehavior` only, with no per-tab `setOptions` (`background/index.ts:1`). |
+| Overlay in a shadow root | done | Closed shadow root (`content/highlight.ts:21`). |
+| Selector order | conflicting | The scorer ranks test ID first (100), then role and label (95) (`core/scoring.ts:3-7`). RECORDER.md wants role and name first, with test ID as the backup. |
+| Page and element recognition | partly | Route patterns with `:param` parts (`routePattern`, `capture-discovery.ts`), match proposals (`liveCaptureChoices`), and a review step after recording (`capture-review.tsx`). Not measured against the RECORDER.md rules. |
+| `or_()` warning | missing | The current export uses one chosen locator, not `or_()` chains. |
+| Edge packaging | missing | One package. No Edge build differences. |
+
+## 3. Code now out of scope
+
+None of the existing code runs tests, signs users in or handles approvals. The only "Approve" in the code accepts a locator replacement (`review.tsx:234`). The rest is outside the contract's scope.
+
+| Area | Where | What depends on it | Recommendation |
+| --- | --- | --- | --- |
+| Python companion: live locator checks and Python source review or rewrite | `companion/`, `src/sidepanel/runtime*.ts*`, `review.tsx`, automatic validation in `index.tsx` | Runtime panel, imported page-object review, ADR 0005 | **Hide.** "Live page checks" is listed under "later", and C2-style updates could reuse it. Keep the code and its tests. |
+| Download and document checks (PDF, XLSX, cross-document) | `src/core/*.py`, `pdf-profile.ts`, `xlsx-profile.ts`, `cross-document.ts`, `runtime-artifact.ts`, side-panel document editors, `tests/pdf`, `tests/xlsx`, `tests/cross-document`, `tests/invocation` | Test `runtime` artifacts, `finishPackage` in `pytest.ts`, about 100 Python tests | **Hide** at switch-over (decided: later). Keep the code and tests, and extend the contract when the feature returns. |
+| Generation profiles, async output, "existing framework" mode, integration snippet, generation manifest, CI workflow file | `generation-profile.ts`, `generation.tsx`, `pytest.ts`, `python.ts`, `python-package.ts` | Both pytest exports and the page preview | **Remove** at switch-over (decided: single sync format). |
+| Older suite export with embedded workflow snapshots | `generatePytest`, `TestSuite` in `pytest.ts`, `pytest.tsx`, `workflow.tsx` | The standalone recording-to-pytest path | **Remove after stage 3.** It stores copies of selectors, which breaks C1. |
+| Single-page page-object generator (scan, review, export one `.py`) | `python.ts generate`, `index.tsx` Pages tools | The original product, and "Pick on page" | **Keep scanning, hide the standalone export.** Scanning should feed "New page", "Add element" and "Pick on page". |
+| Repeated-component definitions (cards, rows) | `core/components.ts`, `content/components.ts`, `ComponentsPanel` | Live discovery, page models | **Hide.** "Shared parts such as a site header" are listed under "later". |
+| Frame and shadow-root locators | `core/context.ts`, `content/contexts.ts`, `frames.ts` | Scanning embedded frames | **Keep internally.** The contract cannot express them yet (see risks). |
+| Draft, review, commit authoring and recovery | `test-draft.ts`, `application/projects.ts` authoring, `draft-recovery.tsx` | The test editor and recording capture | **Replace** with autosave and versions (E2, E3). Keep it until the new editor works. |
+| Release, verification and Graphify tooling, documentation registry | `scripts/`, `docs/` | CI, release | **Keep.** It is engineering, not product scope. |
+
+## 4. Existing data and the contract change
+
+### No migration and no support for old projects
+
+- The new library uses its own storage key (for example `pom.library.v1`) and starts empty.
+- New code never reads or writes `pom.projects.v1` (schema 3).
+- Until switch-over (stage 6), the old side panel keeps working on the old key.
+- At switch-over, the old project screens and schema 3 code are removed, with no download or import path. The record stays in browser storage until the extension is removed; nothing deletes it on purpose, and nothing reads it.
+- The new model never imports `src/core/project.ts` or the other schema 3 modules. Each stage checks this with `graphify importers`.
+
+### Contract change: environment references (option A, decided)
+
+Contract v1 stores real values per environment and writes them to `environments.json`. Option A replaces every stored value with an environment-variable reference. Stage 2a changes the schema, the reference exporter, the example project, the golden export and the contract tests together, and then repeats the mock-shop run.
+
+Planned shape, to settle in stage 2a:
+
+- The `set` variable kind is replaced by `env`, whose per-environment entries name an operating-system environment variable. Example: `{"id": "customer_password", "kind": "env", "names": {"staging": "SHOP_STAGING_PASSWORD", "production": null}}`. `base_url` becomes an `env` variable like any other.
+- "No entry: same as the default environment" and "null: missing" keep their meaning, so D1 and D2 work on the names.
+- `environments.json` holds the names. The exported `conftest.py` reads `os.environ` once per session. An unset variable fails only the tests that need it, with a message naming the variable and environment. `--base-url` on the pytest command line still wins. The export needs only `pytest` and `pytest-playwright` (X5).
+- `generated` variables are unchanged. They create accounts at run time and store nothing (D3).
+- Data tables stay as literal CSV rows (decided). They hold test inputs only. Secrets belong in variables, and the Test data screen says so.
+- Files that change: `project.schema.json`, `reference_exporter.py`, `example-project.json`, `test_contract.py`, and in `expected-export` at least `environments.json` and `conftest.py`. README.md's "proven" statement is re-run with the variables set, and its instructions are updated.
+
+## 5. Stages
+
+These replace the stages in `PROMPTS.md`. The new product is built next to the old one and replaces it in one switch-over, so the product works at every stage.
+
+| Stage | Work | Product state afterwards |
+| --- | --- | --- |
+| 0 | Commit or discard the uncommitted side-panel changes. Update AGENTS.md and the affected decision records for section 0 (recorder capture, input values, single output format, environment-reference contract, no support for old projects). | Unchanged |
+| 2a | Contract change for option A (section 4): schema, reference exporter, example, golden export, contract tests and README together, then the mock-shop run again with the environment variables set. | Unchanged |
+| 2b | Contract model in TypeScript, in its own module (for example `src/core/library/`): types, parser, `validate`, `usage` and flow loop detection, ported from `reference_exporter.py`. Tests copy the cases in `test_contract.py`. Add versions, archive and suites to the schema as SPEC.md allows. | Unchanged; new code is unused |
+| 2c | Exporter ported to TypeScript, with a Vitest test comparing every file to `contract/expected-export` byte for byte, and the mock-shop run in CI. X2 to X4 and X6. | Unchanged |
+| 2d | Storage for the new library: its own key, a store behind the existing `ProjectStore`-style interface, autosave (E2), draft versions (E3), archive (L3), `unlimitedStorage` in the manifest. | Unchanged |
+| 3 | `app.html`, a full-tab page opened from a link in the side panel: Tests (L1-L3, suite prompt), Components (C1-C8), Test data (D1-D4 with environment references), Import and export (X1-X7). Use the tokens in UI.md, since the codebase has no component library. | Old side panel unchanged. The new app works for building tests by hand. |
+| 4 | Test editor and version history (E1-E7), with the preview from the stage 2c exporter. | Works |
+| 5 | Recorder for the new library: the side panel becomes the wireframe 07 recorder. Covers R1-R7, the REC badge, the selector order in RECORDER.md, page and element recognition, the password prompt, and literal values in ordinary fields. | Works, both recorders present |
+| 6 | Switch-over and final check. Remove the old project screens and the schema 3 authoring code. Remove generation profiles, async output and the older suite export. Hide the companion, document checks and repeated components behind a setting. Then the final check in `PROMPTS.md`. | Works on the new model only |
+
+Each stage starts with a bounded Graphify query against the latest graph and ends with a comparable after graph (section 9).
+
+## 6. Risks
+
+- **Contract change.** Changing the golden export moves away from the proven contract. The mock-shop run must be repeated after it.
+- **Users lose old projects at switch-over.** This is decided. Say so in the release notes, and warn in the old side panel before the release that removes it.
+- **Recorder privacy.** Literal capture means typed values are now read. Password detection must be reliable (input type, autocomplete hints, name patterns), and anything uncertain should prompt rather than store.
+- **Lossy selectors in new recordings.** Frames, shadow roots, filters and index positions have no form in the contract. New recordings on such pages need either a schema extension or a clear "cannot record this element" message.
+- **Two products in one extension until stage 6.** Both write to storage and both own the recorder. Keep the keys and modules apart, and test that one never affects the other.
+- **Selector order and page matching are untested** (RECORDER.md says so). Measure them against the mock shop and the existing fixtures in stage 5.
+- **Large replacement.** About 10,000 lines of side-panel, draft and capture code go away at stage 6. The Graphify before and after comparison is the check that nothing still depends on them.
+
+## 7. Open questions
+
+None at the end of stage 1. My interpretation of two answers, to correct if wrong:
+
+- "Suites should prompt": every test belongs to exactly one suite, and creating, recording, copying or importing a test asks for it.
+- "Draft versions": applies to the new editor (E3). With no migration, there are no old drafts to convert.
+
+## 8. Browser suite note
+
+The first browser run without `POM_PYTHON` had 24 failures and 44 passes. All 24 failures came from the helpers starting the system Python (`POM_PYTHON` defaults to `python`, or `py` on Windows), which lacks `playwright` and `openpyxl`. With `POM_PYTHON` set to `.venv/Scripts/python.exe`, all 68 pass. This is a local setup trap, not a product fault.
+
+## 9. Graphify
+
+**Baseline for the redesign**, taken 27 December 2026 with Graphify 0.9.127:
+
+- Source: `src`, `tests`, `companion` and `scripts` from `refactor/project-centric-workflow` at `ef8a9f9`, plus the uncommitted side-panel changes. 150 files, selected with `git ls-files --cached --others --exclude-standard`.
+- Command: `graphify extract <snapshot> --code-only --out graphify-out/redesign/2026-12-27-baseline`. Local syntax-tree extraction only, with no LLM. Not clustered.
+- Result: 1,694 nodes, 5,976 edges, 64 communities. Seven files yielded no symbols, including `src/background/index.ts` and `tests/browser/helpers.ts`.
+- Retained (ignored by Git): the graph is at `graphify-out/redesign/2026-12-27-baseline/graphify-out/graph.json` and the SHA-256 source manifest at `graphify-out/redesign/2026-12-27-baseline/source.sha256`. The snapshot is not retained, because it includes uncommitted files. Reproducing it needs the manifest plus those files.
+- Findings: `graphify cycles` reports no file-level import cycles, which agrees with the earlier source check that every cycle is type-only. `graphify importers src/core/project.ts` lists 19 source files and 11 test files, which is the schema 3 surface the new library must not import.
+
+**Each stage:**
+
+1. Before changing code, query the latest graph with concrete symbols (`query --budget 1500`, `importers`, `affected`, `callers`).
+2. At the end, extract an after graph with the same version and options into `graphify-out/redesign/<date>-<stage>/`.
+3. Compare cycles, importers of the boundaries (the new library must not reach `src/core/project.ts`, `test-draft.ts` or `application/projects.ts`), and node and edge totals.
+4. Record the commands, totals and findings here.
+
+Never load `graph.json` or report files into context; only bounded command output.

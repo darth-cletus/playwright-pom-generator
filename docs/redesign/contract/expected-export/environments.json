@@ -1,0 +1,13 @@
+{
+  "staging": {
+    "base_url": "https://staging.shop.example.com",
+    "guest_email": "guest@example.com",
+    "customer_email": "customer@example.com",
+    "customer_password": "example-only-1"
+  },
+  "production": {
+    "base_url": "https://shop.example.com",
+    "guest_email": "guest@example.com",
+    "customer_email": "customer@example.com"
+  }
+}
