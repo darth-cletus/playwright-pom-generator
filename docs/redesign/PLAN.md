@@ -32,7 +32,7 @@ Option A also departs from SPEC.md and wireframe 04. D1 and D2 work on environme
 | Part | Today |
 | --- | --- |
 | Product | A Chromium Manifest V3 extension. Its whole interface is the side panel. There is no server and no web app. |
-| Language and UI | TypeScript (`strict`), React 19, esbuild bundles (`build.mjs`), one stylesheet (`style.css`). No component library and no linter. |
+| Language and UI | TypeScript (`strict`), React 19, esbuild bundles (`build.mjs`), one stylesheet (`style.css`). No component library. No linter at audit time; ESLint was added after stage 0 (section 10). |
 | Layers | `src/core` (pure model, validation and Python generation), `src/application/projects.ts` (commands with revision checks and a Web Lock), `src/infrastructure/projects.ts` (`chrome.storage.local`), `src/content` (scanning, inspector, recorder, live discovery), `src/sidepanel` (about 5,700 lines of UI), `src/background` (one line: the toolbar opens the panel). |
 | Python companion | `companion/`, an optional loopback service. It checks locators live against a browser over CDP and analyzes or rewrites Python page-object files. |
 | Python runtime shipped in exports | `src/core/*.py`, bundled as text: value resolution, download and document validation (PDF, XLSX, cross-document). |
@@ -78,6 +78,8 @@ The output layout is `pom_pages/`, `pom_workflows/`, `pom_support/`, `tests/test
 | `python scripts/check_docs.py` | 0 errors. It now also counts the 9 redesign documents. |
 
 The side panel has no component tests. Two browser suites drive it (`inspector`, `recovery`).
+
+These are the audit-time counts. Section 10 has the current ones.
 
 ### Contract, run as `docs/redesign/README.md` describes
 
@@ -270,3 +272,12 @@ Never load `graph.json` or report files into context; only bounded command outpu
 - Checks: `check_docs.py` 0 errors (170 Markdown files). Vitest 143 passed in 20 files. `npm run build` passes. Python suites 150 passed, 1 skipped. Browser suite 68 passed in 4 files, with `POM_PYTHON` set to the venv Python.
 - Graphify before: baseline `importers src/core/project.ts` (30 files), `importers src/core/generation-profile.ts` (13 source files plus browser and unit tests, which confirms removal belongs to stage 6), `cycles` (none).
 - Graphify after: `graphify extract <snapshot> --code-only --out graphify-out/redesign/2026-12-27-stage0`, Graphify 0.9.127, from the 150 files in `src`, `tests`, `companion` and `scripts` at `50cd949`. The SHA-256 manifest is identical to the baseline, as expected for a documentation-only stage. 1,694 nodes, 5,976 edges, 64 communities, no cycles, 30 importers of `src/core/project.ts`.
+
+### Code-quality pass after stage 0 (28 December 2026)
+
+Changes outside the stage plan, made to the schema 3 product and committed with the stage 0 documents in `6903e8e` ("cleanup"). No new-library or contract code is involved.
+
+- ESLint 9 with `typescript-eslint` type-checked rules and `react-hooks` (`eslint.config.js`, `npm run lint` on `src` and `tests`), added to both CI workflows. CI's Ruff and Python steps now run through `scripts/verify.py run lint|format|python`, checked by `tests/verification/test_verify.py`.
+- `tsconfig.json` adds `noUncheckedIndexedAccess` and `isolatedModules`. Typed extension messages moved to `src/core/messages.ts` and `message-replies.ts`. About 700 lines moved out of `src/sidepanel/index.tsx` into `page-access.ts`, `embedded-frames.ts`, `preview-panel.tsx`, `send-to-tab.ts`, `downloads.ts` and `handle-async.ts`.
+- Checks: lint clean, `npm run build` passes, Vitest 165 passed in 21 files, Python suites 152 passed and 1 skipped, browser suite 69 passed in 4 files, `check_docs.py` 0 errors.
+- Graphify (scratch extraction of the 161 working-tree files, same version and options, not retained): 1,769 nodes, 6,474 edges, no cycles. Most of the refactored side-panel code is removed at stage 6.

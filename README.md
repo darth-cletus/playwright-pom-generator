@@ -10,6 +10,7 @@ Requires Node.js 22+ and npm. From this directory:
 
 ```sh
 npm ci
+npm run lint
 npm test
 npm run build
 ```
