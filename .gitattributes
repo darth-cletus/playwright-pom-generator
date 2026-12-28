@@ -1,0 +1,2 @@
+# The golden export is compared byte for byte, so keep its line endings on every checkout.
+docs/redesign/contract/expected-export/** text eol=lf

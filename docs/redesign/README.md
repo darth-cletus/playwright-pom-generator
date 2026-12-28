@@ -33,6 +33,6 @@ On 28 December 2026 the contract changed to environment references (option A, `P
     export SHOP_GUEST_EMAIL=guest@example.com SHOP_CUSTOMER_EMAIL=customer@example.com SHOP_STAGING_PASSWORD=example-only-1
     cd expected-export && pytest --base-url http://127.0.0.1:8123
 
-In PowerShell, set each variable with `$env:NAME = "value"`. Instead of `--base-url`, you can set `SHOP_STAGING_BASE_URL`. The values are the mock shop's sample data. Run a copy of `expected-export` if you want no caches in the golden folder.
+To run the product's own export instead of the golden copy, run `node scripts/export_project.mjs docs/redesign/contract/example-project.json OUTPUT_DIR` from the repository root, then run pytest in `OUTPUT_DIR` the same way. In PowerShell, set each variable with `$env:NAME = "value"`. Instead of `--base-url`, you can set `SHOP_STAGING_BASE_URL`. The values are the mock shop's sample data. Run a copy of `expected-export` if you want no caches in the golden folder.
 
 If the repository already uses pytest or a linter, exclude `docs/redesign` from its test discovery and formatting. Reformatting `expected-export` would break the byte-for-byte comparison.

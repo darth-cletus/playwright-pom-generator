@@ -5,3 +5,5 @@ export {
   byCodePoint, envVar, exportVersion, flowLoop, ruleApplies, validate, valuesIn, variablesUsed, walk, type Validation,
 } from './validate';
 export {flowUsage, pageUsage, usage, type Usage} from './usage';
+export {className, exportProject, note, type ExportReport, type ExportResult, type LeftOut} from './export';
+export {backupText, restoreBackup, type RestoreResult} from './backup';
