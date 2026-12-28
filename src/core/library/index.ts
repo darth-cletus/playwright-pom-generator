@@ -7,3 +7,8 @@ export {
 export {flowUsage, pageUsage, usage, type Usage} from './usage';
 export {className, exportProject, note, type ExportReport, type ExportResult, type LeftOut} from './export';
 export {backupText, restoreBackup, type RestoreResult} from './backup';
+export {
+  addComponent, addTest, deleteComponent, deleteTest, editFlow, editPage, editSettings, editTest, newProject, organizeTest,
+  repeatedTestIds, restoreComponentVersion, restoreTestVersion, setTestArchived, setTestStatus,
+  type EditCode, type EditResult, type Settings,
+} from './edits';

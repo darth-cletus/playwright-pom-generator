@@ -317,3 +317,22 @@ Changes outside the stage plan, made to the schema 3 product and committed with 
 - Checks: lint clean, `npm run build` passes, Vitest 289 passed in 23 files, Python suites 152 passed and 1 skipped, contract tests 39 passed, browser suite 69 passed in 4 files, `check_docs.py` 0 errors. One run of Vitest and one Python test failed while the browser suite ran at the same time; both passed alone (see CLAUDE.md).
 - Graphify after: `graphify extract <snapshot> --code-only --out graphify-out/redesign/2026-12-28-stage2c`, 171 files. 1,909 nodes, 6,799 edges, 70 communities, no cycles. No new-library file imports the schema 3 modules. `export.ts` and `backup.ts` import only library siblings.
 
+### Stage 2d (28 December 2026)
+
+- Storage design. The index of projects is under `pom.library.v1`, and each project is under `pom.library.v1.project.<uuid>`, with its revision, save time, the contract project and per-object edit metadata (last save and editing session of each page, flow and test). One storage call writes the project and the index. All writes take one Web Lock named `pom.library.v1`, separate from the schema 3 lock and key. Nothing reads `pom.projects.v1`; a test checks this.
+- `src/core/library/edits.ts`: pure edits with the versioning rules.
+  - E3: the first content edit to a ready test keeps the ready state in history (with the time that version was last saved) and starts draft version n+1. Drafts and `needs_update` tests change in place, so the 2b export rule is unchanged. An edit that changes nothing creates no version.
+  - E4: restoring a test version creates a new draft and keeps the history. E6: marking a test ready returns its "checks nothing" warnings.
+  - C5: a page or flow edit starts a new version unless it belongs to the same editing session as the previous edit. Restoring an old version is a new version for every test that uses it.
+  - C4: pages, flows and elements in use cannot be deleted; the error lists the flows and tests (archived tests and exported history versions included).
+  - L3: tests are archived and restored; only archived tests can be deleted.
+  - Suites: a new test needs an existing suite. Suite and tags change without a version.
+  - Environments, variables, data tables, suites and the project name change through one settings edit, which cannot touch pages, flows or tests.
+- Product rule stricter than the contract: test IDs are unique across a project, so commands can address a test by ID. Importing a backup with one ID in two suites is refused with the IDs listed.
+- `src/application/library.ts`: `projectLibrary(store)` with list, open, create, import and back up (X6), delete, and `edit(key, command, {expectedRevision, session})`. Each edit applies to the latest saved project inside the lock and saves at once (E2). A changed result must pass `parseProject`; reference problems are allowed while editing and stop only the export. An edit that changes nothing is not written. `expectedRevision` gives a `revision-conflict` error with the current revision. A project whose record cannot be read can still be deleted.
+- `src/infrastructure/library.ts`: the `chrome.storage.local` adapter. Nothing in the extension uses it until stage 3, so it has no browser test yet.
+- `manifest.json` adds `unlimitedStorage`, as decided. `scripts/release.py` allows it in its permission check, and `docs/release/security.md` lists it.
+- Tests: `tests/library-store.test.ts`, 15 tests against an in-memory store whose lock serializes work like a Web Lock.
+- Checks: lint clean, `npm run build` passes (the built manifest has `unlimitedStorage`), Vitest 304 passed in 24 files, Python suites 152 passed and 1 skipped, Ruff lint and format through `verify.py` passed, browser suite 69 passed in 4 files, `check_docs.py` 0 errors. Suites ran one at a time.
+- Graphify after: `graphify extract <snapshot> --code-only --out graphify-out/redesign/2026-12-28-stage2d`, 175 files. 1,992 nodes, 7,056 edges, 72 communities, no cycles. Nothing new imports `src/core/project.ts`, `src/core/test-draft.ts`, `src/application/projects.ts` or `src/infrastructure/projects.ts`. Graphify confuses the two files named `library.ts` (it lists `src/infrastructure/library.ts` as importing itself); in source both the adapter and the test import `src/application/library.ts`.
+

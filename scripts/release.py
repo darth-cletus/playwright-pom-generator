@@ -124,7 +124,14 @@ def extension_contents(archive, version, candidate):
         )
         require(
             set(manifest["permissions"])
-            == {"activeTab", "scripting", "sidePanel", "tabs", "storage"}
+            == {
+                "activeTab",
+                "scripting",
+                "sidePanel",
+                "tabs",
+                "storage",
+                "unlimitedStorage",
+            }
             and manifest["optional_permissions"] == ["webNavigation"]
             and set(manifest["optional_host_permissions"])
             == {"http://*/*", "https://*/*"},

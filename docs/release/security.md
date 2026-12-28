@@ -8,6 +8,7 @@ The extension's purpose is to inspect an authorized page and generate Python Pla
 | `sidePanel` | Display the extension UI alongside the active page. |
 | `tabs` | Track selected tab and document changes and identify restricted URLs. |
 | `storage` | Keep user options, local drafts and portable model workspace data. |
+| `unlimitedStorage` | Keep the redesign's project library, with version history, beyond the default local storage quota ([decision 0016](../decisions/0016-redesign-project-library.md)). |
 | Optional `webNavigation` and HTTP(S) host access | Inspect embedded targets and pair with the requested loopback companion. Hosts are requested from the relevant user action. |
 
 The extension bundles its JavaScript locally and uses Manifest V3's default extension page CSP. No native messaging host is used. Review the broad optional host declarations when designing store disclosures. [Chrome permissions](https://developer.chrome.com/docs/extensions/reference/permissions-list) [Manifest V3 policy](https://developer.chrome.com/docs/webstore/program-policies/mv3-requirements) [Extension CSP](https://developer.chrome.com/docs/extensions/reference/manifest/content-security-policy)
