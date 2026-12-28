@@ -120,3 +120,29 @@ pre.code { background: #f7f9fb; border: 1px solid var(--border); border-radius: 
 .files button[aria-pressed="true"] { background: var(--selected); border-color: var(--primary); }
 .empty { text-align: center; padding: 40px 16px; color: var(--muted); }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Test editor (wireframe 08) and version history (wireframe 09). */
+.editor { display: grid; grid-template-columns: 320px minmax(0, 1fr) minmax(0, 0.9fr); gap: 20px; align-items: start; }
+.editor > .card { margin-bottom: 0; }
+@media (max-width: 1180px) { .editor { grid-template-columns: 300px minmax(0, 1fr); } .editor .python-panel { grid-column: 1 / -1; } }
+@media (max-width: 760px) { .editor { grid-template-columns: minmax(0, 1fr); } }
+.step-list { list-style: none; margin: 0; padding: 0; }
+.step-list li + li { margin-top: 2px; }
+.step-list button { width: 100%; justify-content: flex-start; align-items: baseline; text-align: left; border: 0; background: none; padding: 10px 8px; min-height: 44px; gap: 12px; font-weight: 400; }
+.step-list button[aria-current="true"] { background: var(--selected); }
+.step-list .number { color: var(--muted); min-width: 1.2em; flex: none; }
+.selectors { margin: 0; padding: 0; list-style: none; }
+.selectors li { border: 1px solid var(--border); border-radius: 6px; padding: 8px 12px; margin-bottom: 8px; font-size: 14px; }
+.python-panel h2 { margin-top: 4px; }
+pre.code.dark { background: var(--bar); color: #f4f6f8; border-color: var(--bar); }
+.compare { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+@media (max-width: 600px) { .compare { grid-template-columns: minmax(0, 1fr); } }
+.compare > div { border: 1px solid var(--border); border-radius: 6px; padding: 12px 14px; }
+.compare > div p { margin: 0 0 6px; }
+.compare .before { background: var(--page); }
+.compare .after { background: #e8f0fa; border-color: #a9c1e4; }
+.versions { list-style: none; margin: 0; padding: 0; }
+.versions li { padding: 14px 0; border-top: 1px solid var(--border); }
+.versions li:first-child { border-top: 0; padding-top: 0; }
+.versions li[aria-current="true"] h3::after { content: " \2013  compared"; font-weight: 400; color: var(--muted); }
+.versions h3 { margin: 0 0 4px; }

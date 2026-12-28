@@ -73,9 +73,10 @@ describe('test library page', {timeout: 90_000}, () => {
     await page.getByLabel('Suite').fill('Search and browse');
     await page.getByLabel('Tags').fill('smoke, Search');
     await build.click();
-    await page.getByRole('heading', {name: 'Search for a planter'}).waitFor();
+    await page.getByRole('heading', {name: 'Search for a planter', level: 1}).waitFor();
     await page.getByText('Created Search for a planter as a draft.').waitFor();
-    await page.getByRole('button', {name: 'Back to the list'}).click();
+    expect(await page.getByText('No steps yet. Add the first one.').count()).toBe(1);
+    await page.getByRole('link', {name: 'Search and browse suite'}).click();
     const row = page.getByRole('row', {name: /Search for a planter/});
     expect((await row.innerText()).replace(/\s+/g, ' ')).toMatch(/Search for a planter \u2013\s?Draft 0 smoke, search Today/);
     await page.getByRole('navigation', {name: 'Suites'}).getByRole('button', {name: /Search and browse\s*1/}).waitFor();
@@ -154,5 +155,97 @@ describe('test library page', {timeout: 90_000}, () => {
     expect(page.url()).toBe(appUrl);
     await page.close();
     await panel.close();
+  });
+});
+
+describe('test editor and version history', {timeout: 90_000}, () => {
+  const crumb = (page: Page) => page.locator('.page-head p').first().innerText();
+  const python = (page: Page, step: number) => page.locator(`pre[aria-label="Python for step ${step}"]`).innerText();
+
+  it('edits a ready test as a new draft, saving as it goes, with the Python of each step', async () => {
+    const page = await open(`${appUrl}#tests/guest_checkout`);
+    await page.getByRole('heading', {name: 'Guest checkout', level: 1}).waitFor();
+    expect(await crumb(page)).toBe('Checkout suite, version 5, ready');
+    expect(await page.locator('.step-list button').count()).toBe(6);
+    await page.locator('.step-list button', {hasText: 'Place order button'}).click();
+    expect(await python(page, 4)).toBe('cart_page.place_order_button.click()');
+    await page.locator('.step-list button', {hasText: 'Cart link'}).click();
+    expect(await python(page, 2)).toBe('home_page = HomePage(page)\nhome_page.cart_link.click()');
+    await page.getByLabel('Note', {exact: true}).fill('Opens the cart');
+    await page.getByLabel('Note', {exact: true}).press('Tab');
+    await page.getByText(/^Version 6 is a draft\. Version 5 stays ready and is exported until you mark this one ready\.$/).waitFor();
+    await expect.poll(() => crumb(page)).toBe('Checkout suite, version 6, draft');
+    expect(await page.getByRole('status').filter({hasText: /^Saved$/}).count()).toBe(1);
+    expect(await python(page, 2)).toBe('# Opens the cart\nhome_page = HomePage(page)\nhome_page.cart_link.click()');
+    await page.getByRole('button', {name: 'See the whole file'}).click();
+    expect(await page.locator('pre[aria-label="Python for the whole test"]').innerText()).toContain('def test_guest_checkout(');
+    await page.getByRole('button', {name: 'Mark as ready'}).click();
+    await page.getByText('Guest checkout is ready and will be exported.').waitFor();
+    await expect.poll(() => crumb(page)).toBe('Checkout suite, version 6, ready');
+    await page.goto(`${appUrl}#tests/gift_card_payment`);
+    await page.getByRole('button', {name: 'Mark as ready'}).click();
+    await page.getByText(/test gift_card_payment: checks nothing on/).first().waitFor();
+    expect(await crumb(page)).toBe('Checkout suite, version 1, ready');
+    await page.close();
+  });
+
+  it('compares versions by changed steps and restores one as a new draft', async () => {
+    const page = await open(`${appUrl}#tests/guest_checkout/history`);
+    await page.getByRole('heading', {name: '1 change since version 5'}).waitFor();
+    expect(await page.getByText('Comparing version 6 (current), ready, with version 5, ready.').count()).toBe(1);
+    await page.getByRole('heading', {name: 'Step 2: note added'}).waitFor();
+    expect(await page.locator('.compare .after').innerText()).toContain('Note: Opens the cart');
+    await page.getByRole('button', {name: 'Go back to version 5'}).click();
+    await page.getByRole('heading', {name: 'Guest checkout', level: 1}).waitFor();
+    await expect.poll(() => crumb(page)).toBe('Checkout suite, version 7, draft');
+    await page.locator('.step-list button', {hasText: 'Cart link'}).click();
+    expect(await python(page, 2)).toBe('home_page = HomePage(page)\nhome_page.cart_link.click()');
+    await page.goto(`${appUrl}#tests/guest_checkout/history`);
+    await page.getByRole('heading', {name: 'Version 7 (current)'}).waitFor();
+    expect(await page.locator('.versions li').count()).toBe(3);
+    await page.close();
+  });
+
+  it('adds a step, changes what it does, keeps passwords out of text, and removes it', async () => {
+    const page = await open(`${appUrl}#tests/guest_checkout`);
+    await page.locator('.step-list button', {hasText: 'Cart link'}).click();
+    await page.getByRole('button', {name: 'Add step'}).click();
+    await expect.poll(() => page.locator('.step-list button').count()).toBe(7);
+    await page.getByLabel('Action', {exact: true}).selectOption('fill');
+    await page.getByLabel('Where value comes from').selectOption('var');
+    await page.locator('select#step-value-value').selectOption('guest_email');
+    await expect.poll(() => python(page, 3)).toBe('home_page.sign_in_link.fill(env["guest_email"])');
+    await page.getByLabel('Where value comes from').selectOption('literal');
+    await page.locator('input#step-value-value').waitFor();
+    await page.getByLabel('Page', {exact: true}).selectOption('sign_in_page');
+    await page.getByLabel('Element', {exact: true}).selectOption('password');
+    await expect.poll(() => page.locator('#step-value-kind').inputValue()).toBe('var');
+    expect(await page.locator('select#step-value-value').inputValue()).toBe('customer_password');
+    expect(await page.locator('#step-value-kind option[value=literal]').isDisabled()).toBe(true);
+    await page.getByText('the library never stores typed passwords').waitFor();
+    await page.getByRole('button', {name: 'Delete step'}).click();
+    await expect.poll(() => page.locator('.step-list button').count()).toBe(6);
+    await page.close();
+  });
+
+  it('lets one test stop sharing a flow', async () => {
+    const page = await open(`${appUrl}#tests/sign_in`);
+    await page.getByText('Shared by 3 tests. Changing it updates all of them.').waitFor();
+    await page.getByRole('button', {name: 'Stop sharing'}).click();
+    await page.getByText('This step now uses its own copy, Sign in (own copy for Sign in).', {exact: false}).waitFor();
+    await page.locator('.step-list button', {hasText: 'Sign in (own copy for Sign in)'}).waitFor();
+    await page.getByText('Only this test uses it.').waitFor();
+    await page.close();
+  });
+
+  it('works at 390 pixels wide', async () => {
+    const page = await open(`${appUrl}#tests/guest_checkout`);
+    await page.setViewportSize({width: 390, height: 800});
+    for (const route of ['tests/guest_checkout', 'tests/guest_checkout/history']) {
+      await page.goto(`${appUrl}#${route}`);
+      await page.locator('main h1').first().waitFor();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth), route).toBeLessThanOrEqual(390);
+    }
+    await page.close();
   });
 });

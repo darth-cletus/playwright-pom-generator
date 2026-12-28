@@ -19,18 +19,21 @@ const views = [
 ] as const;
 type View = (typeof views)[number]['id'];
 
-function viewInAddress(): View {
-  const id = location.hash.slice(1);
-  return views.find((view) => view.id === id)?.id ?? 'tests';
+/** The view and the path after it: #tests/guest_checkout/history gives tests and [guest_checkout, history]. */
+function routeInAddress(): {view: View; rest: string[]} {
+  const [id = '', ...rest] = location.hash.slice(1).split('/').map((part) => decodeURIComponent(part));
+  const view = views.find((item) => item.id === id)?.id;
+  return view ? {view, rest} : {view: 'tests', rest: []};
 }
 
 export function App({app}: {app: ProjectLibrary}) {
   const library = useLibrary(app);
-  const [view, setView] = useState<View>(viewInAddress);
+  const [route, setRoute] = useState(routeInAddress);
+  const {view, rest} = route;
   const [creating, setCreating] = useState(false);
 
   useEffect(() => {
-    const follow = () => setView(viewInAddress());
+    const follow = () => setRoute(routeInAddress());
     addEventListener('hashchange', follow);
     return () => removeEventListener('hashchange', follow);
   }, []);
@@ -76,8 +79,8 @@ export function App({app}: {app: ProjectLibrary}) {
           ? <CreateProject library={library} first={library.projects.length === 0} onDone={() => setCreating(false)} />
           : !project
             ? <p className="muted">Choose a project above.</p>
-            : view === 'tests' ? <TestsView key={library.open?.key} library={library} project={project} />
-              : view === 'components' ? <ComponentsView key={library.open?.key} library={library} project={project} />
+            : view === 'tests' ? <TestsView key={library.open?.key} library={library} project={project} route={rest} />
+              : view === 'components' ? <ComponentsView key={`${library.open?.key ?? ''}/${rest.join('/')}`} library={library} project={project} route={rest} />
                 : view === 'data' ? <DataView key={library.open?.key} library={library} project={project} />
                   : <TransferView key={library.open?.key} library={library} project={project} />}
     </main>

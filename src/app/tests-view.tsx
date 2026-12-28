@@ -1,6 +1,8 @@
 // Wireframes 01 (test library) and 06 (new test): L1 to L3, E2 and the suite prompt.
-import {useMemo, useState} from 'react';
-import {countText, exportProject, exportZip, idFromName, stepLines, walk, type Project, type Step, type Test, type TestStatus} from '../core/library';
+import {useState} from 'react';
+import {countText, exportProject, exportZip, idFromName, walk, type Project, type Step, type Test, type TestStatus} from '../core/library';
+import {EditorView} from './editor-view';
+import {HistoryView} from './history-view';
 import type {Library} from './store';
 import {act, changedText, download, Field, Status, statusOrder, statusWord} from './ui';
 
@@ -10,21 +12,27 @@ export function stepCount(steps: readonly Step[]): number {
   return [...walk(steps)].filter((step) => step.action !== 'rule').length;
 }
 
-export function TestsView({library, project}: {library: Library; project: Project}) {
+export function TestsView({library, project, route = []}: {library: Library; project: Project; route?: string[]}) {
   const live = project.tests.filter((test) => !test.archived);
   const archived = project.tests.filter((test) => test.archived);
   const [where, setWhere] = useState<Selection>(() => ({kind: 'suite', id: project.suites[0]?.id ?? ''}));
   const [creating, setCreating] = useState(project.tests.length === 0);
-  const [openTest, setOpenTest] = useState<string | null>(null);
   const suite = where.kind === 'suite' ? project.suites.find((item) => item.id === where.id) ?? project.suites[0] : undefined;
+  const [testId, page] = route;
+  const open = project.tests.find((test) => test.id === testId);
+  const openTest = (id: string) => {
+    location.hash = `#tests/${encodeURIComponent(id)}`;
+  };
 
   if (creating) return <NewTest library={library} project={project} suite={suite?.id} onDone={(id) => {
     setCreating(false);
-    if (id) {
-      const test = project.tests.find((item) => item.id === id);
-      setWhere({kind: 'suite', id: test?.suite ?? suite?.id ?? ''});
-      setOpenTest(id);
-    }
+    if (id) openTest(id);
+  }} />;
+
+  if (open && page === 'history') return <HistoryView library={library} project={project} test={open} />;
+  if (open) return <EditorView key={open.id} library={library} project={project} test={open} onBack={() => {
+    setWhere(open.archived ? {kind: 'archived'} : {kind: 'suite', id: open.suite});
+    location.hash = '#tests';
   }} />;
 
   const shown = where.kind === 'archived' ? archived : live.filter((test) => test.suite === suite?.id);
@@ -43,15 +51,11 @@ export function TestsView({library, project}: {library: Library; project: Projec
       </div>
     </div>
     <div className="layout">
-      <SuiteList library={library} project={project} where={where} onSelect={(next) => {
-        setWhere(next);
-        setOpenTest(null);
-      }} />
+      <SuiteList library={library} project={project} where={where} onSelect={setWhere} />
       <div className="stack">
-        {openTest && project.tests.some((test) => test.id === openTest)
-          ? <TestDetail library={library} project={project} id={openTest} onClose={() => setOpenTest(null)} />
-          : <TestTable key={where.kind === 'archived' ? '*archived' : suite?.id} library={library} project={project} tests={shown}
-            archivedView={where.kind === 'archived'} onOpen={setOpenTest} onNew={() => setCreating(true)} />}
+        {testId && !open && <p className="warning">The test {testId} is no longer in this project.</p>}
+        <TestTable key={where.kind === 'archived' ? '*archived' : suite?.id} library={library} project={project} tests={shown}
+          archivedView={where.kind === 'archived'} onOpen={openTest} onNew={() => setCreating(true)} />
       </div>
     </div>
   </>;
@@ -233,37 +237,6 @@ function BulkBar({library, project, ids, archivedView, onDone}: {library: Librar
     <button onClick={exportChosen}>Export</button>
     <button onClick={each((test) => ({type: 'archive-test', id: test.id}), `Archived ${word}. Find them under Archived.`)}>Archive</button>
   </div>;
-}
-
-function TestDetail({library, project, id, onClose}: {library: Library; project: Project; id: string; onClose: () => void}) {
-  const test = project.tests.find((item) => item.id === id);
-  const lines = useMemo(() => test ? stepLines(project, test.steps) : [], [project, test]);
-  if (!test) return null;
-  const suite = project.suites.find((item) => item.id === test.suite);
-  return <section className="card" aria-labelledby="test-title">
-    <header>
-      <div>
-        <h2 id="test-title">{test.name}</h2>
-        <p className="muted">{[suite?.name, `version ${test.version}`, ...(test.tags.length ? [test.tags.join(', ')] : [])].join(' \u00b7 ')} {'\u00b7'} <code>test_{test.id}</code></p>
-      </div>
-      <button onClick={onClose}>Back to the list</button>
-    </header>
-    <div className="row" style={{marginBottom: 16}}>
-      <span><Status status={test.status} /></span>
-      {test.archived
-        ? <button onClick={act(() => library.edit({type: 'unarchive-test', id}, `Restored ${test.name}.`))}>Restore</button>
-        : <>
-          {statusOrder.filter((status) => status !== test.status).map((status) =>
-            <button key={status} onClick={act(() => library.edit({type: 'set-test-status', id, status}, `${test.name} is now ${statusWord(status).toLowerCase()}.`))}>Mark as {statusWord(status).toLowerCase()}</button>)}
-          <button onClick={act(async () => {
-            if (await library.edit({type: 'archive-test', id}, `Archived ${test.name}.`)) onClose();
-          })}>Archive</button>
-        </>}
-    </div>
-    {lines.length
-      ? <ol className="steps">{lines.map((line, index) => <li key={index} className={line.depth ? 'nested' : undefined}>{line.text}</li>)}</ol>
-      : <p className="muted">This test has no steps yet.</p>}
-  </section>;
 }
 
 function NewTest({library, project, suite, onDone}: {library: Library; project: Project; suite?: string; onDone: (id?: string) => void}) {

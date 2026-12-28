@@ -9,10 +9,11 @@ import {act, changedText, ExportsAs, Field} from './ui';
 
 type Tab = 'pages' | 'flows';
 
-export function ComponentsView({library, project}: {library: Library; project: Project}) {
-  const [tab, setTab] = useState<Tab>('pages');
-  const [pageId, setPageId] = useState<string | null>(null);
-  const [flowId, setFlowId] = useState<string | null>(null);
+export function ComponentsView({library, project, route = []}: {library: Library; project: Project; route?: string[]}) {
+  const [kind, target, part] = route;
+  const [tab, setTab] = useState<Tab>(kind === 'flow' ? 'flows' : 'pages');
+  const [pageId, setPageId] = useState<string | null>(kind === 'page' ? target ?? null : null);
+  const [flowId, setFlowId] = useState<string | null>(kind === 'flow' ? target ?? null : null);
   const [adding, setAdding] = useState(false);
   const [changing, setChanging] = useState(false);
   const panelOpen = adding || (tab === 'pages' && changing);
@@ -50,7 +51,8 @@ export function ComponentsView({library, project}: {library: Library; project: P
               setAdding(false);
               if (id) setPageId(id);
             }} />
-            : page ? <PageDetail key={page.id} library={library} project={project} page={page} onPanel={setChanging} /> : <Empty what="page" onAdd={() => setAdding(true)} />}
+            : page ? <PageDetail key={page.id} library={library} project={project} page={page} onPanel={setChanging}
+              initialChange={kind === 'page' && target === page.id ? part : undefined} /> : <Empty what="page" onAdd={() => setAdding(true)} />}
         </>
         : <>
           <List label="Flows" items={project.flows.map((item) => ({
@@ -148,8 +150,10 @@ function SelectorFields({selector, onChange, prefix}: {selector: Selector; onCha
   </div>;
 }
 
-function PageDetail({library, project, page, onPanel}: {library: Library; project: Project; page: Page; onPanel: (open: boolean) => void}) {
-  const [changing, setChanging] = useState<string | null>(null);
+function PageDetail({library, project, page, onPanel, initialChange}: {
+  library: Library; project: Project; page: Page; onPanel: (open: boolean) => void; initialChange?: string;
+}) {
+  const [changing, setChanging] = useState<string | null>(initialChange ?? null);
   const [addingElement, setAddingElement] = useState(false);
   useEffect(() => {
     onPanel(!!changing);

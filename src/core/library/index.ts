@@ -16,3 +16,9 @@ export {
   countText, elementText, idFromName, pageClass, selectorText, stepLines, stepText, usageText, valueText,
 } from './describe';
 export {exportZip, parseCsv, tableFromCsv, type TableResult} from './files';
+export {
+  flattenSteps, insertStep, moveStep, referencesOf, removeStep, replaceStep, samePath, stepAt, stepsBefore, unwrapRule, valuesOf, wrapInRule,
+  type StepEntry, type StepPath,
+} from './steps';
+export {stepPreview, testPreview, type FilePreview, type StepPreview} from './preview';
+export {compareVersions, versionSummary, type Change} from './compare';
