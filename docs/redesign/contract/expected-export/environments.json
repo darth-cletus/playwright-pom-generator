@@ -1,13 +1,13 @@
 {
   "staging": {
-    "base_url": "https://staging.shop.example.com",
-    "guest_email": "guest@example.com",
-    "customer_email": "customer@example.com",
-    "customer_password": "example-only-1"
+    "base_url": "SHOP_STAGING_BASE_URL",
+    "guest_email": "SHOP_GUEST_EMAIL",
+    "customer_email": "SHOP_CUSTOMER_EMAIL",
+    "customer_password": "SHOP_STAGING_PASSWORD"
   },
   "production": {
-    "base_url": "https://shop.example.com",
-    "guest_email": "guest@example.com",
-    "customer_email": "customer@example.com"
+    "base_url": "SHOP_PRODUCTION_BASE_URL",
+    "guest_email": "SHOP_GUEST_EMAIL",
+    "customer_email": "SHOP_CUSTOMER_EMAIL"
   }
 }

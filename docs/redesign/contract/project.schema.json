@@ -145,6 +145,11 @@
       "type": "integer",
       "minimum": 1
     },
+    "envName": {
+      "type": "string",
+      "description": "An operating-system environment variable name.",
+      "pattern": "^[A-Z_][A-Z0-9_]*$"
+    },
     "variable": {
       "oneOf": [
         {
@@ -154,18 +159,22 @@
               "$ref": "#/$defs/id"
             },
             "kind": {
-              "const": "set"
+              "const": "env"
             },
-            "values": {
+            "names": {
               "type": "object",
-              "description": "One entry per environment. No entry: same as the default environment. null: missing.",
+              "description": "The operating-system environment variable that holds the value, one entry per environment. No entry: same as the default environment. null: missing. The product never stores the value itself.",
               "propertyNames": {
                 "$ref": "#/$defs/id"
               },
               "additionalProperties": {
-                "type": [
-                  "string",
-                  "null"
+                "oneOf": [
+                  {
+                    "$ref": "#/$defs/envName"
+                  },
+                  {
+                    "type": "null"
+                  }
                 ]
               }
             }
@@ -173,7 +182,7 @@
           "required": [
             "id",
             "kind",
-            "values"
+            "names"
           ],
           "additionalProperties": false
         },

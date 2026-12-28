@@ -195,7 +195,7 @@ None of the existing code runs tests, signs users in or handles approvals. The o
 
 Contract v1 stores real values per environment and writes them to `environments.json`. Option A replaces every stored value with an environment-variable reference. Stage 2a changes the schema, the reference exporter, the example project, the golden export and the contract tests together, and then repeats the mock-shop run.
 
-Planned shape, to settle in stage 2a:
+Shape, settled in stage 2a (28 December 2026):
 
 - The `set` variable kind is replaced by `env`, whose per-environment entries name an operating-system environment variable. Example: `{"id": "customer_password", "kind": "env", "names": {"staging": "SHOP_STAGING_PASSWORD", "production": null}}`. `base_url` becomes an `env` variable like any other.
 - "No entry: same as the default environment" and "null: missing" keep their meaning, so D1 and D2 work on the names.
@@ -203,6 +203,8 @@ Planned shape, to settle in stage 2a:
 - `generated` variables are unchanged. They create accounts at run time and store nothing (D3).
 - Data tables stay as literal CSV rows (decided). They hold test inputs only. Secrets belong in variables, and the Test data screen says so.
 - Files that change: `project.schema.json`, `reference_exporter.py`, `example-project.json`, `test_contract.py`, and in `expected-export` at least `environments.json` and `conftest.py`. README.md's "proven" statement is re-run with the variables set, and its instructions are updated.
+- As built: the exported `env` fixture is a `dict` subclass filled once per session from `os.environ`. Its `__missing__` fails the calling test with `<variable> on <environment>: set the environment variable <NAME>`, or `no environment variable is named` when the entry is null. Test files keep `env["..."]` and are unchanged. An empty environment variable counts as unset.
+- `validate` adds three errors: `base_url` must be an `env` variable, every `names` key must be a known environment, and every name must match `[A-Z_][A-Z0-9_]*` (also in the schema as `envName`). Report messages say `no environment variable for <variable>`.
 
 ## 5. Stages
 
@@ -281,3 +283,12 @@ Changes outside the stage plan, made to the schema 3 product and committed with 
 - `tsconfig.json` adds `noUncheckedIndexedAccess` and `isolatedModules`. Typed extension messages moved to `src/core/messages.ts` and `message-replies.ts`. About 700 lines moved out of `src/sidepanel/index.tsx` into `page-access.ts`, `embedded-frames.ts`, `preview-panel.tsx`, `send-to-tab.ts`, `downloads.ts` and `handle-async.ts`.
 - Checks: lint clean, `npm run build` passes, Vitest 165 passed in 21 files, Python suites 152 passed and 1 skipped, browser suite 69 passed in 4 files, `check_docs.py` 0 errors.
 - Graphify (scratch extraction of the 161 working-tree files, same version and options, not retained): 1,769 nodes, 6,474 edges, no cycles. Most of the refactored side-panel code is removed at stage 6.
+
+### Stage 2a (28 December 2026)
+
+- Contract changed for option A, as section 4 records: `project.schema.json` (`set` with `values` became `env` with `names`, plus `envName`), `reference_exporter.py` (`env_var`, the new validation and report messages, the `Values` conftest), `example-project.json` (names such as `SHOP_STAGING_PASSWORD`), and in `expected-export` only `conftest.py` and `environments.json`. Both golden files were written by the reference exporter with LF endings. Every other golden file is unchanged.
+- `test_contract.py`: 23 passed (15 before). New tests cover "no entry: same as default", names-only `environments.json`, schema rejection of stored values, the exported `Values` behaviour, and the three new validation errors.
+- Mock-shop run, from a copy of `expected-export` with a separate venv (Playwright 1.65.2, browser revision 1255): 6 of 6 passed with `SHOP_GUEST_EMAIL`, `SHOP_CUSTOMER_EMAIL` and `SHOP_STAGING_PASSWORD` set and `--base-url`. 6 of 6 passed with `SHOP_STAGING_BASE_URL` instead of `--base-url`. With `SHOP_STAGING_PASSWORD` unset, `sign_in` and `order_history` failed with `customer_password on staging: set the environment variable SHOP_STAGING_PASSWORD`, and the other 4 passed. With no base URL, tests error with `base_url on staging: set the environment variable SHOP_STAGING_BASE_URL`.
+- `README.md` records the change, says the contract wins over SPEC D1 and D4 and wireframe 04, and gives the variables for the mock-shop run. `CLAUDE.md`'s contract command notes the variables.
+- Graphify: the contract is outside the graphed roots (`src`, `tests`, `companion`, `scripts`), and `git grep` finds no reference to `docs/redesign` from them. No product code changed in this stage, so the source and graph are the same as the code-quality pass above (161 files, 1,769 nodes, 6,474 edges, no cycles). No new stage graph was extracted.
+

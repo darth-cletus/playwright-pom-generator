@@ -1,7 +1,9 @@
 """Checks the contract itself. Run: pip install pytest jsonschema && pytest test_contract.py"""
 
 import copy
+import importlib.util
 import json
+import re
 from pathlib import Path
 
 import jsonschema
@@ -67,14 +69,62 @@ def test_usage_follows_flows(project):
 
 
 def test_missing_default_value_leaves_tests_out(project):
-    find(project["variables"], "guest_email")["values"]["staging"] = None
+    find(project["variables"], "guest_email")["names"]["staging"] = None
     _, report = export(project)
-    assert {"test": "guest_checkout", "reason": "no value for guest_email"} in report["leftOut"]
+    assert {"test": "guest_checkout", "reason": "no environment variable for guest_email"} in report["leftOut"]
 
 
 def test_missing_value_elsewhere_is_a_warning(project):
     _, report = export(project)
-    assert "test sign_in: no value for customer_password on production" in report["warnings"]
+    assert "test sign_in: no environment variable for customer_password on production" in report["warnings"]
+
+
+def test_no_entry_means_same_as_default(project):
+    files, _ = export(project)
+    environments = json.loads(files["environments.json"])
+    assert environments["production"]["guest_email"] == "SHOP_GUEST_EMAIL"
+    assert "customer_password" not in environments["production"]
+
+
+def test_export_holds_environment_variable_names_only(project):
+    files, _ = export(project)
+    for names in json.loads(files["environments.json"]).values():
+        assert all(re.fullmatch(r"[A-Z_][A-Z0-9_]*", name) for name in names.values())
+
+
+@pytest.mark.parametrize(
+    "variable",
+    [
+        {"id": "base_url", "kind": "set", "values": {"staging": "https://staging.shop.example.com"}},
+        {"id": "base_url", "kind": "env", "names": {"staging": "https://staging.shop.example.com"}},
+    ],
+)
+def test_schema_rejects_stored_values(project, variable):
+    project["variables"][0] = variable
+    assert list(jsonschema.Draft202012Validator(SCHEMA).iter_errors(project))
+
+
+def load_conftest(tmp_path, project):
+    files, _ = export(project)
+    for name in ("conftest.py", "environments.json"):
+        (tmp_path / name).write_text(files[name], encoding="utf-8")
+    spec = importlib.util.spec_from_file_location("exported_conftest", tmp_path / "conftest.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_exported_values_come_from_the_environment(tmp_path, project, monkeypatch):
+    monkeypatch.setenv("SHOP_CUSTOMER_EMAIL", "customer@example.com")
+    monkeypatch.delenv("SHOP_STAGING_PASSWORD", raising=False)
+    conftest = load_conftest(tmp_path, project)
+    staging = conftest.Values("staging", conftest.ENVIRONMENTS["staging"])
+    assert staging["customer_email"] == "customer@example.com"
+    with pytest.raises(pytest.fail.Exception, match="customer_password on staging: set the environment variable SHOP_STAGING_PASSWORD"):
+        staging["customer_password"]
+    production = conftest.Values("production", conftest.ENVIRONMENTS["production"])
+    with pytest.raises(pytest.fail.Exception, match="customer_password on production: no environment variable is named"):
+        production["customer_password"]
 
 
 def test_rule_that_hides_the_only_check_is_a_warning(project):
@@ -91,6 +141,9 @@ def test_rule_that_hides_the_only_check_is_a_warning(project):
         (lambda p: p["pages"][0].update(id="class"), "not a valid Python name"),
         (lambda p: p["tests"].append(copy.deepcopy(p["tests"][0])), "used twice"),
         (lambda p: p["tests"][0]["steps"][0]["args"].pop("password"), "needs input 'password'"),
+        (lambda p: p["variables"][1]["names"].update(qa="SHOP_QA_EMAIL"), "environment 'qa' does not exist"),
+        (lambda p: p["variables"][1]["names"].update(staging="shop email"), "not a valid environment variable name"),
+        (lambda p: p["variables"].pop(0), "'base_url' must be an environment variable reference"),
     ],
 )
 def test_broken_projects_do_not_export(project, change, message):

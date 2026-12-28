@@ -3,10 +3,10 @@
   "project": { "name": "Example Shop", "defaultEnvironment": "staging" },
   "environments": [{ "id": "staging", "name": "Staging" }, { "id": "production", "name": "Production" }],
   "variables": [
-    { "id": "base_url", "kind": "set", "values": { "staging": "https://staging.shop.example.com", "production": "https://shop.example.com" } },
-    { "id": "guest_email", "kind": "set", "values": { "staging": "guest@example.com" } },
-    { "id": "customer_email", "kind": "set", "values": { "staging": "customer@example.com" } },
-    { "id": "customer_password", "kind": "set", "values": { "staging": "example-only-1", "production": null } },
+    { "id": "base_url", "kind": "env", "names": { "staging": "SHOP_STAGING_BASE_URL", "production": "SHOP_PRODUCTION_BASE_URL" } },
+    { "id": "guest_email", "kind": "env", "names": { "staging": "SHOP_GUEST_EMAIL" } },
+    { "id": "customer_email", "kind": "env", "names": { "staging": "SHOP_CUSTOMER_EMAIL" } },
+    { "id": "customer_password", "kind": "env", "names": { "staging": "SHOP_STAGING_PASSWORD", "production": null } },
     { "id": "new_account", "kind": "generated", "emailPrefix": "test-", "emailDomain": "example.com", "passwordPrefix": "Aa1-" }
   ],
   "dataTables": [

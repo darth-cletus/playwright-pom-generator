@@ -66,6 +66,16 @@ def validate(project):
                 errors.append(f"{kind}: '{name}' is used twice")
             seen.add(name)
 
+    environments = {e["id"] for e in project["environments"]}
+    if variables.get("base_url", {}).get("kind") != "env":
+        errors.append("variables: 'base_url' must be an environment variable reference")
+    for variable in project["variables"]:
+        for env, name in variable.get("names", {}).items():
+            if env not in environments:
+                errors.append(f"variable {variable['id']}: environment '{env}' does not exist")
+            if name is not None and not re.fullmatch(r"[A-Z_][A-Z0-9_]*", name):
+                errors.append(f"variable {variable['id']}: '{name}' is not a valid environment variable name")
+
     def check(owner, steps, inputs, columns):
         for step in walk(steps):
             if "element" in step:
@@ -89,7 +99,7 @@ def validate(project):
                     for extra in sorted(set(step["args"]) - known):
                         errors.append(f"{owner}: flow '{step['flow']}' has no input '{extra}'")
             for value in values_in(step):
-                if "var" in value and variables.get(value["var"], {}).get("kind") != "set":
+                if "var" in value and variables.get(value["var"], {}).get("kind") != "env":
                     errors.append(f"{owner}: variable '{value['var']}' does not exist")
                 if "generated" in value:
                     name, _, field = value["generated"].partition(".")
@@ -145,9 +155,12 @@ def rule_applies(when, env):
     return (env == when["value"]) == (when["is"] == "equal")
 
 
-def set_value(variable, env, default_env):
-    """No entry means "same as the default environment". null means "missing"."""
-    return variable["values"].get(env, variable["values"].get(default_env))
+def env_var(variable, env, default_env):
+    """The environment variable that holds the value on env.
+
+    No entry means "same as the default environment". null means "missing".
+    """
+    return variable["names"].get(env, variable["names"].get(default_env))
 
 
 def variables_used(steps, flows):
@@ -339,11 +352,26 @@ def conftest(project):
     generated = [v for v in project["variables"] if v["kind"] == "generated"]
     secrets = "import secrets\n" if generated else ""
     out = f"""{HEADER}import json
+import os
 {secrets}from pathlib import Path
 
 import pytest
 
 ENVIRONMENTS = json.loads((Path(__file__).parent / "environments.json").read_text(encoding="utf-8"))
+
+
+class Values(dict):
+    \"\"\"Values read once from environment variables. A missing one fails only the tests that use it.\"\"\"
+
+    def __init__(self, env_name, names):
+        super().__init__({{key: os.environ[name] for key, name in names.items() if os.environ.get(name)}})
+        self.env_name = env_name
+        self.names = names
+
+    def __missing__(self, key):
+        name = self.names.get(key)
+        problem = f"set the environment variable {{name}}" if name else "no environment variable is named"
+        pytest.fail(f"{{key}} on {{self.env_name}}: {{problem}}", pytrace=False)
 
 
 def pytest_addoption(parser):
@@ -357,7 +385,7 @@ def env_name(pytestconfig):
 
 @pytest.fixture(scope="session")
 def env(env_name):
-    return ENVIRONMENTS[env_name]
+    return Values(env_name, ENVIRONMENTS[env_name])
 
 
 @pytest.fixture(scope="session")
@@ -389,23 +417,22 @@ def export(project, ready_only=True):
     included, left_out = [], []
     for test in project["tests"]:
         used = sorted({v for v in variables_used(test["steps"], flows)} | {"base_url"})
-        missing = [v for v in used if set_value(variables[v], default_env, default_env) is None]
+        missing = [v for v in used if env_var(variables[v], default_env, default_env) is None]
         if ready_only and test["status"] != "ready":
             left_out.append({"test": test["id"], "reason": f"status is {test['status']}"})
         elif missing:
-            left_out.append({"test": test["id"], "reason": f"no value for {', '.join(missing)}"})
+            left_out.append({"test": test["id"], "reason": f"no environment variable for {', '.join(missing)}"})
         else:
             included.append(test)
             for env in project["environments"]:
-                gaps = [v for v in used if set_value(variables[v], env["id"], default_env) is None]
+                gaps = [v for v in used if env_var(variables[v], env["id"], default_env) is None]
                 if gaps:
-                    warnings.append(f"test {test['id']}: no value for {', '.join(gaps)} on {env['id']}")
+                    names = ", ".join(gaps)
+                    warnings.append(f"test {test['id']}: no environment variable for {names} on {env['id']}")
 
     settings = {}
     for env in project["environments"]:
-        found = {
-            v["id"]: set_value(v, env["id"], default_env) for v in project["variables"] if v["kind"] == "set"
-        }
+        found = {v["id"]: env_var(v, env["id"], default_env) for v in project["variables"] if v["kind"] == "env"}
         settings[env["id"]] = {k: v for k, v in found.items() if v is not None}
     tags = sorted({tag for t in included for tag in t["tags"]})
     markers = "".join(f'    "{tag}: tag from the test library",\n' for tag in tags)
