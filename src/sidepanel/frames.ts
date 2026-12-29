@@ -1,6 +1,7 @@
-import {scopeLocator, type BrowsingContext, type ContextBoundary} from '../core/context';
+import {sendToTab} from './send-to-tab';
+import {scopeLocator, type BrowsingContext} from '../core/context';
 import {locatorKey, type LocatorSettings} from '../core/locator';
-import type {ElementModel, PageModel} from '../core/model';
+import type {ElementModel} from '../core/model';
 
 export interface FrameScan {
   frameId: number;
@@ -41,13 +42,12 @@ export async function scanAuthorizedFrames(tabId: number, origin: string, settin
     try {
       await chrome.scripting.executeScript({target: {tabId, documentIds: [frame.documentId]}, files: ['content.js']});
       const nonce = crypto.randomUUID();
-      const owner = chrome.tabs.sendMessage(tabId, {type: 'POM_FRAME_WAIT', origin, nonce, settings},
-        {documentId: top.documentId}).catch(() => null) as Promise<ContextBoundary[] | null>;
-      await chrome.tabs.sendMessage(tabId, {type: 'POM_FRAME_ANNOUNCE', origin: parentOrigin, nonce}, current);
+      const owner = sendToTab(tabId, {type: 'POM_FRAME_WAIT', origin, nonce, settings},
+        {documentId: top.documentId}).catch(() => null);
+      if (!await sendToTab(tabId, {type: 'POM_FRAME_ANNOUNCE', origin: parentOrigin, nonce}, current)) continue;
       const path = await owner;
       if (!path?.length || path.at(-1)?.kind !== 'frame') continue;
-      const scan: PageModel = await chrome.tabs.sendMessage(tabId, {type: 'POM_SCAN', settings, embedded: true}, current);
-      if (!scan.documentKey) continue;
+      const scan = await sendToTab(tabId, {type: 'POM_SCAN', settings, embedded: true}, current);
       const context = {path, state: 'accessible' as const, origin, external: true};
       const rows = scan.elements.map(row => scopeEmbeddedRow(row, context));
       result.push({frameId: frame.frameId, documentId: frame.documentId, collectionKey: scan.documentKey, context, rows});

@@ -1,10 +1,21 @@
 # Changelog
 
+## Redesign (unreleased)
+
+- The extension is now a test library: record browser tests, manage them with shared pages, elements and flows, keep test data as environment-variable references, and export one pytest and Playwright Python project. The design is in `docs/redesign`.
+- **Old projects are not carried over.** Projects saved by earlier versions (`pom.projects.v1`) are not read, migrated or exported. Their record stays in browser storage until the extension is removed. Export anything you need with an earlier version first.
+- The side panel records tests and finds elements on the page to add to shared pages. The page-object generator, generation profiles, asynchronous output, the standalone pytest suite and the old project screens are removed.
+- Download and document checks, the Python companion and repeated components are hidden until the project format describes them. Their runtime code is kept.
+- Tests can be imported from a JSON backup, a Selenium IDE file or a Playwright recording in Python. They arrive as drafts; steps that cannot be converted stay as gaps with their original text, and a typed password becomes a reference to a test value. The project format gains a `gap` step for this.
+
 ## v1.0.0-rc1 (unreleased)
 
 - Added a production Chromium package and Python companion wheel and source distribution.
 - Added candidate packaging and verification with SHA-256 inventories, dependency SBOMs, and a source revision manifest.
 - The candidate targets release verification. See the current release gates before distributing it.
+- Added local history for imported pytest JUnit results, baseline comparison, report export, and verified manual attachments with retention controls.
+- Added optional typed PDF validation for terminal downloads in generated pytest projects and explicitly selected local PDFs.
+- Added XLSX validation for configured worksheets, cells and keyed ranges, with formula policies and shared document validation.
 
 ## v0.11.0 (unreleased)
 

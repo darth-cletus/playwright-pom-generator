@@ -34,12 +34,15 @@ export class LiveDiscovery {
 
   track(ids: unknown, collections: unknown) {
     if (!Array.isArray(ids) || ids.length > trackedLimit ||
-      !ids.every(id => typeof id === 'string' && id.startsWith(this.collection.documentKey + ':'))) return;
+      !ids.every((id: unknown): id is string => typeof id === 'string' && id.startsWith(this.collection.documentKey + ':'))) return;
     let changed = ids.length !== this.tracked.size || ids.some(id => !this.tracked.has(id));
     this.tracked = new Set(ids);
     if (Array.isArray(collections) && collections.length <= 24) {
-      const supported = collections.filter(value => value && typeof value.id === 'string' &&
-        value.id.length <= 140 && locatorIsValid(value.locator));
+      const supported = collections.filter((input: unknown): input is LiveCollection => {
+        const value = input as Partial<LiveCollection> | null;
+        return !!value && typeof value.id === 'string' &&
+          value.id.length <= 140 && !!value.locator && locatorIsValid(value.locator);
+      });
       changed ||= JSON.stringify(supported) !== JSON.stringify(this.collections);
       this.collections = supported;
     }

@@ -1,3 +1,4 @@
+import type {RuntimeChanged, SharedMarker} from '../core/messages';
 import {sameRevision} from '../core/lifecycle';
 import type {ApplicationLifecycle} from './lifecycle';
 import {evidenceLifetime, type Correlation} from '../core/runtime';
@@ -6,15 +7,6 @@ import {accessibleDocuments, containsInContext, openTrees} from './contexts';
 
 const markerPrefix = 'data-pom-validation-';
 const hex = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), value => value.toString(16).padStart(2, '0')).join('');
-type SharedMarker = Pick<Correlation, 'attribute' | 'nonce'>;
-
-export function readSharedMarker(value: unknown): SharedMarker | undefined {
-  const marker = value as Partial<SharedMarker> | null;
-  if (typeof marker?.attribute !== 'string' || !/^data-pom-validation-[a-f0-9]{32}$/.test(marker.attribute) ||
-    typeof marker.nonce !== 'string' || !/^[a-f0-9]{32}$/.test(marker.nonce)) return;
-  return {attribute: marker.attribute, nonce: marker.nonce};
-}
-
 export class RuntimeCorrelation {
   private lease?: {marker: Correlation; root: Element; target?: Element; scope?: Element; referenceId?: string;
     scopeId?: string; url: string; changed: boolean; timer: number};
@@ -82,7 +74,7 @@ export class RuntimeCorrelation {
       this.unsubscribe = undefined;
       void chrome.runtime.sendMessage({
         type: 'POM_RUNTIME_CHANGED', documentKey: this.collection.documentKey, context: batch.context,
-      }).catch(() => {});
+      } satisfies RuntimeChanged).catch(() => {});
     });
     this.expiry = window.setTimeout(() => this.close(), evidenceLifetime + 19_000);
   }

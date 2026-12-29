@@ -7,7 +7,8 @@
     "build": "tsc --noEmit && node build.mjs",
     "test": "vitest run",
     "dev": "node build.mjs --watch",
-    "test:browser": "vitest run --config vitest.browser.config.ts"
+    "test:browser": "vitest run --config vitest.browser.config.ts",
+    "lint": "eslint src tests"
   },
   "dependencies": {
     "dom-accessibility-api": "^0.7.1",
@@ -15,13 +16,17 @@
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
-    "@types/chrome": "^0.0.300",
-    "@types/node": "^22.20.7",
+    "@types/chrome": "^0.3.10",
+    "@types/node": "^26.6.12",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
+    "ajv": "^8.21.0",
     "esbuild": "0.28.2",
+    "eslint": "^9.39.5",
+    "eslint-plugin-react-hooks": "^7.1.1",
     "playwright": "^1.65.1",
     "typescript": "^7.1.2",
+    "typescript-eslint": "^8.78.0",
     "vitest": "5.1.2"
   }
 }

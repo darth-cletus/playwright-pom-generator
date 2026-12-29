@@ -1,3 +1,4 @@
+import {required} from '../core/required';
 import {componentRootCandidate, signatureSimilarity, type ComponentDefinition, type ComponentMember} from '../core/components';
 import {locatorIsValid, locatorKey, type Candidate, type Locator, type LocatorSettings, type Validation} from '../core/locator';
 import {identifier} from '../core/python-names';
@@ -22,7 +23,7 @@ function path(element: Element, root: Element): string {
   const steps = [];
   for (let node: Element | null = element; node && node !== root; node = parentInContext(node)) {
     const key = kind(node);
-    const siblings = Array.from(node.parentNode && 'children' in node.parentNode ? node.parentNode.children as HTMLCollection : [])
+    const siblings = Array.from(node.parentNode && 'children' in node.parentNode ? node.parentNode.children : [])
       .filter(sibling => kind(sibling) === key);
     steps.unshift(`${key}:${siblings.indexOf(node)}`);
   }
@@ -33,7 +34,7 @@ function slots(root: Element) {
   const result = new Map<string, Element>();
   const trees: Tree[] = openTrees(root);
   for (let index = 0; index < trees.length && result.size < featuresLimit; index++) {
-    const tree = trees[index];
+    const tree = required(trees[index]);
     for (const element of tree.querySelectorAll(`${interactive},${assertions}`)) {
       if (inspectable(element) && visible(element)) result.set(path(element, root), element);
       if (result.size >= featuresLimit) break;
@@ -56,7 +57,7 @@ function fingerprint(root: Element, entries: Map<string, Element>): string[] {
 }
 
 function rootSelectors(roots: readonly Element[]): string[] {
-  const first = roots[0];
+  const first = required(roots[0]);
   const tag = CSS.escape(first.localName);
   return [
     ...['data-slot', 'data-component', 'role'].flatMap(attribute => {
@@ -81,7 +82,7 @@ export function describeComponent(roots: Element[], collection: ElementCollectio
   const used = new Set<string>();
   const instances = roots.map((root, index) => {
     const row = root.getRootNode() === document ? pageBuilder(root, true).row : collection.builderFor(root, settings)(root, true).row;
-    const heading = [...membersByRoot[index].values()].find(element => accessibleRole(element) === 'heading');
+    const heading = [...required(membersByRoot[index]).values()].find(element => accessibleRole(element) === 'heading');
     const key = heading ? normalize(pageText(heading, text)).slice(0, 120) : '';
     const base = identifier(key || row.label || root.localName) + '_component';
     let name = base;
@@ -92,9 +93,9 @@ export function describeComponent(roots: Element[], collection: ElementCollectio
   const slotKeys = [...new Set(membersByRoot.flatMap(group => [...group.keys()]))].slice(0, featuresLimit);
   const members: ComponentMember[] = slotKeys.flatMap((key, index) => {
     const rowIndex = membersByRoot.findIndex(group => group.has(key));
-    const representative = membersByRoot[rowIndex].get(key)!;
-    const scope = roots[rowIndex];
-    const build = representative.getRootNode() === scope.getRootNode() ? scopedBuilders[rowIndex] :
+    const representative = required(membersByRoot[rowIndex]?.get(key));
+    const scope = required(roots[rowIndex]);
+    const build = representative.getRootNode() === scope.getRootNode() ? required(scopedBuilders[rowIndex]) :
       collection.builderFor(representative, settings, scope);
     const row = build(representative, true).row;
     const candidates = new Map<string, Candidate>();
@@ -105,10 +106,10 @@ export function describeComponent(roots: Element[], collection: ElementCollectio
     const tagId = locatorKey(tag);
     if (!candidates.has(tagId)) candidates.set(tagId, {
       id: tagId, locator: tag, score: 55, basis: 'Relative tag', explanations: ['Validated against representative roots.'],
-      warnings: [], validation: classifyMatches(match(tag, roots[rowIndex]), representative, 'dom-css'),
+      warnings: [], validation: classifyMatches(match(tag, scope), representative, 'dom-css'),
     });
     const observations = instances.map((instance, position) => {
-      const target = membersByRoot[position].get(key);
+      const target = required(membersByRoot[position]).get(key);
       return {
         instanceId: instance.id,
         referenceId: target ? collection.id(target) : undefined,
@@ -128,14 +129,14 @@ export function describeComponent(roots: Element[], collection: ElementCollectio
     const optional = observations.some(observation => !observation.referenceId);
     const ranked = [...candidates.values()].sort((left, right) => {
       const coverage = (candidate: Candidate) => observations.filter(observation =>
-        observation.checks[candidate.id].status === 'unique-target' ||
-        (optional && observation.checks[candidate.id].status === 'no-match')).length;
+        required(observation.checks[candidate.id]).status === 'unique-target' ||
+        (optional && required(observation.checks[candidate.id]).status === 'no-match')).length;
       return coverage(right) - coverage(left) || right.score - left.score || left.id.localeCompare(right.id);
     });
     if (!ranked.length) return [];
-    const preferred = ranked[0];
-    const selected = observations.every(observation => observation.checks[preferred.id].status === 'unique-target' ||
-      (optional && observation.checks[preferred.id].status === 'no-match'));
+    const preferred = required(ranked[0]);
+    const selected = observations.every(observation => required(observation.checks[preferred.id]).status === 'unique-target' ||
+      (optional && required(observation.checks[preferred.id]).status === 'no-match'));
     const role = accessibleRole(representative);
     const alias = representative.getAttribute('data-component-member');
     const name = alias ? identifier(alias.slice(0, 100)) : role === 'heading' ? 'heading' : role === 'status' ? 'status' : row.action === 'assert' ?
@@ -145,12 +146,12 @@ export function describeComponent(roots: Element[], collection: ElementCollectio
   });
   let group: ComponentDefinition['collection'];
   if (observedRoots.length > 1) {
-    const parent = observedRoots[0].parentElement;
+    const parent = required(observedRoots[0]).parentElement;
     const parentLocator = parent && observedRoots.every(root => root.parentElement === parent)
       ? componentRootCandidate(collection.builderFor(parent, settings)(parent, true).row)?.locator : undefined;
     const selectors = rootSelectors(observedRoots).map((selector): Locator => ({strategy: 'css', selector}));
-    const alternatives = [...selectors, ...selectors.flatMap(child => parentLocator ?
-      [{strategy: 'chain', root: parentLocator, child} as Locator] : [])];
+    const alternatives = [...selectors, ...selectors.flatMap<Locator>(child => parentLocator ?
+      [{strategy: 'chain', root: parentLocator, child}] : [])];
     const locator = alternatives.find(candidate => {
       const results = match(candidate);
       const found = new Set(results);
@@ -169,16 +170,18 @@ export function describeComponent(roots: Element[], collection: ElementCollectio
           has: {strategy: 'role', role: 'heading', name: instance.key!}};
         instance.root.candidates.push({id: locatorKey(candidate), locator: candidate, score: 95, basis: 'Collection key',
           explanations: ['A distinct exact heading identifies the sampled instance.'], warnings: [],
-          validation: classifyMatches(match(candidate), roots[index], 'semantic-approximation')});
+          validation: classifyMatches(match(candidate), required(roots[index]), 'semantic-approximation')});
       });
     }
   }
-  const tag = roots[0].localName;
-  const title = tag[0].toUpperCase() + tag.slice(1) + ' component';
+  const firstRoot = required(roots[0]);
+  const firstId = required(instances[0]).root.id;
+  const tag = firstRoot.localName;
+  const title = tag.charAt(0).toUpperCase() + tag.slice(1) + ' component';
   return {
-    id: 'component-' + instances[0].root.id, title,
-    className: title.replace(/\s+/g, '') + instances[0].root.id.replace(/\D/g, ''),
-    confidence, signature: fingerprint(roots[0], membersByRoot[0]), members, instances, collection: group, children: [],
+    id: 'component-' + firstId, title,
+    className: title.replace(/\s+/g, '') + firstId.replace(/\D/g, ''),
+    confidence, signature: fingerprint(firstRoot, required(membersByRoot[0])), members, instances, collection: group, children: [],
     reasons: roots.length === 1 ? ['Explicitly selected root.'] : [
       `${observedRoots.length} sibling containers with the same boundary family. ${roots.length} sampled.`,
       `Lowest structural similarity ${Math.round(confidence * 100)}%.`,
@@ -238,11 +241,11 @@ export function relativeComponentRoot(parents: Element[], children: Element[], c
   settings: LocatorSettings, multiple: boolean) {
   if (!parents.length || !children.length || children.some(child =>
     !parents.some(parent => parent !== child && parent.contains(child)))) return;
-  const sampleParent = parents.find(parent => parent !== children[0] && parent.contains(children[0]));
+  const sampleParent = parents.find(parent => parent !== children[0] && parent.contains(required(children[0])));
   if (!sampleParent) return;
   const match = createDomMatcher(document);
   const selectors: Locator[] = rootSelectors(children).map(selector => ({strategy: 'css', selector}));
-  if (!multiple) selectors.unshift(...collection.builder(settings, sampleParent)(children[0], true).row.candidates
+  if (!multiple) selectors.unshift(...collection.builder(settings, sampleParent)(required(children[0]), true).row.candidates
     .filter(item => item.basis !== 'Structural fallback').map(item => item.locator));
   const locator = selectors.find(locator => locatorIsValid(locator) && parents.every(parent => {
     const expected = children.filter(child => parent !== child && parent.contains(child));

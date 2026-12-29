@@ -1,3 +1,4 @@
+import {handleAsync} from './handle-async';
 import {useEffect, useRef, useState, type Dispatch, type SetStateAction} from 'react';
 import {lifecyclePort, lifecycleVersion, nextUpdate, reconcileLive, sameRevision, type LiveCommand, type LiveUpdate} from '../core/lifecycle';
 import type {LocatorSettings} from '../core/locator';
@@ -86,7 +87,7 @@ export function useLive(model: PageModel | null, setModel: Dispatch<SetStateActi
     const activated = ({tabId}: chrome.tabs.TabActiveInfo) => {
       if (tracking.current && tracking.current.tab !== tabId) stop('disconnected');
     };
-    const updated = async (tab: number, change: chrome.tabs.TabChangeInfo) => {
+    const updated = handleAsync(async (tab: number, change: chrome.tabs.TabChangeInfo) => {
       const tracked = tracking.current;
       if (!tracked || tracked.tab !== tab || change.status !== 'complete' || connection.current || tracked.paused) return;
       try {
@@ -95,7 +96,7 @@ export function useLive(model: PageModel | null, setModel: Dispatch<SetStateActi
       } catch {
         if (tracking.current === tracked) stop('disconnected');
       }
-    };
+    });
     chrome.tabs.onActivated?.addListener(activated);
     chrome.tabs.onUpdated?.addListener(updated);
     return () => {
@@ -105,6 +106,7 @@ export function useLive(model: PageModel | null, setModel: Dispatch<SetStateActi
       connection.current = undefined;
       active?.port.disconnect();
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- Rebinding on render would disconnect the live port held in connection.current.
   }, []);
 
   return {phase, update, start, stop, send, tab: tracking.current?.tab};

@@ -1,0 +1,9 @@
+# Generated from the test library. Do not edit: the next export replaces this file.
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "--strict-markers --import-mode=importlib"
+markers = [
+    "address: tag from the test library",
+    "critical: tag from the test library",
+]

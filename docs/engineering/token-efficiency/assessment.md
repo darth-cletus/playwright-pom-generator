@@ -1,0 +1,15 @@
+# POM-ENG-001A Token efficiency assessment
+
+TE-01 establishes repository policy and a reproducible measurement baseline before X.1. Assessment began on `refactor/project-centric-workflow` at `4f05e16`. The index was clean and POM-014 work was already modified and untracked. The baseline status and diff statistics are retained with the local evidence.
+
+## Findings
+
+- The default Vitest reporter in this redirected run emitted a success row per passing file. The two aggregate outcome lines occupied 53 bytes out of 16,188. Vitest JSON is available without changing suite configuration. Keep the raw console and JSON local and retrieve totals from the report instead of loading either complete file.
+- Both Vitest configurations can exit successfully when a filter executes zero tests. A broad filter typo in the Chromium probe was caught by requiring one executed case. Treat discovery, filtered-out counts, failures, skips and the presence of expected evidence as independent signals.
+- A controlled pytest run repeated one failure message across the traceback and short summary. JUnit already distinguishes failing cases and retains diagnostics. Reuse JUnit extraction and keep a bounded representative diagnostic per group, while retaining the affected IDs and raw evidence.
+- Source discovery should begin with concrete symbols, narrower Graphify queries and targeted source spans. A bounded path confirmed that `generateProject` calls `generatePytest`. Verify responsibilities from source when graph provenance is stale. Exclude generated directories such as `release/`, `dist/`, `coverage/` and `graphify-out/` from broad searches. Start Git review with status, changed filenames and diff statistics before reading relevant hunks.
+- The Chromium harness already parses exported JSON and inspects generated Python through its AST and external pytest. The release packager compares checksums, manifests and package members. Extend these bounded inspections when reviewing a specific behavior. Complete ZIP, JSON, generated source and report dumps add little evidence for changes that these checks already establish.
+- Workspace context is distributed across AGENTS.md, the current-state snapshot, decisions, traceability and milestone reports. Handoffs should identify the exact revision or working-tree baseline, scope, outcomes, archive hash, unresolved gates and next source locations. Retrieve older milestone evidence only when a dependency or regression question requires it.
+- CI already owns dependency audits and file retention for selected artifacts. Read aggregate advisories by severity and the package or remediation relevant to the change. No dedicated coverage command or threshold is defined in the current package scripts or CI. Coverage, when available, should surface changed-file gaps before source-wide detail.
+
+[Verification inventory](verification-inventory.md) · [Measurement baseline](baseline.md) · [Backlog and TE-B handoff](backlog.md) · [Implemented workflow](verification.md)

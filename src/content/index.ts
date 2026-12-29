@@ -1,164 +1,127 @@
+import {readTabRequest, type TabReplies, type TabRequest} from '../core/messages';
 import {inspectorPort, readSettings, type InspectorEvent} from '../core/inspector';
 import {defaultSettings} from '../core/locator';
 import {ElementCollection} from './elements';
 import {Highlights} from './highlight';
 import {Inspector} from './inspector';
-import {readSharedMarker, RuntimeCorrelation} from './runtime-correlation';
+import {RuntimeCorrelation} from './runtime-correlation';
 import {describeComponent, discoverComponents, relativeComponentRoot} from './components';
 import {lifecyclePort, lifecycleVersion, type LiveCommand} from '../core/lifecycle';
 import {ApplicationLifecycle} from './lifecycle';
 import {LiveDiscovery} from './live-discovery';
-import {announceFrame, correlateFrame, frameNonce, frameOrigin} from './frame-bridge';
-import {readContextPath} from '../core/context';
-import {locatorIsValid, type Locator} from '../core/locator';
+import {announceFrame, correlateFrame} from './frame-bridge';
 import {createDomMatcher} from './validation';
-import {Recorder} from './recorder';
-import {readRecordedStep, recordingPort, workflowLimit, type RecordingCommand} from '../core/workflow';
+import {firstMatch, selectorsFor} from './library-selectors';
 
 function install() {
   const collection = new ElementCollection();
   const highlights = new Highlights();
   const lifecycle = new ApplicationLifecycle(collection.documentKey);
   const runtime = new RuntimeCorrelation(collection, lifecycle);
-  let recording: {port: chrome.runtime.Port; recorder: Recorder; dispose: () => void} | undefined;
   window.addEventListener('pagehide', event => {
-    recording?.recorder.finish();
-    recording?.dispose();
     runtime.close();
     if (!event.persisted) lifecycle.close();
   });
   let active: {port: chrome.runtime.Port; inspector: Inspector} | undefined;
   lifecycle.onNavigation(() => {
     active?.inspector.stop('The application navigated. Start inspection again.');
-    recording?.recorder.navigation();
   });
   let live: {port: chrome.runtime.Port; discovery: LiveDiscovery} | undefined;
-  function references(values: unknown): Element[] | undefined {
-    if (!Array.isArray(values) || !values.length || values.length > 30 ||
-      !values.every((value: unknown) => typeof value === 'string')) return;
-    const nodes = [...new Set<string>(values)].map(id => collection.get(id));
+  function references(values: string[]): Element[] | undefined {
+    const nodes = [...new Set(values)].map(id => collection.get(id));
     return nodes.every((node): node is Element => !!node) ? nodes : undefined;
   }
 
-  chrome.runtime.onMessage.addListener((message, sender, reply) => {
+  chrome.runtime.onMessage.addListener((input: unknown, sender, respond) => {
     if (sender.id && sender.id !== chrome.runtime.id) return;
-    if (message?.type === 'POM_FRAME_WAIT' && sender.id === chrome.runtime.id && frameNonce(message.nonce) && frameOrigin(message.origin)) {
-      const settings = readSettings(message.settings);
-      if (settings) {
-        correlateFrame(message.nonce, message.origin, settings.playwrightTestAttribute, reply);
+    const message = readTabRequest(input);
+    if (!message || ('documentKey' in message && message.documentKey !== collection.documentKey)) return;
+    function reply<R extends TabRequest>(_request: R, result: TabReplies[R['type']]) {
+      respond(result);
+    }
+    switch (message.type) {
+      case 'POM_FRAME_WAIT':
+        if (sender.id !== chrome.runtime.id) return;
+        correlateFrame(message.nonce, message.origin, message.settings.playwrightTestAttribute, result => reply(message, result));
         return true;
+      case 'POM_FRAME_ANNOUNCE':
+        if (sender.id === chrome.runtime.id) reply(message, announceFrame(message.nonce, message.origin));
+        break;
+      case 'POM_SCAN': {
+        const page = collection.scan(message.settings ?? defaultSettings, message.embedded ? 500 : undefined, message.path);
+        const staleIds = message.tracked?.filter(id => id.startsWith(collection.documentKey + ':') && !collection.get(id)) ?? [];
+        reply(message, {...page, documentKey: collection.documentKey, staleIds});
+        break;
       }
-    } else if (message?.type === 'POM_FRAME_ANNOUNCE' && sender.id === chrome.runtime.id &&
-      frameNonce(message.nonce) && frameOrigin(message.origin)) {
-      reply(announceFrame(message.nonce, message.origin));
-    } else if (message?.type === 'POM_SCAN') {
-      const settings = message.settings === undefined ? defaultSettings : readSettings(message.settings);
-      const path = message.path === undefined ? undefined : readContextPath(message.path);
-      if (settings && (message.path === undefined || path)) {
-        const page = collection.scan(settings, message.embedded === true ? 500 : undefined, path);
-        const staleIds = Array.isArray(message.tracked) ? message.tracked.filter((id: unknown) =>
-          typeof id === 'string' && id.startsWith(collection.documentKey + ':') && !collection.get(id)) : [];
-        reply({...page, staleIds});
+      case 'POM_LIBRARY_SELECTORS': {
+        // Selectors in the library's order (RECORDER.md), the same ones the recorder stores. Elements inside
+        // frames or shadow roots have no form in the library yet, so they get none.
+        const target = collection.get(message.id);
+        if (!target || target.ownerDocument !== document || target.getRootNode() !== document) {
+          reply(message, []);
+          break;
+        }
+        const selectors = selectorsFor(target);
+        reply(message, firstMatch(selectors) === target ? selectors : []);
+        break;
       }
-    } else if (message?.type === 'POM_WORKFLOW_MATCH' && sender.id === chrome.runtime.id &&
-      message.documentKey === collection.documentKey && Array.isArray(message.steps) && message.steps.length <= workflowLimit) {
-      try {
+      case 'POM_IMPORTED_CHECK': {
+        if (sender.id !== chrome.runtime.id) return;
         const match = createDomMatcher(document);
-        reply(message.steps.map((step: unknown) => {
-          const {locator} = readRecordedStep(step);
-          if (!locator) return null;
-          const nodes = match(locator);
-          return nodes.length === 1 ? collection.id(nodes[0]) : null;
+        reply(message, message.locators.map(locator => {
+          try {
+            const nodes = match(locator);
+            if (message.highlight && message.locators.length === 1 && nodes.length) highlights.flashComponents(nodes.slice(0, 30));
+            return nodes.length;
+          } catch {return null;}
         }));
-      } catch {
-        reply(null);
+        break;
       }
-    } else if (message?.type === 'POM_IMPORTED_CHECK' && sender.id === chrome.runtime.id &&
-      message.documentKey === collection.documentKey && Array.isArray(message.locators) && message.locators.length <= 100 &&
-      message.locators.every((locator: Locator) => locatorIsValid(locator))) {
-      const match = createDomMatcher(document);
-      reply(message.locators.map((locator: Locator) => {
-        try {return match(locator).length;} catch {return null;}
-      }));
-    } else if (message?.type === 'POM_COMPONENT_DISCOVER' && message.documentKey === collection.documentKey) {
-      const settings = readSettings(message.settings);
-      if (settings) reply(discoverComponents(collection, settings));
-    } else if (message?.type === 'POM_COMPONENT_DEFINE' && message.documentKey === collection.documentKey) {
-      const settings = readSettings(message.settings);
-      const roots = references(message.references);
-      if (settings && roots && !roots.some(root => roots.some(other => root !== other && root.contains(other)))) {
-        reply(describeComponent(roots, collection, settings, 1));
+      case 'POM_COMPONENT_DISCOVER':
+        reply(message, discoverComponents(collection, message.settings));
+        break;
+      case 'POM_COMPONENT_DEFINE': {
+        const roots = references(message.references);
+        reply(message, roots && !roots.some(root => roots.some(other => root !== other && root.contains(other)))
+          ? describeComponent(roots, collection, message.settings, 1) : null);
+        break;
       }
-      else reply(null);
-    } else if (message?.type === 'POM_COMPONENT_PAGE_ELEMENT' && message.documentKey === collection.documentKey &&
-      typeof message.referenceId === 'string') {
-      const settings = readSettings(message.settings);
-      const element = collection.get(message.referenceId);
-      reply(settings && element ? collection.builderFor(element, settings)(element, true).row : null);
-    } else if (message?.type === 'POM_COMPONENT_HIGHLIGHT' && message.documentKey === collection.documentKey) {
-      const roots = references(message.references);
-      if (roots) highlights.flashComponents(roots);
-      reply(Boolean(roots));
-    } else if (message?.type === 'POM_COMPONENT_LINK' && message.documentKey === collection.documentKey &&
-      typeof message.multiple === 'boolean') {
-      const settings = readSettings(message.settings);
-      const parents = references(message.parents);
-      const children = references(message.children);
-      reply(settings && parents && children
-        ? relativeComponentRoot(parents, children, collection, settings, message.multiple) ?? null : null);
-    } else if (message?.type === 'POM_RUNTIME_MARK' && typeof message.documentKey === 'string' &&
-      (message.scopeId === undefined || typeof message.scopeId === 'string') &&
-      (message.referenceId === undefined || typeof message.referenceId === 'string')) {
-      const shared = readSharedMarker(message.shared);
-      if (message.shared !== undefined && (!shared || sender.id !== chrome.runtime.id || window === window.top)) return;
-      reply(runtime.begin(message.documentKey, message.referenceId, message.scopeId, shared) ?? null);
-    } else if (message?.type === 'POM_RUNTIME_RELEASE' && typeof message.attribute === 'string') {
-      reply(runtime.release(message.attribute));
-    } else if (message?.type === 'POM_HIGHLIGHT' && typeof message.id === 'string') {
-      const target = collection.get(message.id);
-      if (target) highlights.flash(target);
-      reply({ok: Boolean(target)});
+      case 'POM_COMPONENT_PAGE_ELEMENT': {
+        const element = collection.get(message.referenceId);
+        reply(message, element ? collection.builderFor(element, message.settings)(element, true).row : null);
+        break;
+      }
+      case 'POM_COMPONENT_HIGHLIGHT': {
+        const roots = references(message.references);
+        if (roots) highlights.flashComponents(roots);
+        reply(message, Boolean(roots));
+        break;
+      }
+      case 'POM_COMPONENT_LINK': {
+        const parents = references(message.parents);
+        const children = references(message.children);
+        reply(message, parents && children
+          ? relativeComponentRoot(parents, children, collection, message.settings, message.multiple) ?? null : null);
+        break;
+      }
+      case 'POM_RUNTIME_MARK':
+        if (message.shared && (sender.id !== chrome.runtime.id || window === window.top)) return;
+        reply(message, runtime.begin(message.documentKey, message.referenceId, message.scopeId, message.shared) ?? null);
+        break;
+      case 'POM_RUNTIME_RELEASE':
+        reply(message, runtime.release(message.attribute));
+        break;
+      case 'POM_HIGHLIGHT': {
+        const target = collection.get(message.id);
+        if (target) highlights.flash(target);
+        reply(message, {ok: Boolean(target)});
+        break;
+      }
     }
   });
 
   chrome.runtime.onConnect.addListener(port => {
     if (port.sender?.id && port.sender.id !== chrome.runtime.id) return;
-    if (port.name === recordingPort) {
-      let session = '';
-      port.onMessage.addListener((command: RecordingCommand) => {
-        if (command?.version !== 1 || !frameNonce(command.session)) return;
-        if (command.type === 'start' && !session) {
-          recording?.recorder.stop();
-          recording?.dispose();
-          active?.inspector.stop('Inspection stopped while recording.');
-          session = command.session;
-          const recorder = new Recorder(event => {
-            try {port.postMessage({...event, version: 1, session});}
-            catch {recorder.stop();}
-          });
-          const unsubscribe = lifecycle.subscribe(batch => recorder.changed(!!batch.contextsChanged));
-          recording = {port, recorder, dispose: () => {
-            unsubscribe();
-            if (recording?.port === port) recording = undefined;
-          }};
-          recorder.resume();
-        } else if (recording?.port === port && session === command.session) {
-          const {recorder, dispose} = recording;
-          if (command.type === 'pause') recorder.pause();
-          if (command.type === 'resume') recorder.resume();
-          if (command.type === 'assert') recorder.assertion();
-          if (command.type === 'stop') {recorder.finish(); dispose();}
-        }
-      });
-      port.onDisconnect.addListener(() => {
-        if (recording?.port === port) {
-          const {recorder, dispose} = recording;
-          dispose();
-          recorder.stop();
-        }
-      });
-      return;
-    }
     if (port.name === lifecyclePort) {
       let session: string | undefined;
       port.onMessage.addListener((message: LiveCommand) => {
@@ -191,7 +154,6 @@ function install() {
       return;
     }
     if (port.name !== inspectorPort) return;
-    if (recording) {port.disconnect(); return;}
     if (active) {
       active.inspector.stop('Inspection moved to another panel.');
       active.port.disconnect();

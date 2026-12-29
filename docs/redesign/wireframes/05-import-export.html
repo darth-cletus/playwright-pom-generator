@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Import and export</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0;background:#F4F6F8}
+a{color:#1B57B0}a:hover{color:#123F82}
+.app{font-family:'IBM Plex Sans',sans-serif;font-size:15px;line-height:1.45;color:#17212B;background:#F4F6F8;min-height:100vh}
+.app *{box-sizing:border-box}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 28px;padding:10px 32px;background:#17212B;color:#fff}
+.top a{color:#D3DCE5;text-decoration:none;padding:10px 0}.top a.on{color:#fff;font-weight:600;box-shadow:inset 0 -2px #fff}
+.page{max-width:1240px;margin:0 auto;padding:28px 32px 40px;display:flex;flex-direction:column;gap:24px}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.sp{justify-content:space-between}
+.card{background:#fff;border:1px solid #D5DCE3;border-radius:8px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:6px;border:1px solid #9BA8B5;background:#fff;color:#17212B;font:500 15px 'IBM Plex Sans',sans-serif;text-decoration:none;cursor:pointer}
+.btn.pri{background:#1B57B0;border-color:#1B57B0;color:#fff}
+h1{margin:0;font-size:28px;line-height:1.2;font-weight:600}h2{margin:0;font-size:18px;font-weight:600}p{margin:0}
+.mut{color:#536170;font-size:14px}.mono{font-family:'IBM Plex Mono',monospace;font-size:13px}
+.fail{color:#A6300F;font-weight:600}.pass{color:#0B6650;font-weight:600}.rev{color:#7A5200;font-weight:600}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip}
+.t th,.t td{text-align:left;padding:14px 20px;border-bottom:1px solid #E3E8ED;font-weight:400}.t thead th{color:#536170;font-size:13px;font-weight:500}.t tbody th{font-weight:600}.t tbody tr:last-child>*{border-bottom:0}
+.shop{background:#fff;border:1px solid #C9D2DB;border-radius:6px;overflow:hidden;font-size:14px}.shop .bar{display:flex;justify-content:space-between;padding:10px 16px;border-bottom:1px solid #E3E8ED;font-weight:600}.fld{border:1px solid #9BA8B5;border-radius:4px;padding:8px 10px;color:#536170}.lbl{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:500}.in{min-height:44px;width:100%;border:1px solid #9BA8B5;border-radius:6px;padding:0 12px;font:400 15px "IBM Plex Sans",sans-serif;background:#fff;color:#17212B}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.code{margin:0;padding:18px 20px;background:#17212B;color:#EDF2F7;border-radius:6px;overflow-x:auto;font-family:"IBM Plex Mono",monospace;font-size:13px;line-height:1.6;white-space:pre}
+</style>
+</head>
+<body>
+<div class="app">
+<header class="top">
+<strong style="font-size: 16px">[Product]</strong>
+<nav class="row" aria-label="Main" style="gap: 4px 24px; flex-grow: 1"><a href="01-test-library.html">Tests</a><a href="02-components-pages.html">Components</a><a href="04-test-data.html">Test data</a><a class="on" href="05-import-export.html">Import and export</a></nav>
+<span style="font-size: 14px; color: #D3DCE5">Project: Example Shop</span>
+</header>
+<main class="page">
+<div><h1>Import and export</h1><p class="mut" style="margin-top: 6px">Bring tests in, or export finished tests as Python code.</p></div>
+<section class="card row sp" style="padding: 20px 24px"><div style="flex: 1 1 420px"><h2>Import tests</h2><p style="margin-top: 4px">Add a JSON backup, a Selenium IDE file or a Playwright recording in Python. New tests arrive as drafts so you can check each step.</p></div><button class="btn" type="button">Choose file</button></section>
+<div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
+<section class="card" style="flex: 999 1 600px; min-width: 0; padding: 24px; display: flex; flex-direction: column; gap: 20px"><h2>Export tests</h2>
+<div style="display: flex; flex-wrap: wrap; gap: 24px"><fieldset style="border: 0; margin: 0; padding: 0; flex: 1 1 230px"><legend style="font-weight: 600; padding: 0 0 6px">Suites</legend><label class="row" style="min-height: 44px"><input type="checkbox" checked="" style="width: 18px; height: 18px"> Checkout</label><label class="row" style="min-height: 44px"><input type="checkbox" style="width: 18px; height: 18px"> Accounts</label><label class="row" style="min-height: 44px"><input type="checkbox" style="width: 18px; height: 18px"> Search and browse</label></fieldset><div style="flex: 1 1 230px; display: flex; flex-direction: column; gap: 14px"><label class="lbl">Default environment<select class="in"><option>Staging</option><option>Production</option></select></label><label class="row" style="min-height: 44px"><input type="checkbox" checked="" style="width: 18px; height: 18px"> Ready tests only</label></div></div>
+<fieldset style="border: 0; border-top: 1px solid #E3E8ED; margin: 0; padding: 16px 0 0"><legend class="vh">File format</legend><strong>File format</strong><label style="display: flex; gap: 12px; padding: 12px 0; min-height: 44px"><input type="radio" name="fmt" checked="" style="width: 18px; height: 18px; margin-top: 2px; flex: none"><span><strong>pytest project</strong><br><span class="mut">Python tests that use Playwright, ready to add to a repository</span></span></label><label style="display: flex; gap: 12px; padding: 12px 0; min-height: 44px"><input type="radio" name="fmt" style="width: 18px; height: 18px; margin-top: 2px; flex: none"><span><strong>JSON backup</strong><br><span class="mut">Keeps status, tags and history, and can be imported again</span></span></label></fieldset></section>
+<aside class="card" aria-live="polite" style="flex: 1 1 320px; padding: 24px; display: flex; flex-direction: column; gap: 14px"><h2>Your file</h2><p><strong style="font-size: 40px; line-height: 1.1; font-weight: 600">8</strong> tests</p><p>4 tests are not ready and will be left out.</p><p class="pass">✓ Tags become pytest markers, pages become classes and flows become functions.</p><button class="btn pri" type="button">Download project</button></aside>
+</div>
+<section class="card" style="padding: 24px"><h2>Preview the code</h2><p class="mut" style="margin: 4px 0 14px">Each export replaces these files. Keep hand-written tests in a separate folder. Guest checkout is still a draft, so it can be previewed but is left out of the download.</p><div class="row"><button type="button" class="btn pri" aria-pressed="true"><span class="mono">test_guest_checkout.py</span></button><button type="button" class="btn" aria-pressed="false"><span class="mono">cart_page.py</span></button><button type="button" class="btn" aria-pressed="false"><span class="mono">conftest.py</span></button><button type="button" class="btn" aria-pressed="false"><span class="mono">environments.json</span></button></div><p class="mono mut" style="margin: 14px 0 8px">tests/checkout/test_guest_checkout.py</p><pre class="code" tabindex="0">import re
+
+import pytest
+from playwright.sync_api import Page, expect
+
+from flows.cart import add_item_to_cart
+from pages.cart_page import CartPage
+from pages.home_page import HomePage
+
+
+@pytest.mark.critical
+def test_guest_checkout(page: Page, env: dict, env_name: str) -&gt; None:
+    add_item_to_cart(page)
+    HomePage(page).cart_link.click()
+    cart = CartPage(page)
+    cart.email.fill(env["guest_email"])
+    # Submits a test order, so never use on Production
+    if env_name != "production":
+        cart.place_order_button.click()
+        expect(page).to_have_url(re.compile(r"/thank-you"))</pre></section>
+</main>
+</div>
+</body>
+</html>

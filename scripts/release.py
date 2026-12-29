@@ -20,10 +20,14 @@ from zipfile import ZIP_DEFLATED, BadZipFile, ZipFile, ZipInfo
 ROOT = Path(__file__).resolve().parents[1]
 EXTENSION = "playwright-pom-generator"
 EXTENSION_FILES = {
+    "app.css",
+    "app.html",
+    "app.js",
     "background.js",
     "content.js",
     "sidepanel.js",
     "manifest.json",
+    "recorder.js",
     "sidepanel.html",
     "style.css",
 }
@@ -124,7 +128,14 @@ def extension_contents(archive, version, candidate):
         )
         require(
             set(manifest["permissions"])
-            == {"activeTab", "scripting", "sidePanel", "tabs", "storage"}
+            == {
+                "activeTab",
+                "scripting",
+                "sidePanel",
+                "tabs",
+                "storage",
+                "unlimitedStorage",
+            }
             and manifest["optional_permissions"] == ["webNavigation"]
             and set(manifest["optional_host_permissions"])
             == {"http://*/*", "https://*/*"},
@@ -482,7 +493,15 @@ def prepare(candidate):
                 "sourceCommit": commit,
                 "buildId": os.environ.get("GITHUB_RUN_ID", "local"),
                 "protocol": 1,
-                "schemas": {"workflow": 1, "testSuite": 1, "generationProfile": 1},
+                "schemas": {
+                    "workflow": 1,
+                    "testSuite": 1,
+                    "generationProfile": 1,
+                    "runReport": 1,
+                    "runArtifact": 1,
+                    "pdfProfile": 1,
+                    "xlsxProfile": 1,
+                },
                 "sboms": {"extension": SBOMS[0], "companion": SBOMS[1]},
                 "artifacts": artifacts,
                 "verification": {
