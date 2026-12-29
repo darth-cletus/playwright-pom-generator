@@ -87,6 +87,8 @@ describe('test library page', {timeout: 90_000}, () => {
     const page = await open(`${appUrl}#transfer`);
     await page.getByLabel('Project:').waitFor();
     await page.locator('#import-file').setInputFiles(example);
+    await page.getByRole('heading', {name: 'example-project.json: JSON backup with 6 tests'}).waitFor();
+    await page.getByRole('button', {name: 'Import as a new project'}).click();
     await page.getByText(/^Imported Example Shop/).waitFor();
     expect(await page.getByLabel('Project:').locator('option:checked').innerText()).toBe('Example Shop');
     const download = page.waitForEvent('download');
@@ -309,6 +311,69 @@ describe('test editor and version history', {timeout: 90_000}, () => {
       await page.locator('main h1').first().waitFor();
       expect(await page.evaluate(() => document.documentElement.scrollWidth), route).toBeLessThanOrEqual(390);
     }
+    await page.close();
+  });
+});
+
+describe('importing tests (X7)', () => {
+  const side = {
+    id: 'side', version: '2.0', name: 'Shop', url: 'http://127.0.0.1:8123', suites: [],
+    tests: [{id: 't1', name: 'Sign in from home', commands: [
+      {command: 'open', target: '/', targets: [], value: ''},
+      {command: 'click', target: 'linkText=Cart', targets: [], value: ''},
+      {command: 'open', target: '/sign-in', targets: [], value: ''},
+      {command: 'type', target: 'id=password', targets: [], value: 'typed-secret-import'},
+      {command: 'assertTitle', target: 'Shop', targets: [], value: ''},
+    ]}],
+  };
+
+  it('imports a Selenium IDE file as a draft with a gap, which blocks Mark as ready until it is replaced', async () => {
+    const page = await open(`${appUrl}#transfer`);
+    await page.locator('#import-file').setInputFiles({name: 'shop.side', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(side))});
+    const found = page.getByRole('group', {name: 'Tests in shop.side'});
+    await found.getByRole('heading', {name: 'shop.side: Selenium IDE file with 1 test'}).waitFor();
+    await found.getByText('4 steps convert, 1 cannot be converted').waitFor();
+    await found.getByText('password has no environment variable yet', {exact: false}).waitFor();
+    await found.getByText('Adds 1 element to Components', {exact: false}).waitFor();
+    await page.getByLabel('Suite', {exact: true}).selectOption({label: 'New suite'});
+    await page.getByLabel('Name of the new suite').fill('Imported');
+    await page.getByRole('button', {name: 'Import 1 test'}).click();
+    await page.getByText('Imported 1 test as drafts. 1 step was not converted: replace it in the editor.').waitFor();
+    const stored = await page.evaluate(async () => JSON.stringify(await chrome.storage.local.get(null)));
+    expect(stored).not.toContain('typed-secret-import');
+
+    await page.goto(`${appUrl}#tests/sign_in_from_home`);
+    await page.getByRole('heading', {name: 'Sign in from home', level: 1}).waitFor();
+    expect(await page.locator('.step-list .gap').innerText()).toContain('assertTitle | Shop');
+    expect(await page.getByRole('button', {name: 'Mark as ready'}).isDisabled()).toBe(true);
+    await page.getByText('1 imported step was not converted.', {exact: false}).waitFor();
+    await page.locator('.step-list .gap').click();
+    await page.getByRole('heading', {name: 'Step 5: not converted'}).waitFor();
+    expect(await page.getByLabel('Original text of the step').innerText()).toBe('assertTitle | Shop');
+    await page.getByLabel('Replace it with').selectOption('text_visible');
+    await expect.poll(() => page.locator('.step-list .gap').count()).toBe(0);
+    expect(await page.getByRole('button', {name: 'Mark as ready'}).isDisabled()).toBe(false);
+    await page.close();
+  });
+
+  it('imports a Playwright recording and asks what to do with a test whose name is taken', async () => {
+    const page = await open(`${appUrl}#transfer`);
+    const code = 'from playwright.sync_api import Page, expect\n\n\ndef test_guest_checkout(page: Page) -> None:\n    page.goto("/")\n'
+      + '    page.get_by_role("link", name="Cart").click()\n    expect(page.get_by_text("Your cart")).to_be_visible()\n';
+    await page.locator('#import-file').setInputFiles({name: 'test_cart.py', mimeType: 'text/x-python', buffer: Buffer.from(code)});
+    await page.getByRole('heading', {name: 'test_cart.py: Playwright recording with 1 test'}).waitFor();
+    await page.getByText('3 steps convert').waitFor();
+    const choice = page.getByLabel('A test named Guest checkout exists');
+    await choice.selectOption('skip');
+    expect(await page.getByRole('button', {name: 'Import 0 tests'}).isDisabled()).toBe(true);
+    await choice.selectOption('both');
+    await page.getByRole('button', {name: 'Import 1 test'}).click();
+    await page.getByText('Imported 1 test as drafts.').waitFor();
+    await page.goto(`${appUrl}#tests/guest_checkout_2`);
+    await page.getByRole('heading', {name: 'Guest checkout', level: 1}).waitFor();
+    expect(await page.locator('.step-list button').allInnerTexts()).toEqual([
+      expect.stringContaining('Open Home page'), expect.stringContaining('Click Home page \u203a Cart link'), expect.stringContaining('Check page shows'),
+    ]);
     await page.close();
   });
 });

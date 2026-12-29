@@ -37,6 +37,11 @@ export function* walk(steps: readonly Step[]): Generator<Step> {
   }
 }
 
+/** True when a sequence holds a step that was not converted on import (SPEC X7). */
+export function hasGap(steps: readonly Step[]): boolean {
+  return [...walk(steps)].some((step) => step.action === 'gap');
+}
+
 /** The values a step uses, in the reference's order: value, path, then flow arguments. */
 export function* valuesIn(step: Step): Generator<Value> {
   if ('value' in step) yield step.value;
@@ -214,6 +219,7 @@ export function validate(project: Project): Validation {
 
   for (const flow of project.flows) {
     check(`flow ${flow.id}`, flow.steps, new Set(flow.inputs.map((input) => input.id)), new Set());
+    if ([...walk(flow.steps)].some((step) => step.action === 'gap')) errors.push(`flow ${flow.id}: has a step that was not converted`);
     const loop = flowLoop(project, flow.id);
     if (loop) errors.push(`flow ${flow.id}: loop ${loop.join(' > ')}`);
   }

@@ -53,6 +53,11 @@ def walk(steps):
         yield from walk(step.get("steps", []))
 
 
+def has_gap(steps):
+    """True when a sequence holds a step that was not converted on import (SPEC X7)."""
+    return any(step["action"] == "gap" for step in walk(steps))
+
+
 def values_in(step):
     for key in ("value", "path"):
         if isinstance(step.get(key), dict):
@@ -155,6 +160,8 @@ def validate(project):
 
     for flow in project["flows"]:
         check(f"flow {flow['id']}", flow["steps"], {i["id"] for i in flow["inputs"]}, set())
+        if has_gap(flow["steps"]):
+            errors.append(f"flow {flow['id']}: has a step that was not converted")
 
         def reaches(name, trail):
             for step in walk(flows[name]["steps"]):
@@ -259,7 +266,7 @@ class Body:
         self.flows = {f["id"]: f for f in project["flows"]}
         self.lines, self.created = [], set()
         self.pages, self.used_flows, self.fixtures = set(), set(), set()
-        self.expect = self.re = False
+        self.expect = self.re = self.pytest = False
 
     def value(self, value):
         if "literal" in value:
@@ -328,6 +335,12 @@ class Body:
                 sign = "==" if step["when"]["is"] == "equal" else "!="
                 self.lines.append(f"{pad}if env_name {sign} {text(step['when']['value'])}:")
                 self.add(step["steps"], pad + "    ", set(scope))
+            elif action == "gap":
+                # Only drafts and previews reach here: a test with a gap is left out of a ready-only export.
+                self.pytest = True
+                source = " ".join(step["source"].split())
+                self.lines.append(f"{pad}# Not converted: {source}")
+                self.lines.append(f"{pad}pytest.fail({text('Step not converted: ' + source)})")
             else:
                 raise ValueError(f"Unknown action: {action}")
         return self
@@ -379,7 +392,7 @@ def test_file(project, test):
     std = (["import csv\n"] if table else []) + (["import re\n"] if body.re else [])
     std += ["from pathlib import Path\n"] if table else []
     out += [*std, "\n"] if std else []
-    out += ["import pytest\n"] if test["tags"] or table else []
+    out += ["import pytest\n"] if test["tags"] or table or body.pytest else []
     out.append(f"from playwright.sync_api import {'Page, expect' if body.expect else 'Page'}\n")
     local = imports([body], flows)
     out += ["\n", *local] if local else []
@@ -467,6 +480,9 @@ def export(project, ready_only=True):
         if exported is None:
             reason = "archived" if test.get("archived") else f"status is {test['status']}"
             left_out.append({"test": test["id"], "reason": reason})
+            continue
+        if ready_only and has_gap(exported["steps"]):
+            left_out.append({"test": test["id"], "reason": "has steps that were not converted"})
             continue
         used = sorted({v for v in variables_used(exported["steps"], flows)} | {"base_url"})
         missing = [v for v in used if env_var(variables[v], default_env, default_env) is None]

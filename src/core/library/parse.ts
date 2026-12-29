@@ -140,6 +140,7 @@ const step: Check = (input, path, errors) => {
       steps: array(step, {min: 1}),
       note,
     }, ['note']),
+    gap: object({action: string(), source: string(/\S/, 'description of the original step'), note}, ['note']),
   };
   variants('action', shapes)(input, path, errors);
 };

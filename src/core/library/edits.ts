@@ -2,7 +2,7 @@
 // to the latest saved project, so every change saves as it happens (E2).
 import type {Flow, Page, Project, Test, TestStatus} from './types';
 import {flowUsage, pageUsage, usage, type Usage} from './usage';
-import {validate} from './validate';
+import {hasGap, validate} from './validate';
 
 export type EditResult = {ok: true; project: Project; warnings: string[]} | {ok: false; code: EditCode; message: string; usage?: Usage};
 
@@ -105,6 +105,9 @@ export function organizeTest(project: Project, id: string, change: {suite?: stri
 export function setTestStatus(project: Project, id: string, status: TestStatus): EditResult {
   const test = findTest(project, id);
   if (!test) return fail('missing', `Test '${id}' does not exist.`);
+  if (status === 'ready' && hasGap(test.steps)) {
+    return fail('invalid', 'Replace or delete the steps that were not converted before marking this test ready.');
+  }
   const next = {...project, tests: replace(project.tests, {...test, status})};
   const prefix = `test ${id}: checks nothing on `;
   const warnings = status === 'ready' ? validate(next).warnings.filter((warning) => warning.startsWith(prefix)) : [];

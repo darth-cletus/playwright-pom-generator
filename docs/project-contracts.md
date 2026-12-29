@@ -9,6 +9,7 @@ A project follows the [contract schema](redesign/contract/project.schema.json): 
 - Tests and flows refer to pages, elements and flows by ID. Steps never hold copies of selectors, so changing a shared element changes every test that uses it. [Usage](../src/core/library/usage.ts) answers which tests use what.
 - Every variable value, `base_url` included, is an environment-variable name per environment. The product stores and exports no real values. Data-table cells are plain values; secrets belong in variables.
 - A typed password is never stored. The recorder asks which variable or generated value the field stands for (R5).
+- A `gap` step holds the original text of an imported step that could not be converted (X7). A test with a gap cannot be marked ready and is left out of a ready-only export; a flow with a gap stops the export. The preview shows a gap as a comment and a `pytest.fail` line.
 
 ## Editing, versions and storage
 
@@ -23,6 +24,15 @@ A project follows the [contract schema](redesign/contract/project.schema.json): 
 The [recording model](../src/core/library/recording.ts) turns page events into steps, recognizes known pages and elements, and proposes new ones. The [background worker](../src/background/recording.ts) keeps the recording in `pom.recording.v1` after every step (R3) and injects the [page script](../src/content/library-recorder.ts) only on sites the user allowed (R1, R2). The [side panel](../src/recorder/panel.tsx) shows the steps, asks for password values and saves the test with its new pages and elements in one change.
 
 [Selectors](../src/content/library-selectors.ts) follow the RECORDER.md order and keep the first that finds exactly one element, with a backup. The side panel's element finder uses the same selectors when a scanned element is added to a page.
+
+## Import
+
+[Import](../src/core/library/imports.ts) reads a JSON backup from this tool, a Selenium IDE file (`.side`) or a Playwright recording in Python, and turns each test into plain actions. Planning maps them onto the open project the way the recorder does: known pages by path, known elements when their first selector matches, and new pages and elements otherwise. The chosen tests are saved as drafts in one suite, in one change (X7).
+
+- Steps the library cannot express become gaps with their original text. Selenium window sizes and mouse moves are left out and counted.
+- A typed value in a field that looks like a password becomes a reference to a new variable with no environment variable yet, and the test is flagged. Text typed in a command that is not converted is dropped from the gap.
+- A test whose name is taken can be kept alongside, replace the existing test's steps as a new draft version, or be skipped. A JSON backup can still become a new project instead.
+- Selenium and Playwright files say nothing about which page each step is on, so elements go on the page opened last.
 
 ## Export
 

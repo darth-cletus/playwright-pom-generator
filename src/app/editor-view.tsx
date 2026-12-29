@@ -1,7 +1,7 @@
 // Wireframe 08 (test editor): E1 to E3, E6, E7, C3 and C6. Every change saves as it happens.
 import {useEffect, useMemo, useRef, useState} from 'react';
 import {
-  countText, flattenSteps, flowUsage, idFromName, insertStep, looksSecret, moveStep, removeStep, replaceStep, samePath, selectorText, stepAt, stepPreview,
+  countText, flattenSteps, flowUsage, hasGap, idFromName, insertStep, looksSecret, moveStep, removeStep, replaceStep, samePath, selectorText, stepAt, stepPreview,
   stepText, testPreview, unwrapRule, usage, valuesOf, wrapInRule,
   type Project, type Rule, type Step, type StepPath, type Test, type Value,
 } from '../core/library';
@@ -53,7 +53,7 @@ const actions: {id: ActionId; label: string}[] = [
   {id: 'url_contains', label: 'Check the address contains'}, {id: 'flow', label: 'Run a flow'},
 ];
 
-function actionOf(step: Step): ActionId | 'rule' {
+function actionOf(step: Step): ActionId | 'rule' | 'gap' {
   return step.action === 'check' ? step.check : step.action;
 }
 
@@ -130,6 +130,7 @@ export function EditorView({library, project, test, onBack}: {library: Library; 
   })();
 
   const savedText = pending ? 'Saving\u2026' : failed ? 'Not saved' : 'Saved';
+  const gaps = hasGap(test.steps) ? entries.filter((entry) => entry.step.action === 'gap').length : 0;
   const readOnly = !!test.archived;
 
   return <>
@@ -153,9 +154,13 @@ export function EditorView({library, project, test, onBack}: {library: Library; 
         })}>Duplicate</button>
         {readOnly ? null : test.status === 'ready'
           ? <button onClick={act(() => save({type: 'set-test-status', id: test.id, status: 'needs_update'}, `${test.name} needs an update. It is left out of exports until it is ready again.`))}>Mark as needs update</button>
-          : <button className="primary" onClick={act(() => save({type: 'set-test-status', id: test.id, status: 'ready'}, `${test.name} is ready and will be exported.`))}>Mark as ready</button>}
+          : <button className="primary" disabled={gaps > 0} aria-describedby={gaps ? 'gap-notice' : undefined}
+            onClick={act(() => save({type: 'set-test-status', id: test.id, status: 'ready'}, `${test.name} is ready and will be exported.`))}>Mark as ready</button>}
       </div>
     </div>
+    {gaps > 0 && !readOnly && <p id="gap-notice" className="notice warning">
+      {gaps === 1 ? '1 imported step was' : `${gaps} imported steps were`} not converted. Replace or delete {gaps === 1 ? 'it' : 'them'} before marking this test ready.
+    </p>}
     {readOnly && <div className="notice warning row" style={{justifyContent: 'space-between'}}>
       <span>This test is archived, so it cannot be edited and is never exported.</span>
       <button onClick={act(() => library.edit({type: 'unarchive-test', id: test.id}, `Restored ${test.name}.`))}>Restore</button>
@@ -173,7 +178,9 @@ export function EditorView({library, project, test, onBack}: {library: Library; 
             return <li key={key} style={{marginLeft: entry.depth * 20}}>
               <button aria-current={current && samePath(current, entry.path) ? 'true' : undefined} onClick={() => setSelected(entry.path)}>
                 <span className="number" aria-hidden="true">{number ?? ''}</span>
-                {entry.step.action === 'rule'
+                {entry.step.action === 'gap'
+                  ? <span className="gap"><strong>Not converted</strong> {entry.step.source}</span>
+                  : entry.step.action === 'rule'
                   ? <span className="muted"><em>{stepText(project, entry.step)}</em></span>
                   : entry.step.action === 'flow'
                     ? <span><strong>Flow</strong> {stepText(project, entry.step)} <span className="muted">({countText(project.flows.find((flow) => flow.id === (entry.step as Extract<Step, {action: 'flow'}>).flow)?.steps.length ?? 0, 'step')})</span></span>
@@ -342,7 +349,7 @@ function StepEditor({project, test, path, number, editSteps, save, onSelect}: {
       const {steps, path: next} = insertStep(test.steps, path, structuredClone(step));
       editSteps(() => steps, next);
     }}>Duplicate step</button>}
-    {step.action !== 'rule' && step.action !== 'flow' && <button onClick={() => setFlowName(flowName === null ? '' : null)} disabled={usesColumn}
+    {step.action !== 'rule' && step.action !== 'flow' && step.action !== 'gap' && <button onClick={() => setFlowName(flowName === null ? '' : null)} disabled={usesColumn}
       title={usesColumn ? 'Steps that use a data table column cannot be shared as a flow.' : undefined}>Save as flow</button>}
     {confirmDelete
       ? <>
@@ -382,6 +389,22 @@ function StepEditor({project, test, path, number, editSteps, save, onSelect}: {
       <div className="row" style={{marginTop: 12}}>
         <button onClick={() => editSteps((steps) => unwrapRule(steps, path), [...path])}>Always run these steps</button>
       </div>
+      {tools}
+    </section>;
+  }
+
+  if (step.action === 'gap') {
+    return <section className="card" aria-labelledby="step-title">
+      <h2 id="step-title">Step {number}: not converted</h2>
+      <p>This imported step could not be turned into a library step. Its original text:</p>
+      <pre className="code source" tabIndex={0} aria-label="Original text of the step">{step.source}</pre>
+      <Field label="Replace it with" id="step-action" hint="The new step starts with the first element or page. Change it after.">{(id) => <select id={id} value="" onChange={(event) => {
+        const next = convert(project, step, event.target.value as ActionId);
+        if (next) set(next);
+      }}>
+        <option value="" disabled>Choose an action</option>
+        {actions.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+      </select>}</Field>
       {tools}
     </section>;
   }

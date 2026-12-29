@@ -867,6 +867,27 @@
             "steps"
           ],
           "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "const": "gap"
+            },
+            "source": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            },
+            "note": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "action",
+            "source"
+          ],
+          "additionalProperties": false
         }
       ]
     }

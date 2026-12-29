@@ -28,7 +28,7 @@ The side panel's **Open the test library** opens the library in a full tab. A pr
 - **Tests** in suites, with tags, status (draft, ready, needs update) and an archive. A test reads as sentences, one step per line. Every change saves at once, and editing a ready test starts a new draft version while the export keeps using the ready one. **History** compares and restores versions.
 - **Components**: shared pages with their elements, and flows that several tests run. Tests point at them by ID, so changing a shared element changes every test that uses it. Each element and flow says which tests use it.
 - **Test data**: environments, variables and data tables. A variable names an operating-system environment variable for each environment, such as `SHOP_STAGING_PASSWORD`. The library stores no real values.
-- **Import and export**: a pytest ZIP of all or some tests, and a backup of the whole project as one JSON file.
+- **Import and export**: import tests from a JSON backup, a Selenium IDE file or a Playwright recording in Python as drafts; export a pytest ZIP of all or some tests, or a backup of the whole project as one JSON file.
 
 The Python shown in the editor and the exported ZIP come from one exporter. Run the export with `pip install -r requirements.txt`, `playwright install chromium`, the environment variables it lists, and `pytest --base-url <your site>`.
 

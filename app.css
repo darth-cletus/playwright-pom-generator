@@ -131,6 +131,9 @@ pre.code { background: #f7f9fb; border: 1px solid var(--border); border-radius: 
 .step-list button { width: 100%; justify-content: flex-start; align-items: baseline; text-align: left; border: 0; background: none; padding: 10px 8px; min-height: 44px; gap: 12px; font-weight: 400; }
 .step-list button[aria-current="true"] { background: var(--selected); }
 .step-list .number { color: var(--muted); min-width: 1.2em; flex: none; }
+.step-list .gap { color: var(--warning); }
+.step-list .gap strong::before { content: "\26A0\FE0E  "; }
+pre.source { white-space: pre-wrap; overflow-wrap: anywhere; }
 .selectors { margin: 0; padding: 0; list-style: none; }
 .selectors li { border: 1px solid var(--border); border-radius: 6px; padding: 8px 12px; margin-bottom: 8px; font-size: 14px; }
 .python-panel h2 { margin-top: 4px; }
@@ -146,3 +149,5 @@ pre.code.dark { background: var(--bar); color: #f4f6f8; border-color: var(--bar)
 .versions li:first-child { border-top: 0; padding-top: 0; }
 .versions li[aria-current="true"] h3::after { content: " \2013  compared"; font-weight: 400; color: var(--muted); }
 .versions h3 { margin: 0 0 4px; }
+.import-list { list-style: none; margin: 0; padding: 0; }
+.import-list li + li { margin-top: 12px; }

@@ -30,4 +30,4 @@ The redesign plan's stage 6 entry lists the latest counts for the unit, browser,
 
 ## Open gates and next work
 
-Stage 3b (imports, X7) and the editor's page copy at each step are open in the [redesign plan](redesign/PLAN.md). [Public release remains no-go](release/readiness.md).
+Test import (X7) was added after stage 6. The editor's page copy at each step and the other gaps in the stage 6 final check are open in the [redesign plan](redesign/PLAN.md). [Public release remains no-go](release/readiness.md).

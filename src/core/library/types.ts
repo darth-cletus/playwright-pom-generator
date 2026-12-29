@@ -50,6 +50,8 @@ export type Step = (
   | {action: 'check'; check: 'element_visible'; element: string}
   | {action: 'check'; check: 'text_visible' | 'url_contains'; value: Value}
   | {action: 'rule'; when: Rule; steps: Step[]}
+  /** An imported step that could not be converted, with its original text (SPEC X7). Never exported as a ready test. */
+  | {action: 'gap'; source: string}
 ) & {note?: string};
 
 export interface FlowInput {

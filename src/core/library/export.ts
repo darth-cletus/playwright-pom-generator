@@ -2,7 +2,7 @@
 // docs/redesign/contract/reference_exporter.py. Its output for example-project.json must equal
 // docs/redesign/contract/expected-export byte for byte (SPEC X1, X2).
 import type {DataTable, Flow, Project, Selector, Step, Test, Value} from './types';
-import {byCodePoint, envVar, exportVersion, validate, variablesUsed} from './validate';
+import {byCodePoint, envVar, exportVersion, hasGap, validate, variablesUsed} from './validate';
 
 export const note = 'Generated from the test library. Do not edit: the next export replaces this file.';
 const header = `# ${note}\n`;
@@ -78,6 +78,7 @@ class Body {
   readonly fixtures = new Set<string>();
   expect = false;
   re = false;
+  pytest = false;
 
   constructor(private readonly flows: ReadonlyMap<string, Flow>) {}
 
@@ -158,6 +159,12 @@ class Body {
           this.add(step.steps, `${pad}    `, new Set(scope));
           break;
         }
+        case 'gap':
+          // Only drafts and previews reach here: a test with a gap is left out of a ready-only export.
+          this.pytest = true;
+          this.lines.push(`${pad}# Not converted: ${oneLine(step.source)}`);
+          this.lines.push(`${pad}pytest.fail(${text(`Step not converted: ${oneLine(step.source)}`)})`);
+          break;
       }
     }
     return this;
@@ -204,7 +211,7 @@ function testFile(project: Project, flows: ReadonlyMap<string, Flow>, test: Test
   const out = [header];
   const std = [...(table ? ['import csv\n'] : []), ...(body.re ? ['import re\n'] : []), ...(table ? ['from pathlib import Path\n'] : [])];
   if (std.length) out.push(...std, '\n');
-  if (test.tags.length || table) out.push('import pytest\n');
+  if (test.tags.length || table || body.pytest) out.push('import pytest\n');
   out.push(`from playwright.sync_api import ${body.expect ? 'Page, expect' : 'Page'}\n`);
   const local = imports([body], flows);
   if (local.length) out.push('\n', ...local);
@@ -307,6 +314,10 @@ export function exportProject(project: Project, options: {readyOnly?: boolean} =
     const exported = !readyOnly && !test.archived ? test : exportVersion(test);
     if (!exported) {
       leftOut.push({test: test.id, reason: test.archived ? 'archived' : `status is ${test.status}`});
+      continue;
+    }
+    if (readyOnly && hasGap(exported.steps)) {
+      leftOut.push({test: test.id, reason: 'has steps that were not converted'});
       continue;
     }
     const used = sorted([...variablesUsed(exported.steps, flows), 'base_url']);

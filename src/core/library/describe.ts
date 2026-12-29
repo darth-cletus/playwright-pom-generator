@@ -56,6 +56,7 @@ export function stepText(project: Project, step: Step): string {
       if (step.check === 'element_visible') return `Check ${elementText(project, step.element)} is visible`;
       return step.check === 'text_visible' ? `Check page shows ${valueText(step.value)}` : `Check address contains ${valueText(step.value)}`;
     case 'rule': return `Only when the environment ${step.when.is === 'equal' ? 'is' : 'is not'} ${nameOf(project.environments, step.when.value)}`;
+    case 'gap': return `Not converted: ${step.source}`;
   }
 }
 

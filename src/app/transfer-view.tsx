@@ -1,6 +1,9 @@
 // Wireframe 05 (import and export): X1 to X6. The preview and the download come from the one exporter.
 import {useMemo, useState} from 'react';
-import {countText, exportProject, exportZip, idFromName, withDefaultEnvironment, type Project} from '../core/library';
+import {
+  countText, exportProject, exportZip, idFromName, planImport, readImport, valuesOf, walk, withDefaultEnvironment,
+  type ImportChoice, type ImportFormat, type ImportRead, type Project,
+} from '../core/library';
 import type {Library} from './store';
 import {act, download, Field} from './ui';
 
@@ -36,7 +39,7 @@ export function TransferView({library, project}: {library: Library; project: Pro
     <div className="page-head">
       <div><h1>Import and export</h1><p className="muted">Bring tests in, or export finished tests as Python code.</p></div>
     </div>
-    <ImportCard library={library} />
+    <ImportCard key={library.open?.key} library={library} project={project} />
     <section className="card" aria-labelledby="export-title">
       <h2 id="export-title">Export tests</h2>
       <div className="layout" style={{gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))'}}>
@@ -100,24 +103,138 @@ export function TransferView({library, project}: {library: Library; project: Pro
   </>;
 }
 
-function ImportCard({library}: {library: Library}) {
+const formats: Record<ImportFormat, string> = {backup: 'JSON backup', selenium: 'Selenium IDE file', playwright: 'Playwright recording'};
+const newSuite = '\u0000new';
+
+/**
+ * Import tests (SPEC X7, user scenario 4): list the tests a file holds and how many steps convert, ask
+ * for a suite, and add the chosen tests as drafts. A JSON backup can still become a new project (X6).
+ */
+function ImportCard({library, project}: {library: Library; project: Project}) {
+  const [file, setFile] = useState<{name: string; text: string; read: Extract<ImportRead, {ok: true}>} | null>(null);
+  const [selected, setSelected] = useState<number[]>([]);
+  const [choices, setChoices] = useState<Record<number, ImportChoice>>({});
+  const [suiteId, setSuiteId] = useState(project.suites[0]?.id ?? newSuite);
+  const [suiteName, setSuiteName] = useState('');
+  const plan = useMemo(() => (file ? planImport(project, file.read) : null), [project, file]);
+
   const choose = act(async (event: React.ChangeEvent<HTMLInputElement>) => {
     const input = event.target;
-    const file = input.files?.[0];
+    const chosen = input.files?.[0];
     input.value = '';
-    if (!file) return;
-    if (!/\.json$/i.test(file.name)) {
-      library.notify({tone: 'error', text: `${file.name} is not a JSON backup. Selenium IDE files and Playwright recordings cannot be imported yet.`});
+    if (!chosen) return;
+    const text = await chosen.text();
+    const read = readImport(chosen.name, text);
+    if (!read.ok) {
+      setFile(null);
+      library.notify({tone: 'error', text: read.error});
       return;
     }
-    await library.importBackup(await file.text());
+    library.notify(null);
+    setFile({name: chosen.name, text, read});
+    setSelected(read.tests.map((_test, index) => index));
+    setChoices({});
   });
+
+  const cancel = () => {
+    setFile(null);
+    setSelected([]);
+  };
+
+  const chosenTests = plan ? selected.filter((index) => (choices[index] ?? 'both') !== 'skip' && plan.tests[index]) : [];
+  const usedPages = new Set<string>();
+  const usedElements = new Set<string>();
+  const usedVariables = new Set<string>();
+  for (const index of chosenTests) {
+    for (const step of walk(plan?.tests[index]?.steps ?? [])) {
+      if (step.action === 'open') usedPages.add(step.page);
+      if ('element' in step) {
+        usedElements.add(step.element);
+        usedPages.add(step.element.split('.')[0] ?? '');
+      }
+      for (const value of valuesOf(step)) if ('var' in value) usedVariables.add(value.var);
+    }
+  }
+  const newPages = plan?.pages.filter((page) => usedPages.has(page.id)) ?? [];
+  const newElements = plan?.elements.filter((element) => usedElements.has(`${element.page}.${element.id}`)) ?? [];
+  const newVariables = plan?.variables.filter((id) => usedVariables.has(id)) ?? [];
+  const needsName = suiteId === newSuite;
+  const ready = chosenTests.length > 0 && (needsName ? !!suiteName.trim() : !!suiteId);
+
+  const importTests = act(async () => {
+    if (!plan || !ready) return;
+    let suite = suiteId;
+    if (needsName) {
+      suite = idFromName(suiteName, project.suites.map((item) => item.id));
+      if (!await library.edit({type: 'settings', change: (settings) => ({...settings, suites: [...settings.suites, {id: suite, name: suiteName.trim()}]})})) return;
+    }
+    const gaps = chosenTests.reduce((total, index) => total + (plan.tests[index]?.unconverted ?? 0), 0);
+    const message = `Imported ${countText(chosenTests.length, 'test')} as drafts.${gaps ? ` ${countText(gaps, 'step was', 'steps were')} not converted: replace ${gaps === 1 ? 'it' : 'them'} in the editor.` : ''}`;
+    if (await library.edit({type: 'apply-import', plan, options: {suite, selected: chosenTests, choices}}, message)) cancel();
+  });
+
   return <section className="card" aria-labelledby="import-title">
     <h2 id="import-title">Import tests</h2>
-    <p>Add a JSON backup from this tool. It becomes a new project, with its status, tags and history.</p>
+    <p>Add a JSON backup, a Selenium IDE file or a Playwright recording in Python. New tests arrive as drafts so you can check each step.</p>
     <label className="button" htmlFor="import-file" style={{margin: 0, display: 'inline-flex'}}>Choose file</label>
-    <input id="import-file" className="visually-hidden" type="file" accept=".json,application/json" onChange={choose} />
-    <p className="muted" style={{marginTop: 8}}>Selenium IDE files and Playwright recordings in Python cannot be imported yet.</p>
+    <input id="import-file" className="visually-hidden" type="file" accept=".json,.side,.py,application/json,text/x-python" onChange={choose} />
+    {file && plan && <div className="stack" style={{marginTop: 16}} role="group" aria-label={`Tests in ${file.name}`}>
+      <h3>{file.name}: {formats[plan.format]} with {countText(plan.tests.length, 'test')}</h3>
+      {plan.tests.length === 0 && <p className="muted">This backup has no tests to add. It can still become a new project.</p>}
+      <ul className="import-list">
+        {plan.tests.map((test, index) => {
+          const checked = selected.includes(index);
+          const id = `import-test-${index}`;
+          return <li key={index}>
+            <label className="check" htmlFor={id}>
+              <input id={id} type="checkbox" checked={checked} onChange={() => setSelected((current) => current.includes(index) ? current.filter((item) => item !== index) : [...current, index])} />
+              <strong>{test.name}</strong>
+            </label>
+            <p className={test.unconverted ? 'warning' : 'muted'} style={{margin: '2px 0 0 28px'}}>
+              {countText(test.converted, 'step')} {test.converted === 1 ? 'converts' : 'convert'}
+              {test.unconverted > 0 && `, ${test.unconverted} cannot be converted`}
+              {test.ignored > 0 && `. ${countText(test.ignored, 'command')} left out, such as window sizes and mouse moves`}
+            </p>
+            {test.flags.length > 0 && <ul className="warning" style={{marginLeft: 28}}>{test.flags.map((flag) => <li key={flag}>{flag}</li>)}</ul>}
+            {test.existing && checked && <div style={{marginLeft: 28, maxWidth: 420}}>
+              <Field label={`A test named ${test.name} exists`} id={`import-choice-${index}`}>
+                {(fieldId) => <select id={fieldId} value={choices[index] ?? 'both'} onChange={(event) => setChoices((current) => ({...current, [index]: event.target.value as ImportChoice}))}>
+                  <option value="both">Keep both</option>
+                  <option value="replace">Replace its steps (a new draft version)</option>
+                  <option value="skip">Skip this test</option>
+                </select>}
+              </Field>
+            </div>}
+          </li>;
+        })}
+      </ul>
+      {plan.tests.length > 0 && <>
+        <div className="row" style={{maxWidth: 640}}>
+          <Field label="Suite" id="import-suite" hint="Every imported test goes into this suite. A replaced test stays in its own.">
+            {(id) => <select id={id} value={suiteId} onChange={(event) => setSuiteId(event.target.value)}>
+              {project.suites.map((suite) => <option key={suite.id} value={suite.id}>{suite.name}</option>)}
+              <option value={newSuite}>New suite</option>
+            </select>}
+          </Field>
+          {needsName && <Field label="Name of the new suite" id="import-suite-name">
+            {(id) => <input id={id} type="text" value={suiteName} onChange={(event) => setSuiteName(event.target.value)} />}
+          </Field>}
+        </div>
+        {(newPages.length > 0 || newElements.length > 0) && <p className="muted">
+          Adds {[newPages.length ? countText(newPages.length, 'page') : '', newElements.length ? countText(newElements.length, 'element') : ''].filter(Boolean).join(' and ')} to Components. Known elements are reused when their first selector matches.
+        </p>}
+        {newVariables.length > 0 && <p className="warning">
+          Adds {newVariables.join(', ')} to Test data with no environment variable yet. Typed passwords are never kept.
+        </p>}
+      </>}
+      <div className="row">
+        {plan.tests.length > 0 && <button className="primary" disabled={!ready} onClick={importTests}>Import {countText(chosenTests.length, 'test')}</button>}
+        {plan.format === 'backup' && <button onClick={act(async () => {
+          if (await library.importBackup(file.text)) cancel();
+        })}>Import as a new project</button>}
+        <button onClick={cancel}>Cancel</button>
+      </div>
+    </div>}
   </section>;
 }
 

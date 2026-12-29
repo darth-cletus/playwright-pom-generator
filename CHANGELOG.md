@@ -6,6 +6,7 @@
 - **Old projects are not carried over.** Projects saved by earlier versions (`pom.projects.v1`) are not read, migrated or exported. Their record stays in browser storage until the extension is removed. Export anything you need with an earlier version first.
 - The side panel records tests and finds elements on the page to add to shared pages. The page-object generator, generation profiles, asynchronous output, the standalone pytest suite and the old project screens are removed.
 - Download and document checks, the Python companion and repeated components are hidden until the project format describes them. Their runtime code is kept.
+- Tests can be imported from a JSON backup, a Selenium IDE file or a Playwright recording in Python. They arrive as drafts; steps that cannot be converted stay as gaps with their original text, and a typed password becomes a reference to a test value. The project format gains a `gap` step for this.
 
 ## v1.0.0-rc1 (unreleased)
 

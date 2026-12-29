@@ -9,4 +9,6 @@
 7. When the site changes, fix the shared element in **Components** once. Every test that uses it follows. The element shows which tests use it before you change it.
 8. In **Import and export**, export a pytest ZIP of all tests or the selected ones. Extract it, install `requirements.txt`, run `playwright install chromium`, set the environment variables the README lists, and run `pytest --base-url <site>` against a site you may test.
 
+To bring in tests you already have, choose a JSON backup, a Selenium IDE file or a Playwright recording in Python under **Import tests** in **Import and export**. The list shows how many steps of each test convert. Pick a suite and import: the tests arrive as drafts, and each step that could not be converted shows in the editor as **Not converted** with its original text until you replace or delete it.
+
 To add elements without recording, open the page, use **Scan active page** or **Start inspection** in the side panel, and choose **Add to library** on a found element. See the [project contracts](project-contracts.md#editing-versions-and-storage) for how saving, versions and backups work.

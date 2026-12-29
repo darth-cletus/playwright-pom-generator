@@ -239,3 +239,30 @@ def test_history_versions_must_increase(project, versions):
     errors, _ = validate(project)
     assert "flow sign_in: history versions must increase and stay below 2" in errors
 
+
+
+GAP = {"action": "gap", "source": "assertTitle | Example Shop"}
+
+
+def test_schema_accepts_an_imported_gap_with_its_original_text(project):
+    find(project["tests"], "gift_card_payment")["steps"].append(dict(GAP))
+    jsonschema.Draft202012Validator(SCHEMA).validate(project)
+    find(project["tests"], "gift_card_payment")["steps"][-1]["source"] = " "
+    assert list(jsonschema.Draft202012Validator(SCHEMA).iter_errors(project))
+
+
+def test_test_with_a_gap_is_left_out_until_the_gap_is_replaced(project):
+    find(project["tests"], "sign_in")["steps"].append(dict(GAP))
+    files, report = export(project)
+    assert {"test": "sign_in", "reason": "has steps that were not converted"} in report["leftOut"]
+    assert "tests/accounts/test_sign_in.py" not in files
+    preview, _ = export(project, ready_only=False)
+    code = preview["tests/accounts/test_sign_in.py"]
+    assert "import pytest\n" in code
+    assert '    # Not converted: assertTitle | Example Shop\n    pytest.fail("Step not converted: assertTitle | Example Shop")\n' in code
+
+
+def test_gap_in_a_flow_stops_the_export(project):
+    find(project["flows"], "sign_in")["steps"].append(dict(GAP))
+    errors, _ = validate(project)
+    assert "flow sign_in: has a step that was not converted" in errors

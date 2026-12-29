@@ -6,6 +6,7 @@ import {
   organizeTest, repeatedTestIds, restoreComponentVersion, restoreTestVersion, setTestArchived, setTestStatus,
   type EditCode, type EditResult, type Settings,
 } from '../core/library/edits';
+import {applyImport, type ImportOptions, type ImportPlan} from '../core/library/imports';
 import {parseProject} from '../core/library/parse';
 import {applyRecording, recordingTestId, type Recording, type RecordingNames} from '../core/library/recording';
 import type {Flow, Page, Project, Test, TestStatus} from '../core/library/types';
@@ -84,7 +85,9 @@ export type LibraryCommand =
   | {type: 'restore-page-version' | 'restore-flow-version'; id: string; version: number}
   | {type: 'delete-page' | 'delete-flow'; id: string}
   /** Add a finished recording: its new pages, elements and variables, and its test, in one change. */
-  | {type: 'apply-recording'; recording: Recording; names: RecordingNames};
+  | {type: 'apply-recording'; recording: Recording; names: RecordingNames}
+  /** Add imported tests as drafts with the pages, elements and variables they need, in one change (SPEC X7). */
+  | {type: 'apply-import'; plan: ImportPlan; options: ImportOptions};
 
 export interface EditOptions {
   /** Refuse the change when the project has moved past this revision. */
@@ -141,7 +144,7 @@ function opened(key: string, record: ProjectRecord): OpenProject {
 
 function editKey(command: LibraryCommand): string | null {
   switch (command.type) {
-    case 'settings': return null;
+    case 'settings': case 'apply-import': return null;
     case 'add-test': return `test:${command.test.id}`;
     case 'add-page': return `page:${command.page.id}`;
     case 'add-flow': return `flow:${command.flow.id}`;
@@ -172,6 +175,7 @@ function apply(project: Project, command: LibraryCommand, savedAt: string, newVe
     case 'delete-page': return deleteComponent(project, 'page', command.id);
     case 'delete-flow': return deleteComponent(project, 'flow', command.id);
     case 'apply-recording': return applyRecording(project, command.recording, command.names, savedAt);
+    case 'apply-import': return applyImport(project, command.plan, command.options, savedAt);
   }
 }
 
