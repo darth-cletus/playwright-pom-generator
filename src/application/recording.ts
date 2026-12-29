@@ -22,11 +22,31 @@ export type RecordingCommand =
 
 export type RecordingReply = {ok: true} | {ok: false; message: string};
 
-export async function sendRecording(command: RecordingCommand): Promise<RecordingReply> {
+const noWorker = 'The extension\u2019s background worker is not running. Open chrome://extensions, reload the Playwright test library, then close and reopen this page and try again.';
+
+/** Chrome's error when no extension page or worker listens, such as a worker that has not started yet. */
+function noReceiver(cause: unknown): boolean {
+  return cause instanceof Error && /Receiving end does not exist|Could not establish connection/i.test(cause.message);
+}
+
+/**
+ * Send a command to the background worker. Right after the extension starts or reloads, a message can
+ * arrive before the worker listens, so a missing receiver is tried once more after a short pause.
+ */
+export async function sendRecording(command: RecordingCommand, retryAfterMs = 400): Promise<RecordingReply> {
+  const send = () => chrome.runtime.sendMessage<{type: 'library-recording'} & RecordingCommand, RecordingReply | undefined>({type: 'library-recording', ...command});
   try {
-    const reply = await chrome.runtime.sendMessage<{type: 'library-recording'} & RecordingCommand, RecordingReply | undefined>({type: 'library-recording', ...command});
+    let reply: RecordingReply | undefined;
+    try {
+      reply = await send();
+    } catch (cause) {
+      if (!noReceiver(cause)) throw cause;
+      await new Promise((resolve) => setTimeout(resolve, retryAfterMs));
+      reply = await send();
+    }
     return reply ?? {ok: false, message: 'The recorder did not answer. Reload the extension and try again.'};
   } catch (cause) {
+    if (noReceiver(cause)) return {ok: false, message: noWorker};
     return {ok: false, message: cause instanceof Error ? cause.message : 'The recorder did not answer.'};
   }
 }
