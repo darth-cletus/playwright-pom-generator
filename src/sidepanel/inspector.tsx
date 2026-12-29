@@ -32,13 +32,13 @@ export function useInspector(model: PageModel | null,
   }
 
   useEffect(() => {
-    function activated(info: chrome.tabs.TabActiveInfo) {
+    function activated(info: chrome.tabs.OnActivatedInfo) {
       const current = connection.current;
       if (current && (current.window === undefined || current.window === info.windowId) && current.tab !== info.tabId) {
         end('Inspection stopped after switching tabs.');
       }
     }
-    function updated(tabId: number, change: chrome.tabs.TabChangeInfo) {
+    function updated(tabId: number, change: chrome.tabs.OnUpdatedInfo) {
       if (connection.current?.tab === tabId && change.status === 'loading') end('Page navigation stopped inspection.');
     }
     function escape(event: KeyboardEvent) {

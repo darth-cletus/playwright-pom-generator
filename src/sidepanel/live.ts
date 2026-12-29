@@ -84,10 +84,10 @@ export function useLive(model: PageModel | null, setModel: Dispatch<SetStateActi
   }, [model, update?.context.documentKey]);
 
   useEffect(() => {
-    const activated = ({tabId}: chrome.tabs.TabActiveInfo) => {
+    const activated = ({tabId}: chrome.tabs.OnActivatedInfo) => {
       if (tracking.current && tracking.current.tab !== tabId) stop('disconnected');
     };
-    const updated = handleAsync(async (tab: number, change: chrome.tabs.TabChangeInfo) => {
+    const updated = handleAsync(async (tab: number, change: chrome.tabs.OnUpdatedInfo) => {
       const tracked = tracking.current;
       if (!tracked || tracked.tab !== tab || change.status !== 'complete' || connection.current || tracked.paused) return;
       try {

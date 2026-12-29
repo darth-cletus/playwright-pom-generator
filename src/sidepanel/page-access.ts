@@ -50,7 +50,7 @@ export function usePageAccess(model: PageModel | null, setModel: Dispatch<SetSta
   })));
 
   useEffect(() => {
-    function invalidate(tabId: number, change: chrome.tabs.TabChangeInfo) {
+    function invalidate(tabId: number, change: chrome.tabs.OnUpdatedInfo) {
       if (tabId === tab && change.status === 'loading') setModel(current => current && ({
         ...current, elements: current.elements.map(element => ({...element, stale: true})),
         components: current.components?.map(definition => ({

@@ -11,4 +11,4 @@ pluggy==1.7.0
 Pygments==2.21.1
 pypdf==7.2.0
 pytest==9.2.0
-ruff==0.17.8
+ruff==0.12.12
