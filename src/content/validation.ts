@@ -1,3 +1,4 @@
+import {required} from '../core/required';
 import {locatorKey, type Locator, type Validation, type ValidationMethod} from '../core/locator';
 import {accessibleName, accessibleRole, associatedLabels, isInaccessible, normalize, pageText} from './accessibility';
 import {attributeSelector, containsInContext, frameDocument, openTrees, type Tree} from './contexts';
@@ -81,7 +82,7 @@ export function createDomMatcher(document: Document, text = new WeakMap<Element,
           }
           case 'frame': {
             const roots = match(locator.root, scope);
-            const child = roots.length === 1 ? frameDocument(roots[0]) : null;
+            const child = roots.length === 1 ? frameDocument(required(roots[0])) : null;
             matches = child ? match(locator.child, child) : [];
             break;
           }

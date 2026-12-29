@@ -2,7 +2,6 @@ import {expect, it} from 'vitest';
 import {readCommand} from '../src/core/inspector';
 import {defaultSettings, type Candidate} from '../src/core/locator';
 import {mergePage, serializePage, type ElementModel, type PageModel} from '../src/core/model';
-import {generate} from '../src/core/python';
 
 const candidate: Candidate = {id: 'fallback', locator: {strategy: 'css', selector: '#card'}, basis: 'id',
   score: 85, explanations: [], warnings: [], validation: {status: 'unique-target', method: 'dom-css', count: 1}};
@@ -34,10 +33,6 @@ it('does not match entries from replacement documents or by shared selector', ()
   expect(mergePage(page, {...page, elements: [{...element, id: 'model-2', referenceId: 'first:2'}]}).elements).toHaveLength(2);
 });
 
-it('exports static locator attributes and blocks known detached selections', () => {
-  const output = generate(page);
-  expect(output).toContain('self.card = page.locator("#card")');
-  expect(output.match(/def /g)).toHaveLength(1);
+it('serializes a scanned page without losing its static locator attributes', () => {
   expect(JSON.parse(serializePage(page))).toEqual(page);
-  expect(() => generate({...page, elements: [{...element, stale: true}]})).toThrow(/detached/);
 });

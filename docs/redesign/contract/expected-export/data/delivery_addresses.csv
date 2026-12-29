@@ -1,0 +1,3 @@
+country,postcode,expected_message
+GB,SW1A 1AA,Address accepted
+US,00,Check the postcode

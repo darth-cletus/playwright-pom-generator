@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Test data</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0;background:#F4F6F8}
+a{color:#1B57B0}a:hover{color:#123F82}
+.app{font-family:'IBM Plex Sans',sans-serif;font-size:15px;line-height:1.45;color:#17212B;background:#F4F6F8;min-height:100vh}
+.app *{box-sizing:border-box}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 28px;padding:10px 32px;background:#17212B;color:#fff}
+.top a{color:#D3DCE5;text-decoration:none;padding:10px 0}.top a.on{color:#fff;font-weight:600;box-shadow:inset 0 -2px #fff}
+.page{max-width:1240px;margin:0 auto;padding:28px 32px 40px;display:flex;flex-direction:column;gap:24px}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.sp{justify-content:space-between}
+.card{background:#fff;border:1px solid #D5DCE3;border-radius:8px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:6px;border:1px solid #9BA8B5;background:#fff;color:#17212B;font:500 15px 'IBM Plex Sans',sans-serif;text-decoration:none;cursor:pointer}
+.btn.pri{background:#1B57B0;border-color:#1B57B0;color:#fff}
+h1{margin:0;font-size:28px;line-height:1.2;font-weight:600}h2{margin:0;font-size:18px;font-weight:600}p{margin:0}
+.mut{color:#536170;font-size:14px}.mono{font-family:'IBM Plex Mono',monospace;font-size:13px}
+.fail{color:#A6300F;font-weight:600}.pass{color:#0B6650;font-weight:600}.rev{color:#7A5200;font-weight:600}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip}
+.t th,.t td{text-align:left;padding:14px 20px;border-bottom:1px solid #E3E8ED;font-weight:400}.t thead th{color:#536170;font-size:13px;font-weight:500}.t tbody th{font-weight:600}.t tbody tr:last-child>*{border-bottom:0}
+.shop{background:#fff;border:1px solid #C9D2DB;border-radius:6px;overflow:hidden;font-size:14px}.shop .bar{display:flex;justify-content:space-between;padding:10px 16px;border-bottom:1px solid #E3E8ED;font-weight:600}.fld{border:1px solid #9BA8B5;border-radius:4px;padding:8px 10px;color:#536170}.lbl{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:500}.in{min-height:44px;width:100%;border:1px solid #9BA8B5;border-radius:6px;padding:0 12px;font:400 15px "IBM Plex Sans",sans-serif;background:#fff;color:#17212B}
+</style>
+</head>
+<body>
+<div class="app">
+<header class="top">
+<strong style="font-size: 16px">[Product]</strong>
+<nav class="row" aria-label="Main" style="gap: 4px 24px; flex-grow: 1"><a href="01-test-library.html">Tests</a><a href="02-components-pages.html">Components</a><a class="on" href="04-test-data.html">Test data</a><a href="05-import-export.html">Import and export</a></nav>
+<span style="font-size: 14px; color: #D3DCE5">Project: Example Shop</span>
+</header>
+<main class="page">
+<div><h1>Test data</h1><p class="mut" style="margin-top: 6px">Values that tests refer to by name, so one test suits every environment.</p></div>
+<section style="display: flex; flex-direction: column; gap: 12px"><div class="row sp"><h2>Variables by environment</h2><div class="row"><button class="btn" type="button">Add environment</button><button class="btn pri" type="button">Add variable</button></div></div>
+<div class="card" style="overflow-x: auto"><table class="t" style="min-width: 860px"><thead><tr><th scope="col" style="width: 20%">Name</th><th scope="col" style="width: 33%">Staging</th><th scope="col" style="width: 30%">Production</th><th scope="col" style="width: 17%">Used in</th></tr></thead><tbody><tr><th scope="row"><span class="mono">base_url</span></th><td>https://staging.shop.example.com</td><td>https://shop.example.com</td><td>35 tests</td></tr><tr><th scope="row"><span class="mono">guest_email</span></th><td>guest@example.com</td><td>Same as Staging</td><td>7 tests</td></tr><tr><th scope="row"><span class="mono">customer_email</span></th><td>customer@example.com</td><td>Same as Staging</td><td>6 tests</td></tr><tr><th scope="row"><span class="mono">customer_password</span></th><td>example-only-1</td><td><span class="fail">✕ Missing value</span></td><td>6 tests</td></tr><tr><th scope="row"><span class="mono">new_account</span></th><td>Generated: email and password</td><td>Same as Staging</td><td>2 tests</td></tr><tr><th scope="row"><span class="mono">discount_code</span></th><td>TEST10</td><td><span class="fail">✕ Missing value</span></td><td>2 tests</td></tr><tr><th scope="row"><span class="mono">order_reference</span></th><td>Random text, 8 characters</td><td>Same as Staging</td><td>4 tests</td></tr></tbody></table></div>
+<p class="mut">Exports as <span class="mono">environments.json</span>. Values are stored as plain text, so use test accounts only. Generated values are new each time a test runs.</p></section>
+<section style="display: flex; flex-direction: column; gap: 12px"><div class="row sp"><h2>Data tables</h2><button class="btn" type="button">Upload CSV</button></div>
+<div class="card" style="overflow-x: auto"><table class="t" style="min-width: 860px"><thead><tr><th scope="col" style="width: 34%">Table</th><th scope="col" style="width: 36%">Columns</th><th scope="col" style="width: 13%">Rows</th><th scope="col" style="width: 17%">Used in</th></tr></thead><tbody><tr><th scope="row"><a href="#t1">Delivery addresses</a></th><td>country, postcode, expected_message</td><td>24</td><td>2 tests</td></tr><tr><th scope="row"><a href="#t2">Search terms</a></th><td>term, expected_product</td><td>40</td><td>3 tests</td></tr></tbody></table></div><p class="mut">Exports as CSV files. pytest runs the test once for each row.</p></section>
+</main>
+</div>
+</body>
+</html>

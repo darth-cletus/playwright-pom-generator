@@ -1,0 +1,110 @@
+[
+  {
+    "id": "C01",
+    "name": "Extension entry and toolbar",
+    "paths": "manifest.json; build.mjs; src/background/index.ts",
+    "interface": "React side panel, content bundle, sidePanel/Open",
+    "state": "Memory only; background configures panel action",
+    "limitation": "Toolbar/permission prompting lacks native acceptance",
+    "tests": "inspector.browser.ts unpacked startup"
+  },
+  {
+    "id": "C02",
+    "name": "Application shell and scan coordination",
+    "paths": "src/sidepanel/index.tsx:27–360; frames.ts",
+    "interface": "openPage, scanAuthorizedFrames, locator settings",
+    "state": "App owns selected document, live scan and permission requests; locatorSettings in local storage",
+    "limitation": "Top-level coordination and many independent controls",
+    "tests": "Cross-origin frame and scope tests"
+  },
+  {
+    "id": "C03",
+    "name": "DOM and locators",
+    "paths": "src/content/elements.ts; candidates.ts; validation.ts; src/core/locator.ts",
+    "interface": "ElementCollection, generateCandidates, selectedCandidate, structured locators",
+    "state": "Content document state; exported PageModel strips transient identities in review path",
+    "limitation": "Browser semantic approximation differs from Playwright; structural match is weak evidence across revisions",
+    "tests": "locators.browser.ts; locator unit suites"
+  },
+  {
+    "id": "C04",
+    "name": "Inspection and lifecycle",
+    "paths": "src/content/inspector.ts; lifecycle.ts; live-discovery.ts; highlight.ts; src/sidepanel/live.ts",
+    "interface": "Document ports, revisions, observation batches and overlays",
+    "state": "Per-document lifetime, bounded observers and evidence invalidation",
+    "limitation": "Document replacement, frame authorization and stale-node races",
+    "tests": "Dynamic, stale and reload scenarios"
+  },
+  {
+    "id": "C05",
+    "name": "Components and source review",
+    "paths": "src/core/components.ts; src/sidepanel/components.tsx; review.tsx; src/core/review.ts",
+    "interface": "Component graph, readPageModel, static source analysis and reviewed diff",
+    "state": "Page model and transient proposals; no autonomous file modification",
+    "limitation": "Project workflows address page elements; component and source review surfaces disconnected from project authoring",
+    "tests": "Component package and source tests"
+  },
+  {
+    "id": "C06",
+    "name": "Recording coordinator and capture",
+    "paths": "src/sidepanel/workflow.tsx:14–414; src/content/recorder.ts; src/content/index.ts",
+    "interface": "useWorkflow, Recorder, RecordingCommand/Event, tab leases",
+    "state": "Panel owns project/tab/port scope; local legacy draft and session checkpoint per window",
+    "limitation": "No durable test identity; cross-origin/nested popups and browser-restart recovery unsupported",
+    "tests": "inspector.browser.ts:130,222,275,877,973,1058"
+  },
+  {
+    "id": "C07",
+    "name": "Catalog and library",
+    "paths": "src/sidepanel/projects.tsx:20–128; src/core/project.ts:29–354",
+    "interface": "Projects.change, readLibrary/readProject, readPageModel, affectedTests",
+    "state": "Local pom.projects.v1, validation, Web Lock and revision check; storage event subscription",
+    "limitation": "Whole catalog rewrite, status scoped to panel, backup remaps project ID",
+    "tests": "project.test.ts; inspector.browser.ts:130,327"
+  },
+  {
+    "id": "C08",
+    "name": "Test authoring and documents",
+    "paths": "src/sidepanel/projects.tsx:386–509; pytest.tsx; document-profile.tsx; cross-document.tsx; src/core/pytest.ts",
+    "interface": "SavedTest and datasets; second suite draft; readTestSuite, document profile readers",
+    "state": "Project catalog versus separate local suite draft; temporary edits and previews",
+    "limitation": "Document controls target separate draft; project advanced configuration is JSON",
+    "tests": "pytest-generation.test.ts; inspector.browser.ts:327,526; parser/generation regressions"
+  },
+  {
+    "id": "C09",
+    "name": "Python and ZIP generation",
+    "paths": "src/core/python.ts; pytest.ts; python-package.ts; generation-profile.ts; src/sidepanel/generation.tsx",
+    "interface": "generate, generatePytest, resolveGeneration, approved paths and manifest",
+    "state": "Inputs are resolved snapshots; generated ZIP/report output is portable",
+    "limitation": "Per-case workflow modules; project conflict comparison not integrated; profile contexts differ",
+    "tests": "Generated sync/async/fixture, ZIP, source and document tests"
+  },
+  {
+    "id": "C10",
+    "name": "Companion and execution",
+    "paths": "src/sidepanel/runtime-client.ts; runtime.tsx; companion/src/pom_validator/{cli,service,browser,contracts,source,validation}.py",
+    "interface": "Token-bearing HTTP, exact extension origin, bounded locator contracts, CDP and static source",
+    "state": "Companion process/session and transient runtime evidence; pytest runs in user's Python environment",
+    "limitation": "No project executor. Framework discovery and controlled local execution are separate",
+    "tests": "companion/tests; CDP browser scenario"
+  },
+  {
+    "id": "C11",
+    "name": "Retired execution history",
+    "paths": "execution-history-capability-inventory.md",
+    "interface": "External pytest JUnit XML",
+    "state": "Retired in F.1. Legacy IndexedDB is left untouched.",
+    "limitation": "Execution environments own results and artifacts",
+    "tests": "tests/browser/inspector.browser.ts"
+  },
+  {
+    "id": "C12",
+    "name": "CI and release",
+    "paths": "package.json; companion/pyproject.toml; .github/workflows/{tests,release-candidate}.yml; scripts/release.py",
+    "interface": "Production build, unit/browser/Python, prepare and verify",
+    "state": "Build output ignored; clean commit-bound ZIP, wheel/sdist, SBOM, notices and checksums",
+    "limitation": "Hosted and installed-browser evidence distinct from local unpacked harness",
+    "tests": "Baseline and release readiness"
+  }
+]

@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Test editor</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0;background:#F4F6F8}
+a{color:#1B57B0}a:hover{color:#123F82}
+.app{font-family:'IBM Plex Sans',sans-serif;font-size:15px;line-height:1.45;color:#17212B;background:#F4F6F8;min-height:100vh}
+.app *{box-sizing:border-box}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 28px;padding:10px 32px;background:#17212B;color:#fff}
+.top a{color:#D3DCE5;text-decoration:none;padding:10px 0}.top a.on{color:#fff;font-weight:600;box-shadow:inset 0 -2px #fff}
+.page{max-width:1240px;margin:0 auto;padding:28px 32px 40px;display:flex;flex-direction:column;gap:24px}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.sp{justify-content:space-between}
+.card{background:#fff;border:1px solid #D5DCE3;border-radius:8px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:6px;border:1px solid #9BA8B5;background:#fff;color:#17212B;font:500 15px 'IBM Plex Sans',sans-serif;text-decoration:none;cursor:pointer}
+.btn.pri{background:#1B57B0;border-color:#1B57B0;color:#fff}
+h1{margin:0;font-size:28px;line-height:1.2;font-weight:600}h2{margin:0;font-size:18px;font-weight:600}p{margin:0}
+.mut{color:#536170;font-size:14px}.mono{font-family:'IBM Plex Mono',monospace;font-size:13px}
+.fail{color:#A6300F;font-weight:600}.pass{color:#0B6650;font-weight:600}.rev{color:#7A5200;font-weight:600}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip}
+.t th,.t td{text-align:left;padding:14px 20px;border-bottom:1px solid #E3E8ED;font-weight:400}.t thead th{color:#536170;font-size:13px;font-weight:500}.t tbody th{font-weight:600}.t tbody tr:last-child>*{border-bottom:0}
+.shop{background:#fff;border:1px solid #C9D2DB;border-radius:6px;overflow:hidden;font-size:14px}.shop .bar{display:flex;justify-content:space-between;padding:10px 16px;border-bottom:1px solid #E3E8ED;font-weight:600}.fld{border:1px solid #9BA8B5;border-radius:4px;padding:8px 10px;color:#536170}.lbl{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:500}.in{min-height:44px;width:100%;border:1px solid #9BA8B5;border-radius:6px;padding:0 12px;font:400 15px "IBM Plex Sans",sans-serif;background:#fff;color:#17212B}
+.sb{display:flex;gap:12px;width:100%;text-align:left;padding:12px 8px;border:0;border-radius:6px;background:none;color:#17212B;font:400 15px "IBM Plex Sans",sans-serif;cursor:pointer}.sb b{color:#536170;font-weight:500;min-width:14px}.sb.cur{background:#DCE8F7}
+.code{margin:0;padding:18px 20px;background:#17212B;color:#EDF2F7;border-radius:6px;overflow-x:auto;font-family:"IBM Plex Mono",monospace;font-size:13px;line-height:1.6;white-space:pre}
+</style>
+</head>
+<body>
+<div class="app">
+<header class="top">
+<strong style="font-size: 16px">[Product]</strong>
+<nav class="row" aria-label="Main" style="gap: 4px 24px; flex-grow: 1"><a class="on" href="01-test-library.html">Tests</a><a href="02-components-pages.html">Components</a><a href="04-test-data.html">Test data</a><a href="05-import-export.html">Import and export</a></nav>
+<span style="font-size: 14px; color: #D3DCE5">Project: Example Shop</span>
+</header>
+<main class="page">
+<div class="row sp"><div><p class="mut">Checkout suite, version 5, draft</p><h1 style="margin-top: 2px">Guest checkout</h1></div><div class="row"><span class="mut">Saved</span><a class="btn" href="09-version-history.html">History</a><button class="btn" type="button">Duplicate</button><a class="btn pri" href="01-test-library.html">Mark as ready</a></div></div>
+<div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
+<section class="card" style="flex: 1 1 330px; padding: 16px"><h2 style="padding: 4px 8px 10px">5 steps</h2><ol style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px"><li><button type="button" class="sb"><b>1</b><span><strong>Flow</strong> Add item to cart <span class="mut">(3 steps)</span></span></button></li><li><button type="button" class="sb"><b>2</b><span><strong>Click</strong> Home page › Cart link</span></button></li><li><button type="button" class="sb"><b>3</b><span><strong>Type</strong> <span class="mono">guest_email</span> into Cart page › Email</span></button></li><li><button type="button" class="sb cur"><b>4</b><span><strong>Click</strong> Cart page › Place order</span></button></li><li><button type="button" class="sb"><b>5</b><span><strong>Check</strong> address contains /thank-you</span></button></li></ol><div class="row" style="margin-top: 14px"><button class="btn" type="button">Add step</button><a class="btn" href="03-components-flows.html">Add flow</a><a class="btn" href="07-recorder.html">Record more</a></div>
+<div style="margin-top: 20px; padding: 16px 8px 0; border-top: 1px solid #E3E8ED; display: flex; flex-direction: column; gap: 14px"><h2 style="font-size: 16px">Details</h2><label class="lbl">Tags<input class="in" value="critical"></label></div></section>
+<section class="card" style="flex: 2 1 400px; padding: 24px; display: flex; flex-direction: column; gap: 18px"><div class="row sp"><h2>Step 4: click “Place order”</h2></div>
+<label class="lbl">Action<select class="in"><option>Click</option><option>Type or select</option><option>Check</option><option>Go to page</option><option>Wait</option><option>Upload file</option><option>Run JavaScript</option><option>Python code</option></select></label>
+<div class="lbl"><span>Element</span><div class="row sp"><strong style="font-size: 16px"><a href="02-components-pages.html">Cart page</a> › Place order button</strong></div><span class="mut" style="font-weight: 400">Shared by 4 tests. Changing it updates all of them.</span><div class="fld row sp" style="color: #17212B"><span>1. Button named “Place order”</span><span class="pass">✓ 1 match</span></div><div class="fld row sp" style="color: #17212B"><span>2. <span class="mono">[data-test=submit-order]</span></span><span class="pass">✓ 1 match</span></div><div class="row"><button class="btn" type="button">Change shared element</button><button class="btn" type="button">Use another element</button></div></div>
+<div class="lbl"><div class="row sp"><span>Only run steps 4 and 5 if</span><button type="button" style="border: 0; background: none; color: #1B57B0; font: 500 14px 'IBM Plex Sans', sans-serif; min-height: 44px; cursor: pointer; text-decoration: underline">Use Python</button></div>
+<div style="display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, .8fr) minmax(0, 1.2fr); gap: 8px"><select class="in" aria-label="Subject"><option>Environment</option><option>Element</option><option>Variable</option></select><select class="in" aria-label="Comparison"><option>is not</option><option>is</option></select><select class="in" aria-label="Value"><option>Production</option><option>Staging</option></select></div>
+</div>
+<label class="lbl">Note<input class="in" value="Submits a test order, so never use on Production"></label>
+<div class="row"><button class="btn" type="button">Duplicate step</button><button class="btn" type="button">Save as flow</button><button class="btn" type="button">Delete step</button></div></section>
+<section style="flex: 1 1 320px; display: flex; flex-direction: column; gap: 10px"><h2>Page at step 4</h2><div class="shop"><div class="bar"><span>Example Shop</span><span>Cart (1)</span></div><div style="padding: 16px; display: flex; flex-direction: column; gap: 12px"><strong style="font-size: 17px">Checkout</strong><div class="row sp"><span>Cup planter</span><span>$18.00</span></div><div class="fld">guest@example.com</div><div style="padding: 10px; border-radius: 4px; background: #2F3B47; color: #fff; text-align: center; outline: 3px solid #1B57B0; outline-offset: 3px">Place order</div></div></div><p class="mut">Saved when this step was recorded. Matches are counted on this copy of the page.</p><h2 style="margin-top: 14px">Python for step 4</h2><pre class="code" tabindex="0" style="padding: 14px; font-size: 12px"># Submits a test order, so never use on Production
+if env_name != "production":
+    cart.place_order_button.click()</pre><p class="mut">Updates as you edit. <a href="05-import-export.html">See the whole file</a></p></section>
+</div></main>
+</div>
+</body>
+</html>

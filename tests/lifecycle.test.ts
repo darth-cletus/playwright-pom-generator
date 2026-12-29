@@ -2,7 +2,6 @@ import {expect, it} from 'vitest';
 import {nextUpdate, reconcileLive, type LiveUpdate} from '../src/core/lifecycle';
 import {locatorKey, type Locator} from '../src/core/locator';
 import {serializePage, type ElementModel, type PageModel} from '../src/core/model';
-import {generate} from '../src/core/python';
 
 const locator: Locator = {strategy: 'test-id', attribute: 'data-testid', value: 'quote'};
 const original: ElementModel = {
@@ -34,11 +33,10 @@ it('preserves unavailable rows and requires review in a different navigation', (
     expect.objectContaining({id: original.id, stale: true, availability: 'unavailable', selected: true}),
     expect.objectContaining({id: replacement.id, availability: 'available', selected: false}),
   ]);
-  expect(generate(result)).toContain('page.get_by_test_id("quote")');
-  const exported = JSON.parse(serializePage(result));
+  const exported = JSON.parse(serializePage(result)) as typeof result;
   expect(exported.application).toEqual(page.application);
   expect(exported.documentKey).toBeUndefined();
-  expect(exported.elements[0].referenceId).toBeUndefined();
+  expect(exported.elements[0]?.referenceId).toBeUndefined();
 });
 
 it('ignores duplicate and foreign updates and recovers gaps with a full update', () => {

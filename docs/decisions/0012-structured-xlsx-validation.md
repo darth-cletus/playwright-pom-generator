@@ -1,0 +1,11 @@
+# Structured XLSX validation
+
+Use openpyxl 3.1.5 for workbook structure and native cell types. Read-only mode preserves bounded streaming for selected coordinates. A second read-only workbook view is opened only for cached formula results. Ordinary workbook loading exposes more metadata including native tables and layout, but increases resource use. The current scope uses explicit A1 ranges. Cache values are recorded by the originating spreadsheet tool and may be absent or stale. This implementation performs no recalculation. [openpyxl reading options](https://openpyxl.readthedocs.io/en/3.1/tutorial.html) [Read-only mode](https://openpyxl.readthedocs.io/en/stable/optimized.html)
+
+Openpyxl and its et-xmlfile dependency are MIT-licensed. Defusedxml uses PSF-2.0 and preflights XML with DTDs, entities and external references disabled. Generated workbook projects install pinned dependencies. The extension bundles the source of its own helper modules and the companion runtime dependency set remains as before. [openpyxl](https://pypi.org/project/openpyxl/3.1.5/) [et-xmlfile](https://pypi.org/project/et-xmlfile/2.0.0/) [defusedxml](https://pypi.org/project/defusedxml/0.7.1/)
+
+Extract the format-neutral worker transport, text and numeric normalization, and assertion comparison from the PDF implementation into `document_validation.py`. Each format has a distinct declarative profile and adapter. The same terminal-download operation and document profile editor serve either format. XLSX keeps sheet and cell coordinates internally, reports a configured rule and row where available, and suppresses workbook values.
+
+Preflight the ZIP in memory before calling openpyxl. Reject path traversal, duplicates, external links, macro or embedded parts, invalid XML, and excessive uncompressed size or layout. Apply the existing isolated interpreter, eight-second timeout and Linux memory bound. This worker retains the user's process privileges and provides no general OS sandbox. [ZIP resource considerations](https://docs.python.org/3/library/zipfile.html#resources-limitations)
+
+POM-011C can reuse the shared normalizers and the workbook record coordinates. It will need a versioned record exchange contract and corresponding PDF keys. Ordinary summaries contain counts and safe diagnostics, so result history cannot reconstruct document values from them.

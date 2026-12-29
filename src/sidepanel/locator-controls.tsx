@@ -1,7 +1,8 @@
+import {handleAsync} from './handle-async';
+import {messageOf} from './messages';
 import {useId, useState} from 'react';
 import {parseSettings, recommendedCandidate, selectedCandidate, type Candidate, type LocatorSettings} from '../core/locator';
 import type {ElementModel} from '../core/model';
-import {pythonLocator} from '../core/python';
 import {currentEvidence, runtimeRejects} from '../core/runtime';
 
 export function Settings({settings, onSave}: {settings: LocatorSettings; onSave: (settings: LocatorSettings) => Promise<void>}) {
@@ -10,15 +11,15 @@ export function Settings({settings, onSave}: {settings: LocatorSettings; onSave:
   const [status, setStatus] = useState('');
   return <details>
     <summary>Locator settings</summary>
-    <form onSubmit={async event => {
+    <form onSubmit={handleAsync(async event => {
       event.preventDefault();
       try {
         await onSave(parseSettings(attributes, playwright));
         setStatus('Settings saved. Scan again to apply them.');
       } catch (error) {
-        setStatus(error instanceof Error ? error.message : String(error));
+        setStatus(messageOf(error));
       }
-    }}>
+    })}>
       <label>Recognized test ID attributes in priority order
         <input type="text" value={attributes} onChange={event => setAttributes(event.target.value)}/>
       </label>
@@ -69,7 +70,6 @@ export function LocatorControls({element, onChoice, onValidate}: {
     </div>}
     {!recommended && <small>No unique locator. Inspect a more specific target or add a stable test ID.</small>}
     {active && <>
-      <small><code>{pythonLocator(active.locator)}</code></small>
       <small>{active.locator.strategy} · {active.score}/100 · {validationStatuses[active.validation.status]}
         {' · '}{active.validation.count ?? 'Unknown'} matches · {validationMethods[active.validation.method]}</small>
       {active.priorCount !== undefined && <small>Previously matched {active.priorCount}.</small>}

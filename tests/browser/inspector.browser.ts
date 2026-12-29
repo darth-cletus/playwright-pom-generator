@@ -1,14 +1,19 @@
-import {spawn, spawnSync} from 'node:child_process';
-import {randomBytes} from 'node:crypto';
-import {cp, mkdir, mkdtemp, readFile, rm, writeFile} from 'node:fs/promises';
+// The side panel's element finder in the unpacked extension: scanning, the inspector, live discovery,
+// browsing contexts and the page overlay.
+import {required} from '../../src/core/required';
+import {cp, mkdtemp, readFile, rm, writeFile} from 'node:fs/promises';
 import {createServer, type Server} from 'node:http';
 import {tmpdir} from 'node:os';
 import {dirname, join, resolve} from 'node:path';
-import {fileURLToPath} from 'node:url';
 import {chromium, type BrowserContext, type Page} from 'playwright';
 import {afterAll, beforeAll, beforeEach, expect, it} from 'vitest';
-import type {PageModel} from '../../src/core/model';
 import {defaultSettings} from '../../src/core/locator';
+
+declare global {
+  interface Window {
+    dynamicFixture: Record<'replace' | 'delayed' | 'navigate' | 'replaceRoute' | 'rename' | 'recycle' | 'showDialog' | 'hideDialog' | 'duplicate', () => void>;
+  }
+}
 
 let context: BrowserContext;
 let server: Server;
@@ -19,11 +24,14 @@ let extensionUrl: string;
 let fixtureUrl: string;
 let debugPort: number;
 const panelButton = (name: string) => panel.getByRole('button', {name, exact: true});
-const clickPanel = (name: string) => panelButton(name).evaluate((element: HTMLButtonElement) => element.click());
+async function clickPanel(name: string) {
+  await panelButton(name).evaluate((element: HTMLButtonElement) => element.click());
+}
 const section = () => panel.getByRole('region', {name: 'Element inspector'});
 const target = () => section().locator('article strong');
-const field = () => panel.getByRole('textbox', {name: 'Python element name'});
-const python = process.env.POM_PYTHON ?? (process.platform === 'win32' ? 'py' : 'python3');
+/** The found elements, one article each, named by the element's label. */
+const rows = () => panel.locator('section[aria-label="Find elements"] > article');
+const row = (name: string) => rows().filter({has: panel.locator(`strong:text-is(${JSON.stringify(name)})`)});
 
 async function freePort() {
   const listener = createServer();
@@ -42,9 +50,30 @@ beforeAll(async () => {
   const scoped = await readFile(new URL('../../fixtures/contexts.html', import.meta.url));
   const nested = await readFile(new URL('../../fixtures/context-frame.html', import.meta.url));
   const workflow = await readFile(new URL('../../fixtures/workflow.html', import.meta.url));
+  const productSearch = await readFile(new URL('../../fixtures/product-search.html', import.meta.url));
+  const productResults = await readFile(new URL('../../fixtures/product-results.html', import.meta.url));
   server = createServer((request, response) => {
     response.setHeader('Content-Type', 'text/html; charset=utf-8');
-    response.end(request.url === '/workflow' ? workflow : request.url === '/login' ? login : request.url?.startsWith('/components') ? components :
+    if (request.url?.startsWith('/record-spa')) {
+      response.end(`<button id="open">Open record</button><button id="details" hidden>Review record</button>
+        <script>
+          document.querySelector('#open').onclick = () => {
+            history.pushState(null, '', '/record-spa/details?private=fixture');
+            document.querySelector('#details').hidden = false;
+          };
+        </script>`);
+      return;
+    }
+    if (request.url === '/record-opener') {
+      response.end(`<button onclick="window.open('/record-popup')">Open details</button><button>Back in opener</button>`);
+      return;
+    }
+    if (request.url === '/record-popup') {
+      response.end('<button>Review details</button>');
+      return;
+    }
+    response.end(request.url?.startsWith('/product-search') ? productSearch : request.url?.startsWith('/product-results') ? productResults :
+      request.url === '/workflow' ? workflow : request.url === '/login' ? login : request.url?.startsWith('/components') ? components :
       request.url?.startsWith('/dynamic') ? dynamic :
       request.url?.startsWith('/contexts') ? scoped :
       request.url?.startsWith('/context-') ? nested : fixture);
@@ -57,22 +86,27 @@ beforeAll(async () => {
   const extension = join(temp, 'extension');
   await cp(resolve(process.env.POM_EXTENSION_DIR ?? 'dist'), extension, {recursive: true});
   const manifestPath = join(extension, 'manifest.json');
-  const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
+  const manifest = JSON.parse(await readFile(manifestPath, 'utf8')) as {host_permissions: string[]; permissions: string[]; optional_permissions: string[]};
   // The extension is loaded normally. Pregrant only the loopback fixture host
   // because browser permission prompts are outside Playwright's page APIs.
   manifest.host_permissions = ['http://127.0.0.1/*', 'http://localhost/*'];
   manifest.permissions.push('webNavigation');
   manifest.optional_permissions = manifest.optional_permissions.filter((permission: string) => permission !== 'webNavigation');
   await writeFile(manifestPath, JSON.stringify(manifest));
+  await launchExtension();
+});
+
+async function launchExtension(profile = 'profile') {
+  const extension = join(temp, 'extension');
   debugPort = await freePort();
-  context = await chromium.launchPersistentContext(join(temp, 'profile'), {
+  context = await chromium.launchPersistentContext(join(temp, profile), {
     channel: 'chromium', headless: true, viewport: {width: 1050, height: 760},
     args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`,
       `--remote-debugging-port=${debugPort}`],
   });
   const worker = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker');
   extensionUrl = worker.url().replace(/\/background\.js$/, '/sidepanel.html');
-});
+}
 
 beforeEach(async () => {
   const old = context.pages();
@@ -99,55 +133,31 @@ async function start() {
   await expect.poll(() => section().getByRole('status').textContent()).toContain('Inspector active');
 }
 
-it('preserves live edits across replacement, navigation and a pause', async () => {
+it('keeps found elements across replacement, navigation and a pause in live discovery', async () => {
   await app.goto(fixtureUrl + '/dynamic');
   await clickPanel('Enable live discovery');
   const live = panel.getByRole('region', {name: 'Live discovery'});
   const status = live.getByRole('status');
-  const row = (name: string) => panel.locator('article').filter({has: panel.getByRole('checkbox', {name, exact: true})});
   await expect.poll(() => status.textContent()).toContain('/dynamic');
   const dental = row('Dental plans');
-  await dental.getByRole('textbox', {name: 'Python element name'}).fill('dental_action');
-  await dental.getByRole('checkbox').check();
-  await app.evaluate(() => (window as any).dynamicFixture.replace());
+  await expect.poll(() => dental.count()).toBe(1);
+  await app.evaluate(() => window.dynamicFixture.replace());
   await expect.poll(() => row('Vision plans').textContent()).toContain('Unavailable in the current application state');
-  expect(await dental.getByRole('textbox', {name: 'Python element name'}).inputValue()).toBe('dental_action');
-  expect(await dental.getByRole('checkbox').isChecked()).toBe(true);
   expect(await dental.getByRole('button', {name: 'Highlight'}).isEnabled()).toBe(true);
-  const generated = await download('Export Python');
-  const execution = spawnSync(python, ['-c', [
-    'import sys',
-    'from pathlib import Path',
-    'from playwright.sync_api import sync_playwright',
-    'namespace = {}',
-    'exec(sys.stdin.buffer.read().decode("utf-8"), namespace)',
-    'with sync_playwright() as playwright:',
-    '    browser = playwright.chromium.launch()',
-    '    page = browser.new_page()',
-    '    page.set_content(Path(sys.argv[1]).read_text(encoding="utf-8"))',
-    '    plans = namespace["GeneratedPage"](page)',
-    '    page.evaluate("dynamicFixture.replace()")',
-    '    plans.dental_action.click()',
-    '    assert page.locator("#choice").text_content() == "Dental selected"',
-    '    browser.close()',
-  ].join('\n'), fileURLToPath(new URL('../../fixtures/dynamic.html', import.meta.url))],
-    {input: generated, encoding: 'utf8', timeout: 10_000});
-  expect(execution.status, execution.error?.message ?? execution.stderr).toBe(0);
   await clickPanel('Pause live discovery');
-  await app.evaluate(() => (window as any).dynamicFixture.delayed());
+  await app.evaluate(() => window.dynamicFixture.delayed());
   await app.getByRole('button', {name: 'Request quote'}).waitFor();
   expect(await row('Request quote').count()).toBe(0);
   await clickPanel('Resume live discovery');
   await expect.poll(() => row('Request quote').count()).toBe(1);
-  await app.evaluate(() => (window as any).dynamicFixture.navigate());
+  await app.evaluate(() => window.dynamicFixture.navigate());
   await expect.poll(() => status.textContent()).toContain('/dynamic/quote');
-  await app.evaluate(() => (window as any).dynamicFixture.replaceRoute());
+  await app.evaluate(() => window.dynamicFixture.replaceRoute());
   await expect.poll(() => status.textContent()).toContain('/dynamic/confirm');
   await app.evaluate(() => history.back());
   await expect.poll(() => status.textContent()).toMatch(/live · \/dynamic ·/);
   await app.evaluate(() => history.forward());
   await expect.poll(() => status.textContent()).toContain('/dynamic/confirm');
-  expect(await dental.getByRole('textbox', {name: 'Python element name'}).inputValue()).toBe('dental_action');
   const fullScans = async () => Number((await live.locator('details > p').first().textContent())?.match(/(\d+) full scans/)?.[1]);
   const beforeSamePath = await fullScans();
   await app.evaluate(() => history.pushState({}, '', '?state=quote'));
@@ -158,32 +168,26 @@ it('preserves live edits across replacement, navigation and a pause', async () =
   await app.reload();
   await expect.poll(() => dental.count()).toBe(2);
   await expect.poll(() => status.textContent()).toContain('live · /dynamic/confirm');
-  await expect.poll(() => dental.getByRole('textbox').evaluateAll(inputs => inputs.map(input => (input as HTMLInputElement).value)))
-    .toContain('dental_action');
 }, 15_000);
 
-it('refreshes external labels and ambiguity and rejects recycled DOM identity', async () => {
+it('refreshes external labels and rejects recycled DOM identity', async () => {
   await app.goto(fixtureUrl + '/dynamic');
   await clickPanel('Enable live discovery');
-  const row = (name: string) => panel.locator('article').filter({has: panel.getByRole('checkbox', {name, exact: true})});
-  await row('Customer 0').getByRole('checkbox').check();
+  await expect.poll(() => row('Customer 0').count()).toBe(1);
   await app.evaluate(() => {
-    (window as any).dynamicFixture.rename();
-    (window as any).dynamicFixture.recycle();
-    (window as any).dynamicFixture.showDialog();
+    window.dynamicFixture.rename();
+    window.dynamicFixture.recycle();
+    window.dynamicFixture.showDialog();
   });
   await expect.poll(() => row('Compare specialty plans').count()).toBe(1);
   await expect.poll(() => row('Customer 0').textContent()).toContain('Unavailable in the current application state');
-  expect(await row('Customer 20').getByRole('checkbox').isChecked()).toBe(false);
-  await row('Close details').getByRole('checkbox').check();
-  await row('Compare specialty plans').getByRole('checkbox').check();
+  expect(await row('Customer 20').textContent()).not.toContain('Unavailable');
+  await expect.poll(() => row('Close details').count()).toBe(1);
   await app.evaluate(() => {
-    (window as any).dynamicFixture.hideDialog();
-    (window as any).dynamicFixture.duplicate();
+    window.dynamicFixture.hideDialog();
+    window.dynamicFixture.duplicate();
   });
   await expect.poll(() => row('Close details').textContent()).toContain('Unavailable in the current application state');
-  await expect.poll(() => row('Compare specialty plans').locator('option').allTextContents())
-    .toEqual(expect.arrayContaining([expect.stringMatching(/data-testid.*Ambiguous/i)]));
 }, 15_000);
 
 it('compares incremental and full discovery on dynamic workloads', async () => {
@@ -200,6 +204,7 @@ it('compares incremental and full discovery on dynamic workloads', async () => {
     await clickPanel('Enable live discovery');
     const live = panel.getByRole('region', {name: 'Live discovery'});
     await expect.poll(() => live.getByRole('status').textContent()).toContain('live');
+    await live.getByText('Live discovery details').waitFor();
     if (!(await live.locator('details').getAttribute('open'))) {
       await live.getByText('Live discovery details').evaluate((element: HTMLElement) => element.click());
     }
@@ -210,16 +215,15 @@ it('compares incremental and full discovery on dynamic workloads', async () => {
       button.textContent = label;
       document.querySelector('#portal')!.append(button);
     }, name);
-    await expect.poll(() => panel.getByRole('checkbox', {name, exact: true}).count(), {timeout: 10_000}).toBe(1);
+    await expect.poll(() => row(name).count(), {timeout: 10_000}).toBe(1);
     const incrementalMs = Math.round(performance.now() - start);
-    const selectors = () => panel.locator('article select').evaluateAll(elements =>
-      elements.map(element => Array.from((element as HTMLSelectElement).options, option => option.text)));
-    const incremental = await selectors();
+    const labels = () => rows().locator('strong').allTextContents();
+    const incremental = await labels();
     const fullStart = performance.now();
     await clickPanel('Full rescan');
     await expect.poll(() => live.getByText(/2 full scans/).count(), {timeout: 10_000}).toBe(1);
     const fullMs = Math.round(performance.now() - fullStart);
-    expect(await selectors()).toEqual(incremental);
+    expect(await labels()).toEqual(incremental);
     timings.push({size, incrementalMs, fullMs});
     if (size === 50_000) {
       const burstStarted = performance.now();
@@ -230,7 +234,7 @@ it('compares incremental and full discovery on dynamic workloads', async () => {
         button.textContent = 'After mutation burst';
         portal.append(button);
       });
-      await expect.poll(() => panel.getByRole('checkbox', {name: 'After mutation burst'}).count()).toBe(1);
+      await expect.poll(() => row('After mutation burst').count()).toBe(1);
       await expect.poll(() => live.getByText(/256 mutation records.*3 full scans/).count()).toBe(1);
       timings.push({mutationRecords: 1000, settlementMs: Math.round(performance.now() - burstStarted)});
     }
@@ -239,292 +243,7 @@ it('compares incremental and full discovery on dynamic workloads', async () => {
   console.info('Dynamic DOM benchmark (panel settlement)', JSON.stringify(timings));
 }, 45_000);
 
-it('updates rendered component membership, reordering and duplicate keys', async () => {
-  await app.goto(fixtureUrl + '/components');
-  await clickPanel('Enable live discovery');
-  const live = panel.getByRole('region', {name: 'Live discovery'});
-  await panel.getByText('Reusable components (0)', {exact: true}).click();
-  await clickPanel('Discover components');
-  const suggestion = panel.locator('article').filter({hasText: 'Dental, Vision, Life'});
-  await suggestion.getByRole('button', {name: 'Accept component'}).click();
-  await live.getByText('Live discovery details').evaluate((element: HTMLElement) => element.click());
-  await expect.poll(() => live.getByText(/3 rendered/).count()).toBe(1);
-  await app.evaluate(() => {
-    const dental = document.querySelector('[data-testid=dental-card]')!;
-    dental.parentElement!.append(dental);
-  });
-  await expect.poll(() => live.getByText(/Reordered/).count()).toBe(1);
-  await app.evaluate(() => {
-    const dental = document.querySelector('[data-testid=dental-card]')!;
-    dental.after(dental.cloneNode(true));
-  });
-  await expect.poll(() => live.getByText(/4 rendered.*Duplicate keys/).count()).toBe(1);
-  if (process.env.POM_INSPECTOR_SCREENSHOTS) {
-    const output = process.env.POM_INSPECTOR_SCREENSHOTS;
-    await mkdir(output, {recursive: true});
-    await panel.screenshot({path: join(output, 'live-component-collection.png')});
-  }
-  await app.getByTestId('vision-card').evaluate(node => node.remove());
-  await expect.poll(() => live.getByText(/3 rendered/).count()).toBe(1);
-  await panel.getByText(/Article component.*definition/).evaluate((element: HTMLElement) => element.click());
-  await expect.poll(() => panel.getByText('Component instance unavailable in this application state.').count()).toBe(1);
-}, 20_000);
-
-async function download(name: string) {
-  const event = panel.waitForEvent('download');
-  await clickPanel(name);
-  const file = await (await event).path();
-  if (!file) throw Error('No exported file');
-  return readFile(file, 'utf8');
-}
-
-it('records trusted actions without reading values, and generates a reviewed workflow', async () => {
-  await app.goto(fixtureUrl + '/workflow');
-  await panel.getByText('Record workflow', {exact: true}).click();
-  await clickPanel('Start recording');
-  await expect.poll(() => panel.getByText('Workflow recording', {exact: true}).count()).toBe(1);
-  await app.getByLabel('Email').pressSequentially('private@example.test');
-  await app.getByLabel('Password').fill('private-fixture-password');
-  await app.getByLabel('Remember').check();
-  await app.getByRole('button', {name: 'Submit'}).dispatchEvent('click', {button: 0});
-  await clickPanel('Pause recording');
-  await expect.poll(() => panel.getByText('Workflow paused', {exact: true}).count()).toBe(1);
-  await app.getByRole('button', {name: 'Submit'}).click();
-  await clickPanel('Resume recording');
-  await expect.poll(() => panel.getByText('Workflow recording', {exact: true}).count()).toBe(1);
-  await app.getByRole('button', {name: 'Submit'}).click();
-  await clickPanel('Assert last target is visible');
-  await clickPanel('Stop recording');
-  await expect.poll(() => panel.getByText('Workflow stopped', {exact: true}).count()).toBe(1);
-  expect(await app.locator('output').textContent()).toBe('3');
-  expect(await app.locator('[data-pom-overlay]').count()).toBe(0);
-  await app.getByRole('button', {name: 'Submit'}).click();
-  expect(await app.locator('output').textContent()).toBe('4');
-  const json = await download('Export workflow JSON');
-  expect(json).not.toContain('private-');
-  expect(json).not.toContain('private@example.test');
-  expect(JSON.parse(json).steps.map((step: {action: string}) => step.action)).toEqual(['fill', 'fill', 'check', 'click', 'assert']);
-  for (let index = 1; index <= 5; index++) {
-    await panel.getByRole('checkbox', {name: `Approve recorded target for step ${index}`}).check();
-  }
-  await panel.getByRole('textbox', {name: 'Parameter for step 2'}).fill('password');
-  await clickPanel('Preview workflow Python');
-  const source = await panel.getByRole('textbox', {name: 'Workflow Python preview'}).inputValue();
-  expect(source).toContain('def recorded_flow(self, *, value_1: str, password: str)');
-  expect(source).toContain('self.step_2.fill(password)');
-  expect(source).not.toContain('private-fixture-password');
-  await panel.getByText('Generation profile', {exact: true}).click();
-  await panel.getByLabel('Active generation profile').selectOption('typed-async');
-  await clickPanel('Preview workflow Python');
-  const asyncSource = await panel.getByRole('textbox', {name: 'Workflow Python preview'}).inputValue();
-  expect(asyncSource).toContain('async def recorded_flow');
-  expect(asyncSource).toContain('await self.step_2.fill(password)');
-  await panel.getByText('Generate pytest suite', {exact: true}).click();
-  await clickPanel('Add reviewed workflow as test');
-  await clickPanel('Save test suite draft');
-  const suiteDraft = panel.getByRole('textbox', {name: 'Test suite JSON'});
-  await suiteDraft.fill('{}');
-  await clickPanel('Load test suite draft');
-  await expect.poll(() => suiteDraft.inputValue()).toContain('recorded_flow');
-  await clickPanel('Delete saved test suite draft');
-  await clickPanel('Preview pytest project');
-  const pytest = await panel.getByRole('textbox', {name: 'Pytest file preview'}).inputValue();
-  expect(pytest).toContain('def test_recorded_flow');
-  expect(pytest).toContain('POM_PASSWORD');
-  expect(pytest).not.toContain('private-fixture-password');
-  await panel.getByText('Generate pytest suite', {exact: true}).click();
-  const execution = spawnSync(python, ['-c', [
-    'import asyncio, json, sys',
-    'from playwright.async_api import async_playwright',
-    'from playwright.sync_api import sync_playwright',
-    'data = json.load(sys.stdin)',
-    'sync_namespace = {}',
-    'exec(compile(data["sync"], "<sync workflow>", "exec"), sync_namespace)',
-    'with sync_playwright() as playwright:',
-    '    browser = playwright.chromium.launch()',
-    '    page = browser.new_page()',
-    '    page.set_content(data["html"])',
-    '    sync_namespace["RecordedWorkflow"](page).recorded_flow(value_1="example@example.test", password="fixture-only")',
-    '    assert page.locator("output").text_content() == "1"',
-    '    browser.close()',
-    'namespace = {}',
-    'exec(compile(data["source"], "<workflow>", "exec"), namespace)',
-    'async def main():',
-    '    async with async_playwright() as playwright:',
-    '        browser = await playwright.chromium.launch()',
-    '        page = await browser.new_page()',
-    '        await page.set_content(data["html"])',
-    '        flow = namespace["RecordedWorkflow"](page)',
-    '        await flow.recorded_flow(value_1="example@example.test", password="fixture-only")',
-    '        assert await page.locator("output").text_content() == "1"',
-    '        assert await page.get_by_label("Remember").is_checked()',
-    '        await browser.close()',
-    'asyncio.run(main())',
-  ].join('\n')], {input: JSON.stringify({source: asyncSource, sync: source,
-    html: await readFile(new URL('../../fixtures/workflow.html', import.meta.url), 'utf8')}), encoding: 'utf8', timeout: 12_000});
-  expect(execution.status, execution.error?.message ?? execution.stderr).toBe(0);
-  await clickPanel('Scan active page');
-  await expect.poll(() => panel.getByRole('textbox', {name: 'Python source preview'}).inputValue()).toContain('class GeneratedPage');
-  await clickPanel('Add workflow method to scanned page');
-  await expect.poll(() => panel.getByRole('textbox', {name: 'Python source preview'}).inputValue()).toContain('async def recorded_flow');
-  if (process.env.POM_INSPECTOR_SCREENSHOTS) {
-    const output = process.env.POM_INSPECTOR_SCREENSHOTS;
-    await mkdir(output, {recursive: true});
-    await panel.screenshot({path: join(output, 'workflow-preview.png')});
-  }
-}, 30_000);
-
-it('records frame and shadow paths and retains same-document navigation as a scrubbed marker', async () => {
-  await app.goto(fixtureUrl + '/contexts');
-  const button = app.frameLocator('#billing').frameLocator('#nested').getByRole('button', {name: 'Confirm'});
-  await button.waitFor();
-  await panel.getByText('Record workflow', {exact: true}).click();
-  await clickPanel('Start recording');
-  await expect.poll(() => panel.getByText('Workflow recording', {exact: true}).count()).toBe(1);
-  await button.click();
-  await app.evaluate(() => history.pushState({}, '', '?private=unexportable-sentinel'));
-  await expect.poll(() => panel.getByText('2 steps', {exact: true}).count()).toBe(1);
-  await clickPanel('Stop recording');
-  await expect.poll(() => panel.getByText('Workflow stopped', {exact: true}).count()).toBe(1);
-  const json = await download('Export workflow JSON');
-  expect(json).not.toContain('unexportable-sentinel');
-  expect(json.match(/"strategy": "frame"/g)).toHaveLength(2);
-  expect(JSON.parse(json).steps[1]).toEqual({action: 'navigation'});
-  await clickPanel('Save workflow draft');
-  await expect.poll(() => panel.getByText(/Workflow draft saved locally/).count()).toBe(1);
-  await panel.reload();
-  await panel.getByText('Record workflow', {exact: true}).click();
-  await clickPanel('Recover workflow draft');
-  await expect.poll(() => panel.getByText('2 steps', {exact: true}).count()).toBe(1);
-  await clickPanel('Clear workflow and draft');
-  await expect.poll(() => panel.getByText('0 steps', {exact: true}).count()).toBe(1);
-}, 20_000);
-
-it('normalizes double clicks and keeps file and selection metadata out of workflow exports', async () => {
-  await app.goto(fixtureUrl + '/workflow');
-  await panel.getByText('Record workflow', {exact: true}).click();
-  await clickPanel('Start recording');
-  await expect.poll(() => panel.getByText('Workflow recording', {exact: true}).count()).toBe(1);
-  await app.getByRole('button', {name: 'Submit'}).dblclick();
-  await app.getByLabel('Plan').focus();
-  await app.getByLabel('Plan').press('ArrowDown');
-  const choosing = app.waitForEvent('filechooser');
-  await app.getByLabel('Attachment').click();
-  await (await choosing).setFiles({
-    name: 'private-file.txt', mimeType: 'text/plain', buffer: Buffer.from('private-file-body'),
-  });
-  const downloaded = app.waitForEvent('download');
-  await app.getByRole('link', {name: 'Download'}).click();
-  await downloaded;
-  await clickPanel('Stop recording');
-  await expect.poll(() => panel.getByText('Workflow stopped', {exact: true}).count()).toBe(1);
-  const saved = await download('Export workflow JSON');
-  expect(saved).not.toContain('private-');
-  expect(JSON.parse(saved).steps.map((step: {action: string}) => step.action)).toEqual(['dblclick', 'select', 'upload', 'download']);
-  await clickPanel('Remove step 4');
-  await clickPanel('Undo workflow edit');
-  await expect.poll(() => panel.getByText('4 steps', {exact: true}).count()).toBe(1);
-  await clickPanel('Redo workflow edit');
-  for (let index = 1; index <= 3; index++) {
-    await panel.getByRole('checkbox', {name: `Approve recorded target for step ${index}`}).check();
-  }
-  await clickPanel('Preview workflow Python');
-  const code = await panel.getByRole('textbox', {name: 'Workflow Python preview'}).inputValue();
-  expect(code).toContain('self.step_1.dblclick()');
-  expect(code).toContain('self.step_3.set_input_files(value_3)');
-}, 20_000);
-
-it('bounds a large trusted recording and releases its listeners', async () => {
-  await app.goto(fixtureUrl + '/workflow');
-  await panel.getByText('Record workflow', {exact: true}).click();
-  await clickPanel('Start recording');
-  await expect.poll(() => panel.getByText('Workflow recording', {exact: true}).count()).toBe(1);
-  const target = await app.getByRole('button', {name: 'Submit'}).boundingBox();
-  if (!target) throw Error('Fixture button is unavailable.');
-  const x = target.x + target.width / 2;
-  const y = target.y + target.height / 2;
-  const connection = await context.newCDPSession(app);
-  const started = performance.now();
-  try {
-    for (let index = 0; index < 250; index++) {
-      await connection.send('Input.dispatchMouseEvent', {type: 'mousePressed', x, y, button: 'left', clickCount: 1});
-      await connection.send('Input.dispatchMouseEvent', {type: 'mouseReleased', x, y, button: 'left', clickCount: 1});
-    }
-  } finally {
-    await connection.detach();
-  }
-  await expect.poll(() => panel.getByText(/Workflow stopped.*Recording limit reached/).count()).toBe(1);
-  expect(await panel.getByText('250 steps', {exact: true}).count()).toBe(1);
-  expect(await app.locator('[data-pom-overlay]').count()).toBe(0);
-  console.info(`250 trusted actions reached the bounded recorder in ${Math.round(performance.now() - started)} ms.`);
-}, 25_000);
-
-it('interrupts recording for a new document or tab and only continues in the original scope', async () => {
-  await app.goto(fixtureUrl + '/workflow');
-  await panel.getByText('Record workflow', {exact: true}).click();
-  await clickPanel('Start recording');
-  await expect.poll(() => panel.getByText('Workflow recording', {exact: true}).count()).toBe(1);
-  await app.getByRole('button', {name: 'Submit'}).click();
-  await app.goto(fixtureUrl + '/login');
-  await expect.poll(() => panel.getByText(/^Workflow interrupted/).count()).toBe(1);
-  await clickPanel('Continue original recording');
-  await expect.poll(() => panel.getByText('Workflow recording', {exact: true}).count()).toBe(1);
-  await app.getByLabel('Email').fill('other-private@example.test');
-  await expect.poll(() => panel.getByText('3 steps', {exact: true}).count()).toBe(1);
-  const unrelated = await context.newPage();
-  try {
-    await unrelated.goto(fixtureUrl + '/workflow');
-    await unrelated.bringToFront();
-    await expect.poll(() => panel.getByText(/^Workflow interrupted/).count()).toBe(1);
-    await clickPanel('Continue original recording');
-    await expect.poll(() => panel.getByText(/Continue in the original tab and origin/).count()).toBe(1);
-    await unrelated.getByRole('button', {name: 'Submit'}).click();
-    expect(await panel.getByText('3 steps', {exact: true}).count()).toBe(1);
-  } finally {
-    await unrelated.close();
-  }
-}, 20_000);
-
-it('persists a custom generation profile and exports deterministic artifact metadata', async () => {
-  await app.goto(fixtureUrl + '/login');
-  await clickPanel('Scan active page');
-  const preview = panel.getByRole('textbox', {name: 'Python source preview'});
-  await expect.poll(() => preview.inputValue()).toContain('playwright.sync_api');
-  await panel.getByText('Generation profile', {exact: true}).click();
-  await panel.getByLabel('Import generation profile').setInputFiles({
-    name: 'unsafe.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({
-      schemaVersion: 1, id: 'rejected', name: 'Rejected', revision: 1, description: '', options: {packageName: '../escape'},
-    })),
-  });
-  await expect.poll(() => panel.getByText(/Use a safe Python package name/).count()).toBe(1);
-  await panel.getByLabel('Active generation profile').selectOption('typed-async');
-  await expect.poll(() => preview.inputValue()).toContain('playwright.async_api');
-  await panel.getByLabel('Compare profile').selectOption('sync');
-  expect(await panel.getByRole('textbox', {name: 'Comparison Python source'}).inputValue()).toContain('playwright.sync_api');
-  await panel.getByLabel('Compare profile').selectOption('');
-  await clickPanel('Duplicate profile');
-  await panel.getByLabel('Profile name').fill('Fixture async profile');
-  await panel.getByLabel('Package name').fill('fixture_automation');
-  await clickPanel('Save profile');
-  await clickPanel('Make default');
-  await panel.reload();
-  await panel.getByText('Generation profile', {exact: true}).click();
-  await expect.poll(() => panel.getByLabel('Active generation profile').locator('option:checked').textContent())
-    .toBe('Fixture async profile');
-  await clickPanel('Scan active page');
-  await expect.poll(() => preview.inputValue()).toContain('playwright.async_api');
-  const manifest = JSON.parse(await download('Export generation manifest'));
-  expect(manifest.execution).toBe('async');
-  expect(manifest.sha256['fixture_automation/pages/generated_page.py']).toMatch(/^[0-9a-f]{64}$/);
-  if (process.env.POM_INSPECTOR_SCREENSHOTS) {
-    const output = process.env.POM_INSPECTOR_SCREENSHOTS;
-    await mkdir(output, {recursive: true});
-    await panel.screenshot({path: join(output, 'generation-profile-preview.png')});
-  }
-  await clickPanel('Delete profile');
-}, 20_000);
-
-it('scans nested frames and open roots, and exports independently scoped Python locators', async () => {
+it('scans nested frames and open roots, highlights in a frame and keeps picks in one list', async () => {
   await app.goto(fixtureUrl + '/contexts');
   await app.frameLocator('#billing').frameLocator('#nested').getByTestId('submit').waitFor();
   const started = performance.now();
@@ -533,28 +252,10 @@ it('scans nested frames and open roots, and exports independently scoped Python 
   console.info(`Mixed frame and shadow scan reached the panel in ${Math.round(performance.now() - started)} ms.`);
   await panel.getByText(/Browsing contexts \(\d+\)/).evaluate((node: HTMLElement) => node.click());
   await expect.poll(() => panel.getByText(/iframe\[id="isolated"\].*unavailable/).count()).toBe(1);
-  const rows = panel.locator('article').filter({has: panel.getByRole('checkbox', {name: 'Confirm', exact: true})});
-  expect(await rows.count()).toBe(5);
-  const payment = rows.filter({hasText: /iframe.*billing.*#secure|iframe.*billing.*div\[id="secure"\]/}).filter({hasNotText: 'nested'});
+  const confirm = row('Confirm');
+  expect(await confirm.count()).toBe(5);
+  const payment = confirm.filter({hasText: /iframe.*billing.*#secure|iframe.*billing.*div\[id="secure"\]/}).filter({hasNotText: 'nested'});
   expect(await payment.count()).toBe(1);
-  await clickPanel('Clear all');
-  await payment.getByRole('checkbox').check();
-  await payment.getByRole('textbox').fill('embedded_confirm');
-  const code = await download('Export Python');
-  expect(code).toContain('.content_frame.');
-  const execution = spawnSync(python, ['-c', [
-    'import sys',
-    'from playwright.sync_api import sync_playwright',
-    'namespace = {}',
-    'exec(sys.stdin.buffer.read().decode("utf-8"), namespace)',
-    'with sync_playwright() as playwright:',
-    '    browser = playwright.chromium.connect_over_cdp(sys.argv[1], no_defaults=True)',
-    '    page = next(page for context in browser.contexts for page in context.pages if page.url.endswith("/contexts"))',
-    '    checkout = namespace["GeneratedPage"](page)',
-    '    checkout.embedded_confirm.click()',
-    '    assert page.frame_locator("#billing").locator("#result").text_content() == "Frame confirmed"',
-  ].join('\n'), `http://127.0.0.1:${debugPort}`], {input: code, encoding: 'utf8', timeout: 10_000});
-  expect(execution.status, execution.error?.message ?? execution.stderr).toBe(0);
   await payment.getByRole('button', {name: 'Highlight'}).click();
   await expect.poll(() => app.locator('[data-pom-overlay]').count()).toBe(1);
   await app.bringToFront();
@@ -562,7 +263,7 @@ it('scans nested frames and open roots, and exports independently scoped Python 
   await app.frameLocator('#billing').getByTestId('submit').hover();
   await expect.poll(() => target().textContent()).toContain('Confirm');
   await app.frameLocator('#billing').getByTestId('submit').click();
-  await expect.poll(() => panel.getByText('Element already in collection.').count()).toBe(1);
+  await expect.poll(() => panel.getByText('Element already in the list.').count()).toBe(1);
 }, 20_000);
 
 it('correlates an authorized cross-origin frame with its owner and routes inspection to its document', async () => {
@@ -578,24 +279,9 @@ it('correlates an authorized cross-origin frame with its owner and routes inspec
   await app.frameLocator('#external-payment').getByTestId('payment').hover();
   await expect.poll(() => target().textContent()).toContain('Cardholder');
   await app.frameLocator('#external-payment').getByTestId('payment').click();
-  const row = panel.locator('article').filter({hasText: /iframe.*external-payment.*secure/})
-    .filter({hasNotText: 'nested'})
-    .filter({has: panel.getByRole('checkbox', {name: 'Cardholder', exact: true})});
-  expect(await row.count()).toBe(1);
-  await expect.poll(() => row.getByRole('checkbox').isChecked()).toBe(false);
-  await row.getByRole('checkbox').check();
-  expect(await panel.locator('textarea').inputValue()).toContain('external-payment');
-  const json = await download('Export JSON');
-  expect(json).not.toContain('synthetic-scoped-payment-value');
-  const exported = JSON.parse(json);
-  expect(exported.schemaVersion).toBe(3);
-  expect(exported.documentKey).toBeUndefined();
-  expect(exported.elements.every((element: PageModel['elements'][number]) => !element.referenceId)).toBe(true);
-  if (process.env.POM_INSPECTOR_SCREENSHOTS) {
-    const output = process.env.POM_INSPECTOR_SCREENSHOTS;
-    await mkdir(output, {recursive: true});
-    await panel.screenshot({path: join(output, 'scoped-iframe-inspector.png')});
-  }
+  const cardholder = row('Cardholder').filter({hasText: /iframe.*external-payment.*secure/}).filter({hasNotText: 'nested'});
+  await expect.poll(() => cardholder.count()).toBe(1);
+  expect(await panel.content()).not.toContain('synthetic-scoped-payment-value');
 }, 20_000);
 
 it('refreshes live contexts after embedded navigation and preserves unavailable rows', async () => {
@@ -609,23 +295,19 @@ it('refreshes live contexts after embedded navigation and preserves unavailable 
     frame.srcdoc = '<button id="review">Review order</button>';
     document.body.append(frame);
   });
-  const review = panel.locator('article').filter({hasText: 'dynamic-frame'})
-    .filter({has: panel.getByRole('checkbox', {name: 'Review order', exact: true})});
+  const review = row('Review order').filter({hasText: 'dynamic-frame'});
   await expect.poll(() => review.count()).toBe(1);
-  await review.getByRole('textbox').fill('review_order');
   await app.evaluate(() => {
     const frame = document.querySelector<HTMLIFrameElement>('#dynamic-frame')!;
     frame.srcdoc = '<button id="submit">Pay order</button>';
   });
-  await expect.poll(() => panel.getByRole('checkbox', {name: 'Pay order', exact: true}).count()).toBe(1);
+  await expect.poll(() => row('Pay order').count()).toBe(1);
   await expect.poll(() => review.textContent()).toContain('Unavailable');
-  expect(await review.getByRole('textbox').inputValue()).toBe('review_order');
   await app.locator('#dynamic-frame').evaluate(frame => frame.remove());
-  await expect.poll(() => panel.locator('article').filter({has: panel.getByRole('checkbox', {name: 'Pay order', exact: true})})
-    .getByText(/Unavailable in the current application state/).count()).toBe(1);
+  await expect.poll(() => row('Pay order').getByText(/Unavailable in the current application state/).count()).toBe(1);
 }, 20_000);
 
-it('inspects repeated plans in the actual extension and preserves edits across duplicate picks', async () => {
+it('inspects repeated plans in the actual extension and keeps one row across duplicate picks', async () => {
   await start();
   const dental = app.getByTestId('dental-plans');
   await dental.locator('svg').hover();
@@ -637,61 +319,25 @@ it('inspects repeated plans in the actual extension and preserves edits across d
   })).toBe(true);
   await section().getByText('Target locators', {exact: true}).click();
   expect(await section().getByText(/Role and accessible name.*Ambiguous/).count()).toBeGreaterThan(0);
-  if (process.env.POM_INSPECTOR_SCREENSHOTS) {
-    const output = process.env.POM_INSPECTOR_SCREENSHOTS;
-    await mkdir(output, {recursive: true});
-    await app.screenshot({path: join(output, 'inspector-page.png')});
-    await panel.screenshot({path: join(output, 'inspector-panel.png')});
-  }
   await clickPanel('Parent');
   await expect.poll(() => target().textContent()).toContain('article');
   await clickPanel('Add target');
-  await expect.poll(() => field().count()).toBe(1);
+  await expect.poll(() => rows().count()).toBe(1);
   await clickPanel('Original target');
   await expect.poll(() => target().textContent()).toContain('See plans');
   await dental.locator('span').click();
-  await expect.poll(() => field().count()).toBe(2);
+  await expect.poll(() => rows().count()).toBe(2);
   expect(await app.locator('#actions').textContent()).toBe('0');
-  await field().nth(1).fill('dental_button');
-  const row = panel.locator('article').filter({has: field()}).nth(1);
-  const picker = row.getByLabel('Locator', {exact: true});
-  const validCss = await picker.locator('option').allTextContents();
-  const ambiguous = validCss.findIndex(label => label.includes(' · role · ') && label.includes('Ambiguous'));
-  expect(ambiguous).toBeGreaterThan(-1);
-  await picker.selectOption({index: ambiguous});
-  expect(await panel.getByText('Choose a locator that uniquely matches dental_button').count()).toBe(1);
-  const index = validCss.findIndex(label => label.includes(' · css · ') && label.includes('Unique target'));
-  expect(index).toBeGreaterThan(-1);
-  await picker.selectOption({index});
-  const override = await picker.inputValue();
   await dental.locator('span').click();
-  await expect.poll(() => panel.getByText('Element already in collection.').count()).toBe(1);
-  expect(await field().count()).toBe(2);
-  expect(await field().nth(1).inputValue()).toBe('dental_button');
-  expect(await picker.inputValue()).toBe(override);
+  await expect.poll(() => panel.getByText('Element already in the list.').count()).toBe(1);
+  expect(await rows().count()).toBe(2);
   await app.getByTestId('vision-plans').locator('span').click();
-  await expect.poll(() => field().count()).toBe(3);
+  await expect.poll(() => rows().count()).toBe(3);
   await app.keyboard.press('Escape');
   await expect.poll(() => section().getByRole('status').textContent()).toContain('Escape');
   expect(await app.locator('[data-pom-overlay]').count()).toBe(0);
   await dental.click();
   expect(Number(await app.locator('#actions').textContent())).toBeGreaterThan(0);
-  const exported: PageModel = JSON.parse(await download('Export JSON'));
-  expect(exported.elements.map(element => element.action)).toEqual(['assert', 'click', 'click']);
-  expect(exported.elements[1].choice).toBe(override);
-  const code = await download('Export Python');
-  expect(code).toContain('def click_dental_button');
-  expect(code).not.toContain('def assert_');
-  const parsed = spawnSync(python, ['-c', 'import ast, sys; ast.parse(sys.stdin.buffer.read().decode("utf-8"))'],
-    {input: code, encoding: 'utf8'});
-  expect(parsed.status, parsed.stderr || parsed.error?.message).toBe(0);
-  for (const element of exported.elements) {
-    const selected = element.choice ? element.candidates.find(candidate => candidate.id === element.choice) : element.candidates[0];
-    const locator = selected!.locator;
-    const match = locator.strategy === 'test-id' ? app.getByTestId(locator.value) :
-      locator.strategy === 'css' ? app.locator(locator.selector) : null;
-    expect(await match?.count()).toBe(1);
-  }
 }, 25_000);
 
 it('handles exact and semantic targets, hierarchy, live replacement and panel closure', async () => {
@@ -700,9 +346,9 @@ it('handles exact and semantic targets, hierarchy, live replacement and panel cl
   await app.locator('label span').hover();
   await expect.poll(() => target().textContent()).toContain('input');
   await clickPanel('Add target');
-  await expect.poll(() => field().count()).toBe(1);
-  expect(await download('Export JSON')).not.toContain('fixture-sensitive');
-  await clickPanel('Remove all elements');
+  await expect.poll(() => rows().count()).toBe(1);
+  expect(await panel.content()).not.toContain('fixture-sensitive');
+  await clickPanel('Clear the list');
   await app.locator('#image-link img').hover();
   await expect.poll(() => target().textContent()).toContain('a · link');
   await section().locator('select').first().selectOption('exact');
@@ -725,37 +371,32 @@ it('handles exact and semantic targets, hierarchy, live replacement and panel cl
   });
   const dynamic = app.locator('#dynamic-pick');
   await dynamic.evaluate((node: HTMLButtonElement) => node.click());
-  expect(await field().count()).toBe(0);
+  expect(await rows().count()).toBe(0);
   await app.locator('#account').blur();
   await dynamic.hover();
   await expect.poll(() => target().textContent()).toContain('Dynamic');
   await app.keyboard.press('Enter');
-  await expect.poll(() => field().count()).toBe(1);
-  const old = JSON.parse(await download('Export JSON')) as PageModel;
+  await expect.poll(() => rows().count()).toBe(1);
   await dynamic.evaluate(node => node.replaceWith(node.cloneNode(true)));
   await expect.poll(() => panel.getByText('Detached element.', {exact: false}).count()).toBe(1);
   await dynamic.click();
-  await expect.poll(() => field().count()).toBe(2);
-  const next = JSON.parse(await download('Export JSON')) as PageModel;
-  expect(next.elements[0].stale).toBe(true);
-  expect(next.elements[1].id).not.toBe(old.elements[0].id);
-  expect(JSON.stringify(next)).not.toContain('fixture-sensitive');
+  await expect.poll(() => rows().count()).toBe(2);
+  expect(await rows().first().getByRole('button', {name: 'Highlight'}).isDisabled()).toBe(true);
+  expect(await panel.content()).not.toContain('fixture-sensitive');
   await panel.close();
   await expect.poll(() => app.locator('[data-pom-overlay]').count()).toBe(0);
   await app.getByTestId('dental-plans').click();
   expect(Number(await app.locator('#actions').textContent())).toBeGreaterThan(0);
 }, 25_000);
 
-it('keeps scan and picks in one collection and stops after tab change or reload', async () => {
+it('keeps scan and picks in one list and stops after tab change or reload', async () => {
   await app.goto(fixtureUrl + '/login');
   await clickPanel('Scan active page');
-  await expect.poll(() => field().count()).toBe(5);
-  await field().first().fill('custom_email');
+  await expect.poll(() => rows().count()).toBe(5);
   await start();
   await app.getByTestId('email').click();
-  await expect.poll(() => panel.getByText('Element already in collection.').count()).toBe(1);
-  expect(await field().count()).toBe(5);
-  expect(await field().first().inputValue()).toBe('custom_email');
+  await expect.poll(() => panel.getByText('Element already in the list.').count()).toBe(1);
+  expect(await rows().count()).toBe(5);
   const another = await context.newPage();
   await another.goto(fixtureUrl);
   await another.bringToFront();
@@ -794,7 +435,7 @@ it('keeps isolated overlay bounds aligned after scrolling and resizing', async (
     await cdp.send('Runtime.releaseObjectGroup', {objectGroup: 'overlay-check'});
     const rect = await row.boundingBox();
     return rect && [rect.x, rect.y, rect.width, rect.height]
-      .every((number, index) => Math.abs(number - result.value[index]) < 1);
+      .every((number, index) => Math.abs(number - required((result.value as number[])[index])) < 1);
   }
   try {
     await expect.poll(boundsMatch).toBe(true);
@@ -834,7 +475,7 @@ it('coalesces hover work on a 2,500-control DOM and reports measured timing', as
   await app.locator('#perf-49').hover();
   await expect.poll(() => target().textContent()).toContain('Fixture control 49');
   const settle = performance.now() - started;
-  console.info(`Inspector 2,500-control fixture, 500 CDP moves in 20 batches: median batch ${samples[10].toFixed(1)} ms, p95 ${samples[18].toFixed(1)} ms, settled panel update ${settle.toFixed(0)} ms.`);
+  console.info(`Inspector 2,500-control fixture, 500 CDP moves in 20 batches: median batch ${required(samples[10]).toFixed(1)} ms, p95 ${required(samples[18]).toFixed(1)} ms, settled panel update ${settle.toFixed(0)} ms.`);
   expect(await app.locator('[data-pom-overlay]').count()).toBe(1);
   await clickPanel('Stop inspection');
   await expect.poll(() => app.locator('[data-pom-overlay]').count()).toBe(0);
@@ -846,10 +487,11 @@ it('rejects invalid commands and makes repeated starts idempotent on one documen
   // Open a direct same-extension port to exercise the wire contract in Chromium.
   const states = await panel.evaluate(async settings => {
     const [tab] = await chrome.tabs.query({active: true, currentWindow: true});
+    if (tab === undefined) throw Error('Missing tab.');
     const port = chrome.tabs.connect(tab.id!, {name: 'pom-inspector', frameId: 0});
     return new Promise<string[]>(resolveStates => {
       const output: string[] = [];
-      port.onMessage.addListener(event => {
+      port.onMessage.addListener((event: {type: string}) => {
         output.push(event.type);
         if (event.type === 'stopped') {
           port.disconnect();
@@ -866,228 +508,12 @@ it('rejects invalid commands and makes repeated starts idempotent on one documen
   expect(states).toEqual(['active', 'stale', 'error', 'stopped']);
 }, 15_000);
 
-it('discovers, scopes and exports reusable components from the unpacked extension', async () => {
-  await app.goto(fixtureUrl + '/components');
-  await clickPanel('Scan active page');
-  await expect.poll(() => field().count(), {timeout: 10_000}).toBeGreaterThan(3);
-  await app.evaluate(() => {
-    const wrapper = document.createElement('section');
-    for (let i = 0; i < 650; i++) {
-      const item = document.createElement('div');
-      item.className = 'fixture-row';
-      const button = document.createElement('button');
-      button.textContent = 'Fixture ' + i;
-      item.append(button);
-      wrapper.append(item);
-    }
-    document.body.append(wrapper);
-  });
-  await panel.getByText('Reusable components (0)', {exact: true}).click();
-  const started = performance.now();
-  await clickPanel('Discover components');
-  const suggestion = panel.locator('article').filter({hasText: 'Dental, Vision, Life'});
-  await expect.poll(() => suggestion.count(), {timeout: 10_000}).toBe(1);
-  console.info(`Component discovery on the 650-extra-boundary fixture reached the side panel in ${Math.round(performance.now() - started)} ms.`);
-  expect(await suggestion.getByText(/3 instances/).count()).toBe(1);
-  await suggestion.getByRole('button', {name: 'Accept component'}).click();
-  await panel.getByText('Article component · definition', {exact: true}).click();
-  await panel.getByLabel('Component Python class').fill('SpecialtyPlanCard');
-  await panel.getByLabel('Python class', {exact: true}).fill('PlansPage');
-  await clickPanel('Move matching page elements into component');
-  await app.bringToFront();
-  await start();
-  for (const id of ['dental-card', 'vision-card', 'life-card']) {
-    await app.getByTestId(id).locator('.status').click({position: {x: 1, y: 1}});
-  }
-  await clickPanel('Stop inspection');
-  const snapshot: PageModel = JSON.parse(await download('Export JSON'));
-  const statusRows = snapshot.elements.filter(element => element.tag === 'div' && element.label === 'Available');
-  expect(statusRows).toHaveLength(3);
-  const selectRoot = panel.getByLabel('Component root', {exact: true});
-  await selectRoot.selectOption(statusRows[0].id);
-  await clickPanel('Define component root');
-  const childSummary = panel.getByText('Div component · definition', {exact: true});
-  await childSummary.click();
-  const childDefinition = childSummary.locator('..');
-  await childDefinition.getByLabel('Component Python class').fill('StatusBadge');
-  await childDefinition.getByLabel('Expose instances on page').uncheck();
-  for (const [index, row] of statusRows.slice(1).entries()) {
-    await selectRoot.selectOption(row.id);
-    await childDefinition.getByRole('button', {name: 'Add selected root as instance'}).click();
-    await expect.poll(() => childDefinition.getByText(`Instances (${index + 2})`, {exact: true}).count()).toBe(1);
-  }
-  const parentDefinition = panel.getByText('Article component · definition', {exact: true}).locator('..');
-  await parentDefinition.getByText('Nested components (0)', {exact: true}).click();
-  await parentDefinition.getByLabel('Nested definition', {exact: true}).selectOption({label: 'Div component'});
-  await parentDefinition.getByRole('button', {name: 'Add nested instance'}).click();
-  await expect.poll(() => parentDefinition.getByText('Nested components (1)', {exact: true}).count()).toBe(1);
-  await clickPanel('Clear all');
-  expect(await panel.locator('textarea').inputValue()).toContain('root.get_by_role("button", name="See plans", exact=True)');
-  const output = panel.waitForEvent('download');
-  await clickPanel('Export Python package');
-  const archive = await (await output).path();
-  if (!archive) throw Error('Missing generated archive.');
-  const result = spawnSync(python, [
-    fileURLToPath(new URL('./run_component_package.py', import.meta.url)), archive,
-    fileURLToPath(new URL('../../fixtures/components.html', import.meta.url)),
-  ], {encoding: 'utf8'});
-  expect(result.status, result.stderr || result.error?.message).toBe(0);
-  const exported: PageModel = JSON.parse(await download('Export JSON'));
-  expect(exported.schemaVersion).toBe(2);
-  expect(exported.components?.[0].instances).toHaveLength(3);
-  expect(exported.components?.[0].children).toHaveLength(1);
-}, 65_000);
-
 it('shows actionable guidance for unsupported browser pages', async () => {
   await app.goto('about:blank');
   await app.bringToFront();
   await clickPanel('Start inspection');
   await expect.poll(() => panel.getByText(/Open an HTTP or HTTPS page/).count()).toBe(1);
 });
-
-it('pairs the actual extension with Python and validates selected locator evidence over CDP', async () => {
-  const port = await freePort();
-  const token = randomBytes(32).toString('base64url');
-  const extensionId = new URL(extensionUrl).hostname;
-  const service = spawn(python, ['-m', 'pom_validator.cli', 'serve', '--port', String(port),
-    '--debug-port', String(debugPort), '--extension-id', extensionId], {
-    env: {...process.env, POM_VALIDATOR_TOKEN: token}, stdio: ['ignore', 'ignore', 'pipe'],
-  });
-  const exited = new Promise<void>(resolve => service.once('close', () => resolve()));
-  let serviceLog = '';
-  service.stderr.on('data', (data: Buffer) => {serviceLog += data.toString();});
-  try {
-    await expect.poll(() => serviceLog, {timeout: 7000}).toContain('service_ready');
-    await panel.getByText('Playwright runtime validation', {exact: true}).click();
-    await panel.getByLabel('Companion loopback port').fill(String(port));
-    await panel.getByLabel('Pairing token').fill(token);
-    await panelButton('Pair with companion').click();
-    await expect.poll(() => panel.getByText(/Companion paired/).count(), {timeout: 7000}).toBe(1);
-    await clickPanel('Connect browser');
-    await expect.poll(() => panel.getByText(/Browser connected/).count(), {timeout: 7000}).toBe(1);
-    await app.bringToFront();
-    await start();
-    await app.getByTestId('dental-plans').click();
-    await expect.poll(() => field().count()).toBe(1);
-    await app.getByTestId('vision-plans').click();
-    await expect.poll(() => field().count()).toBe(2);
-    await clickPanel('Stop inspection');
-    const row = panel.locator('article').filter({has: field()}).first();
-    const picker = row.getByLabel('Locator', {exact: true});
-    await row.getByRole('button', {name: 'Validate current locator'}).evaluate((button: HTMLButtonElement) => button.click());
-    await expect.poll(() => row.getByText(/Current · unique-target · 1 matches/).count(), {timeout: 7000}).toBe(1);
-    await row.getByRole('button', {name: 'Validate all candidates'}).evaluate((button: HTMLButtonElement) => button.click());
-    await expect.poll(() => picker.locator('option').allTextContents()).toEqual(expect.arrayContaining([
-      expect.stringContaining('Playwright: ambiguous'),
-    ]));
-    const labels = await picker.locator('option').allTextContents();
-    await picker.selectOption({index: labels.findIndex(label => label.includes(' · role · '))});
-    expect(await row.getByText(/Current · ambiguous · 3 matches · identity confirmed/).count()).toBe(1);
-    expect(await panel.getByText(/Playwright found ambiguous/).count()).toBe(1);
-    if (process.env.POM_INSPECTOR_SCREENSHOTS) {
-      const output = process.env.POM_INSPECTOR_SCREENSHOTS;
-      await mkdir(output, {recursive: true});
-      await row.screenshot({path: join(output, 'runtime-validation.png')});
-    }
-    await picker.selectOption('');
-    await clickPanel('Validate selected elements');
-    await expect.poll(() => panel.getByText(/Validated 2 element/).count()).toBe(1);
-    expect(await panel.locator('textarea').inputValue()).toContain('page.get_by_test_id');
-    const exported = await download('Export JSON');
-    expect(exported).toContain('"method": "playwright"');
-    expect(exported).not.toContain(token);
-    const markers = await app.evaluate(() => [...document.querySelectorAll('*')].some(node =>
-      node.getAttributeNames().some(name => name.startsWith('data-pom-validation-'))));
-    expect(markers).toBe(false);
-    const snapshot: PageModel = JSON.parse(exported);
-    const lease = await panel.evaluate(async ({documentKey, referenceId}) => {
-      const [active] = await chrome.tabs.query({active: true, currentWindow: true});
-      const marker = await chrome.tabs.sendMessage(active.id!, {type: 'POM_RUNTIME_MARK', documentKey, referenceId});
-      return {tab: active.id!, attribute: marker.attribute};
-    }, {documentKey: snapshot.documentKey, referenceId: snapshot.elements[0].referenceId});
-    await app.locator('#dental-trigger').evaluate(node => node.replaceWith(node.cloneNode(true)));
-    expect(await panel.evaluate(lease => chrome.tabs.sendMessage(lease.tab, {
-      type: 'POM_RUNTIME_RELEASE', attribute: lease.attribute,
-    }), lease)).toBe(false);
-    expect(await app.locator(`[${lease.attribute}-target]`).count()).toBe(0);
-    await expect.poll(() => row.getByText(/Historical · unique-target/).count()).toBe(1);
-    await clickPanel('Disconnect browser');
-    await expect.poll(() => panel.getByText(/Companion paired/).count()).toBe(1);
-    await clickPanel('Scan active page');
-    await expect.poll(() => field().count()).toBeGreaterThan(1);
-    expect(await app.getByTestId('dental-plans').count()).toBe(1);
-    await app.goto(fixtureUrl + '/components');
-    await clickPanel('Scan active page');
-    await expect.poll(() => field().count()).toBeGreaterThan(3);
-    await clickPanel('Connect browser');
-    await expect.poll(() => panel.getByText(/Browser connected/).count()).toBe(1);
-    await panel.getByText('Reusable components (0)', {exact: true}).click();
-    await clickPanel('Discover components');
-    const component = panel.locator('article').filter({hasText: 'Dental, Vision, Life'});
-    await component.getByRole('button', {name: 'Accept component'}).click();
-    await panel.getByText('Article component · definition', {exact: true}).click();
-    const scopedStarted = performance.now();
-    await clickPanel('Validate component with Playwright');
-    await panel.getByText('Playwright component evidence', {exact: true}).click({timeout: 12_000});
-    await expect.poll(() => panel.getByText(/see_plans_button.*unique-target.*root 1, confirmed/).count(),
-      {timeout: 12_000}).toBe(3);
-    await expect.poll(() => panel.getByText(/^Validated \d+ element\(s\) with Python Playwright\.$/).count(),
-      {timeout: 15_000}).toBe(1);
-    console.info(`Three-card scoped validation batch reached the panel in ${Math.round(performance.now() - scopedStarted)} ms.`);
-    if (process.env.POM_INSPECTOR_SCREENSHOTS) {
-      await panel.screenshot({path: join(process.env.POM_INSPECTOR_SCREENSHOTS, 'components-runtime.png')});
-    }
-    await app.goto(fixtureUrl + '/contexts?cross-origin');
-    await app.frameLocator('#external-payment').getByTestId('payment').waitFor();
-    await clickPanel('Scan active page');
-    await panel.getByText(/Browsing contexts \(\d+\)/).evaluate((node: HTMLElement) => node.click());
-    await clickPanel(`Scan embedded frames from http://localhost:${new URL(fixtureUrl).port}`);
-    await expect.poll(() => panel.getByText('1 embedded frame(s) accessible.').count()).toBe(1);
-    const payment = panel.locator('article').filter({hasText: /iframe.*external-payment.*secure/})
-      .filter({hasNotText: 'nested'})
-      .filter({has: panel.getByRole('checkbox', {name: 'Cardholder', exact: true})});
-    await payment.getByRole('button', {name: 'Validate current locator'}).click();
-    await expect.poll(() => payment.getByText(/Current.*unique-target.*identity confirmed/).count()).toBe(1);
-    await app.frameLocator('#external-payment').getByTestId('payment').evaluate(node => node.setAttribute('disabled', ''));
-    await expect.poll(() => payment.getByText(/Historical.*unique-target/).count()).toBe(1);
-    await app.goto(fixtureUrl + '/login');
-    await clickPanel('Scan active page');
-    await expect.poll(() => panel.getByRole('checkbox', {name: 'Email', exact: true}).count()).toBe(1);
-    await clickPanel('Check preview syntax');
-    await expect.poll(() => panel.getByText('The companion accepted Python 3.13 syntax.').count()).toBe(1);
-    await panel.getByText('Manage existing page objects', {exact: true}).click();
-    const source = Buffer.from(
-      "from playwright.sync_api import Page\n\nclass Login:\n    def __init__(self, page):\n        self.email_input = page.locator('#old-email')  # preserve\n",
-      'utf8');
-    const file = {name: 'login.py', mimeType: 'text/x-python', buffer: source};
-    await panel.getByLabel('Open Python files or a JSON model').setInputFiles(file);
-    await expect.poll(() => panel.getByText('Opened 1 Python file(s).').count()).toBe(1);
-    await clickPanel('Suggest generation profile');
-    await panel.getByText('Generation profile', {exact: true}).click();
-    await panel.getByText(/login.py imports sync Playwright on line 1/).waitFor();
-    await clickPanel('Review inferred profile');
-    expect(await panel.getByLabel('Profile name').inputValue()).toBe('login.py profile');
-    await clickPanel('Cancel editing');
-    await clickPanel('Validate imported locators with Playwright');
-    await expect.poll(() => panel.getByText(/Playwright no-match/).count()).toBe(1);
-    await clickPanel('Reject proposal');
-    await expect.poll(() => panel.getByRole('checkbox', {name: /Approve get_by_test_id/}).count()).toBe(0);
-    await clickPanel('Restore proposal');
-    await panel.getByRole('checkbox', {name: /Approve get_by_test_id/}).check();
-    await panel.getByLabel('Choose current source to preview approved changes').setInputFiles({
-      ...file, buffer: Buffer.concat([source, Buffer.from('# intervening edit\n')]),
-    });
-    await expect.poll(() => panel.getByText(/Source revision conflict/).count()).toBe(1);
-    await panel.getByLabel('Choose current source to preview approved changes').setInputFiles(file);
-    await expect.poll(() => panel.getByRole('textbox', {name: 'Source diff'}).inputValue()).toContain("get_by_test_id('email')  # preserve");
-    if (process.env.POM_INSPECTOR_SCREENSHOTS) {
-      await panel.screenshot({path: join(process.env.POM_INSPECTOR_SCREENSHOTS, 'page-object-source-review.png')});
-    }
-  } finally {
-    service.kill();
-    await exited;
-  }
-}, 60_000);
 
 it('releases page listeners and overlay when the extension reloads', async () => {
   await start();

@@ -106,10 +106,9 @@ export function reconcileLive(page: PageModel | null, update: LiveUpdate, sameDo
       (removed.has(row.referenceId) || (update.full && row.availability === 'available' && !fresh.has(row.referenceId))));
     let match = row.referenceId ? fresh.get(row.referenceId) : undefined;
     const key = unavailable && !match ? stableKey(row) : undefined;
-    if (key && previousCounts.get(key) === 1 && byKey.get(key)?.length === 1) {
-      const next = byKey.get(key)![0];
-      if (next.referenceId && fresh.has(next.referenceId)) match = next;
-    }
+    const replacements = key && previousCounts.get(key) === 1 ? byKey.get(key) : undefined;
+    const next = replacements?.length === 1 ? replacements[0] : undefined;
+    if (next?.referenceId && fresh.has(next.referenceId)) match = next;
     if (!match) return unavailable ? {...row, stale: true, availability: 'unavailable' as const} : row;
     fresh.delete(match.referenceId!);
     return {...match, id: row.id, name: row.name, selected: row.selected, action: row.action,

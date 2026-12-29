@@ -28,7 +28,7 @@ export function contextLabel(context: BrowsingContext): string {
 
 export function readContextPath(value: unknown): ContextBoundary[] | undefined {
   if (!Array.isArray(value) || value.length > 4) return;
-  if (value.every(step => step && (step.kind === 'frame' || step.kind === 'shadow') &&
+  if (value.every((step: ContextBoundary): step is ContextBoundary => !!step && (step.kind === 'frame' || step.kind === 'shadow') &&
     typeof step.tag === 'string' && /^[a-z][a-z0-9-]{0,70}$/.test(step.tag) &&
     step.owner?.strategy === 'css' && locatorIsValid(step.owner))) return value;
 }

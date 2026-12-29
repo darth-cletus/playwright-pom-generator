@@ -93,8 +93,8 @@ export function locatorIsValid(locator: Locator, depth = 0): boolean {
       ? locator.text === undefined && locatorIsValid(locator.has, depth + 1) && !usesFrame(locator.has)
       : string(locator.text));
     case 'index': return locatorIsValid(locator.base, depth + 1) && Number.isInteger(locator.index) && locator.index >= 0 && locator.index < 10_000;
-    case 'role': return /^[a-z]{1,32}$/.test(locator.role) && string(locator.name);
-    case 'test-id': return /^data-[a-z0-9_-]{1,100}$/.test(locator.attribute) && string(locator.value);
+    case 'role': return typeof locator.role === 'string' && /^[a-z]{1,32}$/.test(locator.role) && string(locator.name);
+    case 'test-id': return typeof locator.attribute === 'string' && /^data-[a-z0-9_-]{1,100}$/.test(locator.attribute) && string(locator.value);
     case 'css': {
       if (!string(locator.selector) || /^\s*(?:\/|\.\.|[\w:-]+\s*=)/.test(locator.selector)) return false;
       const structure = locator.selector.replace(/\\.|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g, ' ');

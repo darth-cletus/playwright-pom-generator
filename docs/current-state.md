@@ -1,26 +1,33 @@
 # Current state
 
-POM-012 targets v1.0.0-rc1. Candidate preparation packages a Chrome-targeted extension and Python companion for evaluation. The public release decision is no-go until the open gates are resolved. [Release readiness](release/readiness.md)
+[Documentation index](README.md) · [Product roadmap](roadmap.md) · [Engineering checks](engineering/README.md)
 
-POM-011 adds workflow-based pytest suite generation for extension v0.11.0. The side panel previews standalone sync and async projects or test modules for an existing sync fixture. The acceptance report tracks scope, evidence and release gaps. [POM-011 verification](pom-011-verification.md)
+## Source baseline and active work
 
-POM-010 targets extension v0.10.0. The extension can record, edit, save and export workflows and generate Python methods from reviewed actions. [POM-010 verification](pom-010-verification.md)
+The redesign replaced the schema 3 product on `refactor/project-centric-workflow` at stage 6, the switch-over. The [redesign plan](redesign/PLAN.md) records each stage, its checks and its open items. Verify Git status before reusing any result. The [qualification history](archive/README.md) describes earlier baselines.
 
-POM-009 targets v0.9.0 for the extension and companion. It adds generation profiles, async Python, configurable framework integration and artifact provenance. [POM-009 verification](pom-009-verification.md)
+The extension is a single-user test library: it records browser tests, manages them with shared pages, elements and flows, and exports one pytest and Playwright Python project. Projects saved by the schema 3 product are not read or migrated. Download and document checks, the Python companion and repeated components are hidden; their runtime code and tests are kept.
 
-POM-008 targets v0.8.0. The side panel can open JSON models, review supported Python assignments, check imported locators and prepare revision-bound source diffs. [POM-008 verification](pom-008-verification.md)
+## Decisions and owners
 
-POM-007 targets v0.7.0 for the extension and Python companion. Browsing contexts extend discovery, inspection, exports and runtime validation to supported frames and open shadow roots. See [verification](pom-007-verification.md) for browser coverage and acceptance gaps.
+| Area | Repository owner |
+| --- | --- |
+| Project model, reader, checks, edits, versions and usage | `src/core/library/` |
+| Python export, including the editor's previews | `src/core/library/export.ts` |
+| Storage, revision checks and locking | `src/application/library.ts` and `src/infrastructure/library.ts` |
+| Test library page | `src/app/` |
+| Recording | `src/core/library/recording.ts`, `src/background/recording.ts`, `src/content/library-recorder.ts` and `src/recorder/panel.tsx` |
+| Side panel home and element finder | `src/sidepanel/` |
+| Browser observation and live document lifecycle | `src/content/` |
+| Hidden document checks | the Python workers in `src/core/` and the PDF, XLSX and cross-document profiles |
+| Engineering verification and release preparation | `scripts/verify.py` and `scripts/release.py` |
 
-POM-006 targets v0.6.0 and builds on POM-005 and the committed DEF-001 startup guard. Live discovery streams page changes into the side panel, preserves edits across eligible replacements, and attaches application revisions to Playwright evidence. The Python companion remains on protocol v1. See [POM-006 verification](pom-006-verification.md) for local evidence and outstanding acceptance work.
+[Decision 0016](decisions/0016-redesign-project-library.md) records the redesign's rules. The [project contracts](project-contracts.md) describe the model and export. Earlier decisions and the POM-014 registers describe the schema 3 product and are kept as history; the files they name that were removed are listed in `docs/redesign/removed-at-switch-over.json`.
 
-- The side panel still scans pages, ranks structured candidates, highlights controls, and exports Python and JSON. The inspector adds semantic and exact picks, hover feedback, hierarchical navigation, and an integrated collection.
-- Scanned and inspected elements share locator candidates and a serializable model. Names, selection, ordering, and manual choices survive updates to the same live node. Detached nodes surface as stale.
-- The existing extension permissions cover the inspector. Port ownership and transient overlays keep inspector state in the panel and content script.
-- The automated browser suite loads the unpacked build in an isolated Chromium profile and pregrants the loopback fixture host. It exercises document and extension reloads, overlay geometry, exports, and Python syntax and execution. Hosted CI collects screenshots of the synthetic fixture. Native toolbar, permission prompt, and Edge release checks are manual.
+## Verification on the identified baseline
 
-POM-004 adds optional Python Playwright protocol v1. The companion authenticates requests on loopback, attaches to a dedicated Chromium profile, and correlates the inspected document and target using temporary markers. The browser-only workflow remains available. Local and hosted automation passed 31 unit, 20 Chromium, and 17 Python tests. Coverage uses two same-URL tabs and a real unpacked extension. The installed Chrome and Edge workflow on an authorized application remains a manual acceptance item. [Hosted run](https://github.com/darth-cletus/playwright-pom-generator/actions/runs/46077816340)
+The redesign plan's stage 6 entry lists the latest counts for the unit, browser, Python and contract suites. Earlier qualification reports, such as [ENG-002](engineering/pom-eng-002-report.md), describe the schema 3 product.
 
-POM-005 adds explicit reusable definitions, heuristic discovery, sampled scoped validation, nested relationships, and lazy Python package generation. The unpacked Chromium suite exercises three repeated cards, optional content, nested status components, and live scoped Playwright evidence. A detector benchmark covers 3, 20, and 100 cards and a 120-row table. JSON component models use schema v2 and the companion uses protocol v1.
+## Open gates and next work
 
-See [architecture](architecture.md) for constraints and [acceptance](acceptance-criteria.md) for verification.
+Test import (X7) was added after stage 6. The editor's page copy at each step and the other gaps in the stage 6 final check are open in the [redesign plan](redesign/PLAN.md). [Public release remains no-go](release/readiness.md).

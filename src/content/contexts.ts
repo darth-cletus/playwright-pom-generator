@@ -1,3 +1,4 @@
+import {required} from '../core/required';
 import type {Locator} from '../core/locator';
 
 export type Tree = Document | Element | ShadowRoot;
@@ -17,7 +18,7 @@ export function parentInContext(node: Element): Element | null {
 export function accessibleDocuments(top: Document, limit = 24): Document[] {
   const documents = [top];
   for (let index = 0; index < documents.length && documents.length < limit; index++) {
-    for (const tree of openTrees(documents[index])) {
+    for (const tree of openTrees(required(documents[index]))) {
       for (const owner of tree.querySelectorAll('iframe')) {
         const child = frameDocument(owner);
         if (child && documents.length < limit) documents.push(child);
@@ -38,7 +39,7 @@ export function containsInContext(scope: Element, node: Element): boolean {
 export function openTrees(scope: Tree, limit = 64): Tree[] {
   const trees: Tree[] = [scope];
   for (let index = 0; index < trees.length && trees.length < limit; index++) {
-    const current = trees[index];
+    const current = required(trees[index]);
     if ('shadowRoot' in current && current.shadowRoot) trees.push(current.shadowRoot);
     for (const node of current.querySelectorAll('*')) {
       if (trees.length >= limit) break;

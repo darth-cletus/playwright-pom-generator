@@ -1,4 +1,18 @@
-# POM-002 acceptance
+# Product acceptance
+
+## Project-centric acceptance
+
+| Journey | Required observation | Evidence or remaining gate |
+|---|---|---|
+| Start from a test | Record or add actions without requiring a reusable workflow. Review ambiguous targets and insert assertions at the intended boundary. | [Combined editor journey remains open](milestones/pom-014/pom-014i-resumption.md) |
+| Repair a shared locator | Preserve identity, identify all consumers and regenerate selected, affected and full scopes with one class per saved page. | [Page ownership](milestones/pom-014/x4d1-shared-page-generation.md) |
+| Recover protected work | Reopen acknowledged drafts, reject stale writes, retain valid state on quota rejection and reconcile lost acknowledgements. | [Recovery matrix](milestones/pom-014/x5-recovery.md#scenario-results-and-guarantee-matrix) |
+| Execute generated tests | Run intact sync and async projects, typed variants and interleaved PDF/XLSX checks. Confirm cleanup on controlled failure and keep reports external. | [Runtime evidence](milestones/pom-014/x4f-terminal-retirement.md) |
+| Evaluate release | Verify the exact authorized package, installed browsers, trust boundaries and approvals. | [Release checklist](release/acceptance.md) |
+
+The original component checklists below preserve additional manual coverage. [Historical fixture and feature evidence](archive/README.md) covers POM-006 through POM-013C.
+
+## POM-002 acceptance
 
 PASS records exercised behavior or directly reviewed implementation. NOT VERIFIED records a check that still requires evidence.
 

@@ -58,6 +58,7 @@ export function useInspector(model: PageModel | null,
       connection.current = null;
       current?.port.disconnect();
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- Keep the connection mounted while stop reads the active port from its ref.
   }, []);
 
   function send(command: InspectorCommand) {
@@ -73,6 +74,7 @@ export function useInspector(model: PageModel | null,
     const ids = (selected: boolean) => model.elements.flatMap(element =>
       element.referenceId && !element.stale && (!selected || element.selected) ? [element.referenceId] : []);
     send({type: 'track', ids: ids(false), selected: ids(true)});
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- Send only changed tracking data through the current port.
   }, [state, model]);
 
   function start(tab: number, window: number | undefined, settings: LocatorSettings, documentId?: string) {

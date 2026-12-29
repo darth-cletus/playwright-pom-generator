@@ -1,117 +1,76 @@
-# Playwright Page Object Generator
+# Playwright test library
 
-Generate synchronous or asynchronous Python Playwright page objects from the active tab in Chrome or Edge. Page scanning and code generation run locally.
+[Documentation index](docs/README.md) · [Walkthrough](docs/guides.md) · [Current verification](docs/current-state.md)
 
-## Build and install (Windows PowerShell or other shell)
+A Chrome and Edge extension for one person: record browser tests, manage them with shared pages, elements and flows, and export a pytest and Playwright Python project. Everything runs and stays in your browser. The design is in [docs/redesign](docs/redesign/README.md).
 
-Requires Node.js 22+ and npm. From this directory:
+Projects saved by earlier versions of this extension are not read or migrated. See the [changelog](CHANGELOG.md).
+
+## Build and install
+
+Requires Node.js 22.12 or newer and npm. From this directory:
 
 ```sh
 npm ci
+npm run lint
 npm test
 npm run build
 ```
 
-If Windows PowerShell blocks `npm.ps1`, use `npm.cmd` in each command, for example `npm.cmd run build`.
+If Windows PowerShell blocks `npm.ps1`, use `npm.cmd`, for example `npm.cmd run build`.
 
-Open `chrome://extensions` (or `edge://extensions`), enable Developer mode, select Load unpacked and choose the generated `dist` directory. Pin the extension. Open a web page, click the toolbar icon to grant temporary active-tab access, then click Scan active page in the side panel. If the panel offers Allow access to this site, click it and approve the browser prompt to scan the site. The browser remembers that site permission. For local files, enable Allow access to file URLs in the extension details or serve the files over localhost.
+Open `chrome://extensions` (or `edge://extensions`), enable Developer mode, choose Load unpacked and select the `dist` directory. Pin the extension and click its toolbar icon to open the side panel.
 
-If the panel reports that extension APIs are unavailable, rebuild, reload the unpacked extension, and reopen the panel from the toolbar. Opening `dist/sidepanel.html` through localhost or as a file runs it outside the extension context.
+## The test library
 
-## Try the fixture
+The side panel's **Open the test library** opens the library in a full tab. A project holds:
 
-```sh
-python -m http.server 8000
-```
+- **Tests** in suites, with tags, status (draft, ready, needs update) and an archive. A test reads as sentences, one step per line. Every change saves at once, and editing a ready test starts a new draft version while the export keeps using the ready one. **History** compares and restores versions.
+- **Components**: shared pages with their elements, and flows that several tests run. Tests point at them by ID, so changing a shared element changes every test that uses it. Each element and flow says which tests use it.
+- **Test data**: environments, variables and data tables. A variable names an operating-system environment variable for each environment, such as `SHOP_STAGING_PASSWORD`. The library stores no real values.
+- **Import and export**: import tests from a JSON backup, a Selenium IDE file or a Playwright recording in Python as drafts; export a pytest ZIP of all or some tests, or a backup of the whole project as one JSON file.
 
-Open http://localhost:8000/fixtures/login.html. Scan, select controls, rename attributes, choose locators, highlight controls and export Python or JSON. Install Playwright in your Python test environment (`pip install pytest-playwright`, then `playwright install`). Import the exported class into a test and construct it with the pytest `page` fixture.
+The Python shown in the editor and the exported ZIP come from one exporter. Run the export with `pip install -r requirements.txt`, `playwright install chromium`, the environment variables it lists, and `pytest --base-url <your site>`.
 
-## Choose a locator
+## Record a test
 
-Each element starts with the highest-ranked locator that matches only that element in the browser scan. Choose another candidate to override it. Expand **Locator details** to see scoring explanations and warnings. Choose **Automatic** to restore the recommendation. Selected alternatives are reflected in Python and stored by candidate ID in JSON exports.
+In the test library choose **New test**, give it a name and a site address, and choose **Start recording**. Or open the site yourself, open the side panel and use **Record a new test on this tab**. The browser asks once for access to the site.
 
-**Locator settings** saves an ordered list of recognized test ID attributes on this browser. Keep the Playwright test ID attribute at `data-testid` unless your Playwright project configures a different one. Other recognized attributes produce CSS selectors. Scan again to apply settings changes.
+While recording, the side panel lists the steps and the toolbar shows **REC**. Use the site as a customer would: each click and typed value becomes a step. Switch to **Add a check**, click something on the page and choose what should be true. Known pages and elements are reused; new ones are proposed with names. Typing into a password field never stores what you typed: the panel asks which variable or generated value it stands for. Recording pauses when the test reaches another site, until you allow it. Closing the panel does not stop the recording.
 
-Match counts come from CSS queries or browser-side approximations of semantic locators. Confirm exported locators in Playwright and rescan after DOM changes. Labels and attributes can contain application information, so review exports before sharing them.
+**Finish** lists the new pages and elements to name and suggests a check if the test has none. **Save test** adds the test as a draft with its new pages and elements, and opens it in the editor. **Record more** in the editor adds steps to an existing test.
 
-## Inspect elements on the page
+## Find elements on a page
 
-Open the side panel and choose **Start inspection**. Hover a control, then click to add it without performing the application action. Use **Exact element** mode to pick the DOM node under the pointer, including static assertion targets. **Parent**, **Inspect child**, the sibling buttons, and **Original target** let you review nearby elements. Choose **Add target** to add the element shown in the panel.
+The side panel's **Scan active page** lists the controls on the page, and **Start inspection** lets you point at elements and click to add them without triggering them. **Enable live discovery** keeps the list current while the page changes. **Browsing contexts** covers same-origin frames, open shadow roots and, with your permission, cross-origin frames.
 
-With focus on the page, press **Enter** to add the current target or **Escape** to stop. Enter leaves editable controls alone. Escape also works in the side panel. The collection lets you rename, reorder, deselect, remove, highlight, and inspect rows. Scans and picks of the same live element share a row. Static targets generate a locator attribute for assertions. A detached row needs to be removed or deselected before generating Python.
+**Add to library** puts a found element on a shared page, chosen by the page's address, with the same selectors the recorder would store. Elements inside frames and shadow roots can be found but not yet added, because the project format cannot describe them.
 
-Try [the specialty plan fixture](fixtures/inspector.html) over localhost. The three **See plans** buttons share an accessible name. The inspector exposes the ambiguous role locator and the unique test ID alternatives.
+## Try it on the mock shop
 
-## Build reusable components
-
-Scan the page or pick a container in the inspector. Open **Reusable components** and choose **Discover components**, or select an inspected row and choose **Define component root**. Review sampled instances, scoped members, and optional absences before accepting. Names and locator choices can be edited in the definition, and matching page rows can be moved into it.
-
-The **Python preview** supports single-file and package output. **Export Python package** downloads generated pages, component modules, and initialization files as a ZIP. The JSON model records accepted definitions and relationships. Try Dental, Vision, and Life in `fixtures/components.html`. [Component architecture and limits](docs/architecture.md)
+`docs/redesign/contract/mock-shop/demo_site.py` serves a small shop on `http://127.0.0.1:8123`. Import `docs/redesign/contract/example-project.json` in **Import and export**, then record or export against it. The sample environment values are in the [redesign README](docs/redesign/README.md).
 
 ## Development
 
-`npm run dev` watches bundled source files. Rebuild after changing static assets and reload the extension.
+`npm run dev` watches the bundled sources. Rebuild after changing static assets and reload the extension.
 
-## Optional Playwright runtime validation
-
-Pair the side panel with a local Python companion to validate locators in an explicitly connected Chromium profile. The panel reports uniqueness, intended-target identity, state, and optional trial actions separately. [Companion installation and Windows walkthrough](companion/README.md)
-
-To run the integration suite, install the companion's test dependencies, Chromium, and its matching Headless Shell, then build the unpacked extension.
+`npm run test:browser` needs `npm run build` first, Chromium and its Headless Shell (`npx playwright install chromium`), and `POM_PYTHON` set to a Python with the companion's dev dependencies:
 
 ```sh
 python -m pip install -c companion/constraints.txt -e './companion[dev]'
-npx playwright install chromium
 npm run build
-python -m pytest companion -q
 npm run test:browser
 ```
 
-On Windows, `py` and `npx.cmd` can substitute for `python` and `npx`. Set `POM_PYTHON` to the Python executable if using a virtual environment. On Linux, add `--with-deps` to the Chromium install command if browser system dependencies are missing.
-
-- [Architecture and validation](docs/architecture.md)
+- [Architecture](docs/architecture.md)
+- [Project contracts](docs/project-contracts.md)
 - [Current implementation and verification](docs/current-state.md)
-- [Acceptance checklist](docs/acceptance-criteria.md)
-- [Roadmap](docs/roadmap.md)
 - [Changelog](CHANGELOG.md)
-## Live discovery
 
-Open the extension on the intended tab and select **Enable live discovery**. The panel displays the current path and observed state. Newly found controls are unselected. Selected controls keep their names, actions, and manual locator choices when the DOM changes. A missing control remains in the model with an availability message.
+## Hidden for now
 
-Use **Pause live discovery** while editing, **Resume live discovery** to reconcile the current page, or **Full rescan** if changes extend beyond the affected subtree. **Refresh selected elements** refreshes browser-side locator checks. With the optional companion paired, **Validate current locator** and **Validate selected elements** obtain fresh Playwright evidence.
-
-When the companion is already connected, you can enable automatic validation for changed selected elements. The option starts disabled. Each automatic batch checks up to five locators without running actionability trials.
-
-Open **Live discovery details** to inspect batch timing and rendered collection membership. A total is shown when the page supplies a usable `aria-rowcount`. Add an application state label before exporting a page model. Live JSON exports carry the state label, route and availability without the document's transient references. The Python companion remains compatible with protocol v1.
-
-Use [the dynamic fixture](fixtures/dynamic.html) with the local fixture server for development. See the [lifecycle design](docs/decisions/0003-live-application-lifecycle.md) and [POM-006 verification](docs/pom-006-verification.md).
-
-## Iframes and shadow DOM
-
-**Scan active page** includes accessible same-origin frames and open shadow roots. Open **Browsing contexts** to filter the collection or scan one context. A cross-origin iframe needs explicit permission. Choose **Scan embedded frames from** its origin, grant access in the browser, and use **Inspect** beside that frame to pick controls from its document.
-
-Python exports use native lazy locators, including `.content_frame` for iframe transitions. The v0.7.0 companion validates scoped paths over the existing protocol. See the [POM-007 verification report](docs/pom-007-verification.md) for the scope of support.
-
-## Manage existing page objects
-
-Open **Manage existing page objects** to load a Page Object Generator JSON model or up to ten Python files. JSON import works without the companion. Pair with companion v0.8.0 to analyze Python. Scan the intended tab, check imported locators, then approve any proposed replacements. Choose the current Python file again to verify its revision and preview a unified diff. Download the reviewed Python or patch and keep the original available for recovery. [POM-008 verification](docs/pom-008-verification.md)
-## Configurable Python generation
-
-Open **Generation profile** to choose synchronous or asynchronous Python. Duplicate a built-in profile to configure locator declarations, naming, assertions, dependencies, base classes, package layout, and formatting. Custom profiles stay in extension storage and can be imported or exported as JSON.
-
-Use **Configured methods JSON** to describe explicit actions on selected element IDs. The generator can emit a Python file or package and a manifest with SHA-256 hashes. Syntax checks use the optional local companion. See the [generation verification report](docs/pom-009-verification.md) for examples and limits.
-
-## Record a workflow
-
-Open **Record workflow** on a regular web page and select **Start recording**. The recording banner appears in the active tab. Use **Pause recording** to exclude actions, **Stop recording** to review the timeline, and **Save workflow draft** to recover it later.
-
-Review selectors and name parameters before previewing Python. Recorded input and selection values are supplied by the caller at runtime. The recorder captures upload intent without collecting the filename or file contents. [Recording verification and supported actions](docs/pom-010-verification.md)
-
-## Generate pytest tests
-
-Review a workflow, open **Generate pytest suite**, and select **Add reviewed workflow as test**. Edit the suite JSON to name cases, add markers, map variants to environment variable names and configure expected results. Save a local draft or export the suite JSON for reuse. Pick a sync or async Python profile, preview the output, then export the project ZIP.
-
-Extract a standalone project into its own directory. Install the generated requirements, run `python -m playwright install chromium`, and check discovery with `python -m pytest --collect-only`. Set the variables listed in the generated README before running `python -m pytest` against an application you are authorized to test. [Examples and verification](docs/pom-011-verification.md)
+Download and document checks ([PDF and XLSX validation](docs/document-validation.md)), the optional [Python companion](companion/README.md) for live locator checks, and repeated components are hidden until the project format describes them. Their runtime code and tests are kept.
 
 ## Release candidates
 
-Use the [installation guide](docs/release/installation.md) to verify candidate files, load an unpacked Chrome build, or install the optional companion. The [readiness report](docs/release/readiness.md) records the supported scope and open gates.
+Use the [installation guide](docs/release/installation.md) to verify candidate files and load an unpacked build. The [readiness report](docs/release/readiness.md) records the supported scope and open gates.
